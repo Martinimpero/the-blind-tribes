@@ -15,7 +15,7 @@ signal event_received(ev)
 var entities: Dictionary = {}
 
 var _next_event_id: int = 1
-var _next_entity_id: int = 1
+var _next_entity_id: int = 10  # 1 and 2 are reserved for the two players (same on every peer)
 var _ready_at: Dictionary = {}
 
 func now() -> float:
@@ -24,6 +24,11 @@ func now() -> float:
 func register_entity(node: Node3D) -> int:
 	var id := _next_entity_id
 	_next_entity_id += 1
+	entities[id] = node
+	return id
+
+## Players use fixed ids so every peer agrees on who a source_id is.
+func register_entity_at(id: int, node: Node3D) -> int:
 	entities[id] = node
 	return id
 
@@ -61,7 +66,9 @@ func request_action(entity_id: int, action: String) -> void:
 	if multiplayer.is_server():
 		_host_action(entity_id, action)
 	else:
-		_rpc_action.rpc_id(1, entity_id, action)
+		NetSession.later(func() -> void:
+			if NetSession.has_remote_peer():
+				_rpc_action.rpc_id(1, entity_id, action))
 
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_action(entity_id: int, action: String) -> void:
@@ -141,8 +148,11 @@ func _publish(ev) -> void:
 	_next_event_id += 1
 	ev.time = now()
 	event_received.emit(ev)
-	if multiplayer.get_peers().size() > 0:
-		_rx_event.rpc(ev.to_dict())
+	if NetSession.has_remote_peer():
+		var d: Dictionary = ev.to_dict()
+		NetSession.later(func() -> void:
+			if NetSession.has_remote_peer():
+				_rx_event.rpc(d))
 
 @rpc("authority", "call_remote", "reliable")
 func _rx_event(d: Dictionary) -> void:

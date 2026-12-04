@@ -19,7 +19,12 @@ const PreyBrain = preload("res://scripts/prey_brain.gd")
 const PredatorBrain = preload("res://scripts/predator_brain.gd")
 const StartChamber = preload("res://scripts/start_chamber.gd")
 
+var _cave: Node3D
+
 func _ready() -> void:
+	add_to_group("world")
+	if NetSession.mode == "client" and not NetSession.connected:
+		await NetSession.joined  # build the world once the host has accepted us
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
@@ -36,10 +41,14 @@ func _ready() -> void:
 	add_child(cave)  # builds geometry, tremor data, markers in _ready
 	TremorGraph.load_from_cave(cave)
 
-	var player: CharacterBody3D = PlayerScript.new()
-	player.name = "Player"
-	add_child(player)
-	player.global_position = (cave.get_node("spawn_1") as Node3D).global_position + Vector3.UP * 0.05
+	_cave = cave
+	# Player 1 is the host's, player 2 the client's. Solo play has only player 1; a client
+	# builds both at once, the host adds player 2 when the client connects (NetSync).
+	var is_client := NetSession.mode == "client"
+	var player: CharacterBody3D = _make_player("Player", 1, not is_client)
+	if is_client:
+		_make_player("Player2", 2, true)
+		player = get_node("Player2")
 
 	var hud: Control = HudScript.new()
 	hud.camera = player.camera
@@ -69,9 +78,28 @@ func _ready() -> void:
 	chamber.cave = cave
 	add_child(chamber)
 
+	if NetSession.test_mode:
+		var drv := Node.new()
+		drv.set_script(load("res://scripts/net_test_driver.gd"))
+		add_child(drv)
 	_spawn_test_emitters(cave)
 	_label_landmarks(cave)
 	_print_route_lengths(cave)
+
+func _make_player(node_name: String, id: int, local: bool) -> CharacterBody3D:
+	var p: CharacterBody3D = PlayerScript.new()
+	p.name = node_name
+	p.is_local = local
+	p.fixed_id = id
+	add_child(p)
+	p.global_position = (_cave.get_node("spawn_%d" % id) as Node3D).global_position + Vector3.UP * 0.05
+	return p
+
+## Host: the client joined, so its player (a puppet moved by the client's packets) appears.
+func spawn_second_player() -> void:
+	if not has_node("Player2"):
+		_make_player("Player2", 2, false)
+		print("NET: player 2 joined")
 
 func _spawn_test_emitters(cave: Node3D) -> void:
 	if not cave.SIMPLE_MAP:

@@ -107,6 +107,7 @@ var _normals := PackedVector3Array()
 var _material := StandardMaterial3D.new()
 
 func _ready() -> void:
+	add_to_group("cave")
 	_paint()
 	_build_tremor_data()
 	_build_mesh()

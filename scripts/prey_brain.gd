@@ -286,6 +286,8 @@ func on_pounced(_player: Node3D) -> bool:
 	f.cave = cave
 	get_parent().add_child(f)
 	f.global_position = global_position
+	NetSync.food_added(f)  # again, now that it has its position
 	remove_from_group("prey")
+	NetSync.entity_removed(entity_id)
 	queue_free()
 	return true

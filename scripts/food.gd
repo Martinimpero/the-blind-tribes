@@ -6,9 +6,11 @@ extends Node3D
 var cave: Node3D
 var carried_by: Node3D = null
 var pushed_by: Node3D = null
+var net_id: int = 0
 
 func _ready() -> void:
 	add_to_group("food")
+	NetSync.food_register(self)
 	var mesh := CapsuleMesh.new()
 	mesh.radius = 0.1
 	mesh.height = 0.4
@@ -22,6 +24,8 @@ func _ready() -> void:
 	add_child(DevLabels.make("FOOD", Color(1.0, 0.85, 0.3), 0.5))
 
 func _physics_process(_delta: float) -> void:
+	if not multiplayer.is_server():
+		return  # clients show the host's snapshot
 	if carried_by != null:
 		if not is_instance_valid(carried_by):
 			carried_by = null

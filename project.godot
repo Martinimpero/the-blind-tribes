@@ -22,6 +22,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 
 NetSession="*res://autoload/net_session.gd"
 SensoryBus="*res://autoload/sensory_bus.gd"
+NetSync="*res://autoload/net_sync.gd"
 TremorGraph="*res://autoload/tremor_graph.gd"
 
 [display]

@@ -20,6 +20,7 @@ var _status := Label.new()
 var _center: Vector3
 
 func _ready() -> void:
+	add_to_group("chamber")
 	_center = (cave.get_node("deposit") as Node3D).global_position
 	for l in [_counter, _hint, _banner, _status]:
 		l.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
@@ -61,13 +62,14 @@ func _physics_process(_delta: float) -> void:
 		if not alive:
 			lost = true  # the session ends when both players are dead (Spec K)
 			_refresh()
-	for f in get_tree().get_nodes_in_group("food"):
+	for f in (get_tree().get_nodes_in_group("food") if multiplayer.is_server() else []):
 		var d := Vector2(f.global_position.x - _center.x, f.global_position.z - _center.z).length()
 		if d <= DEPOSIT_RADIUS and not f.is_queued_for_deletion():
 			if f.carried_by == player:
 				player.release_food()
 			f.pushed_by = null
 			f.remove_from_group("food")
+			NetSync.food_removed(f)
 			f.queue_free()
 			count += 1
 			if count >= T.session_goal_food:

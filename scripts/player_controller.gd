@@ -36,6 +36,19 @@ var dead: bool = false
 var health: Node
 var rescuing: Node3D = null  # the downed teammate being revived right now
 
+## Networking (see NetSync). A puppet is the host's copy of a client's player, or the
+## client's copy of the host's player; it is moved by packets and has no camera.
+var fixed_id: int = 0          # 1 or 2 in a session: the same on every peer
+var net_pitch: float = 0.0
+var net_lunging: bool = false
+var net_interact_held: bool = false
+var net_interact_pressed: bool = false
+## Test driver (net_test_driver.gd): acts as if the mouse were captured and keys were held.
+var test_drive: bool = false
+var test_dir: Vector2 = Vector2.ZERO
+var test_interact: bool = false
+var _was_held: bool = false
+
 ## Cannot move, pounce or interact: downed or dead.
 var incapacitated: bool:
 	get: return downed or dead
@@ -103,17 +116,19 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_prev_pos = global_position
 	_curr_pos = global_position
-	camera.current = true
-	_build_lunge_screen()
+	camera.current = is_local
+	if is_local:
+		_build_lunge_screen()
 	var emitter := SensoryEmitter.new()
 	emitter.player = self
 	add_child(emitter)
 	health = HealthScript.new()
 	health.player = self
 	add_child(health)
-	entity_id = SensoryBus.register_entity(self)
+	entity_id = SensoryBus.register_entity_at(fixed_id, self) if fixed_id > 0 else SensoryBus.register_entity(self)
 	add_to_group("players")
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if is_local:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _exit_tree() -> void:
 	SensoryBus.unregister_entity(entity_id)
@@ -155,6 +170,9 @@ func _spawn_afterimage() -> void:
 ## instantly so mouse look has no lag.
 func _process(delta: float) -> void:
 	if not is_local:
+		_eye_height = move_toward(_eye_height, T.eye_height_crawl if (crawling or downed) else T.eye_height_stand, 2.0 * delta)
+		camera.global_transform = Transform3D(
+			Basis.from_euler(Vector3(net_pitch, rotation.y, 0.0)), global_position + Vector3.UP * _eye_height)
 		return
 	_lunge_fx = 1.0 if _lunge_time > 0.0 else maxf(_lunge_fx - delta * 5.0, 0.0)
 	_fx_mat.set_shader_parameter("intensity", _lunge_fx)
@@ -200,11 +218,17 @@ func _physics_process(delta: float) -> void:
 	_pounce_cd = maxf(_pounce_cd - delta, 0.0)
 	_dodge_cd = maxf(_dodge_cd - delta, 0.0)
 	if not is_local:
+		if multiplayer.is_server():
+			# Host side of a client's player: interaction and the pounce sweep are host logic.
+			_update_interact(true)
+			if net_lunging:
+				_check_pounce_hit(_lunge_from)
+			_lunge_from = global_position
 		return
-	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or test_drive
 	var input_dir := Vector2.ZERO
 	if not incapacitated and captured:
-		input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		input_dir = test_dir if test_drive else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	_update_crawl(captured)
 	_update_interact(captured)
 	_update_mode(captured)
@@ -263,6 +287,31 @@ func _handle_tribe_calls() -> void:
 	if Input.is_action_just_pressed("tribe_danger"):
 		SensoryBus.request_action(entity_id, "tribe_danger")
 
+func is_lunging() -> bool:
+	return _lunge_time > 0.0
+
+func interact_held() -> bool:
+	return test_interact if test_drive else Input.is_action_pressed("interact")
+
+## Host correction: the host rejected our position, so go back to where it says we are.
+func snap_to(pos: Vector3) -> void:
+	global_position = pos
+	velocity = Vector3.ZERO
+	_prev_pos = pos
+	_curr_pos = pos
+
+func _i_held() -> bool:
+	if is_local:
+		return interact_held()
+	return net_interact_held
+
+func _i_pressed() -> bool:
+	if is_local:
+		return Input.is_action_just_pressed("interact")
+	var p := net_interact_pressed
+	net_interact_pressed = false
+	return p
+
 func cancel_lunge() -> void:
 	_lunge_time = 0.0
 	_dash_time = 0.0
@@ -293,6 +342,8 @@ func _handle_actions(input_dir: Vector2, wish: Vector3, forward: Vector3) -> voi
 ## travelled since the last frame is swept, and any prey within pounce_hit_radius of that
 ## path is hit (any direction, so no aiming cone). The lunge carries on through a hit.
 func _check_pounce_hit(from: Vector3) -> void:
+	if not multiplayer.is_server():
+		return  # the host decides what a pounce hits
 	var seg := Vector2(global_position.x - from.x, global_position.z - from.z)
 	var len2 := seg.length_squared()
 	for p in get_tree().get_nodes_in_group("prey"):
@@ -310,6 +361,14 @@ func take_hit(source: Node) -> void:
 ## Food (G, C5): E picks up / drops while standing; while crawling, hold E to push a carcass
 ## that is within push range in front of you.
 func _update_interact(captured: bool) -> void:
+	if not multiplayer.is_server():
+		# Client: the host owns food, rescue and carrying. Send the press; the held flag rides
+		# along with the movement packets. Results come back in the snapshot.
+		var held := captured and not incapacitated and interact_held()
+		if held and not _was_held:
+			NetSync.send_interact_press()
+		_was_held = held
+		return
 	if carrying and (incapacitated or not is_instance_valid(held_food)):
 		release_food()
 	pushing = false
@@ -323,7 +382,7 @@ func _update_interact(captured: bool) -> void:
 	# Rescue (Spec K): hold interact within 1.2 m of a downed teammate.
 	var mate := _nearest_downed_teammate()
 	if mate != null:
-		if Input.is_action_pressed("interact") and not carrying:
+		if _i_held() and not carrying:
 			rescuing = mate
 			mate.health.rescue_hold(self, get_physics_process_delta_time())
 		return
@@ -331,7 +390,7 @@ func _update_interact(captured: bool) -> void:
 	fwd.y = 0.0
 	fwd = fwd.normalized()
 	if carrying:
-		if Input.is_action_just_pressed("interact"):
+		if _i_pressed():
 			release_food()
 		return
 	var best: Node3D = null
@@ -348,13 +407,13 @@ func _update_interact(captured: bool) -> void:
 		best = f
 		best_d = d
 	if crawling:
-		pushing = best != null and Input.is_action_pressed("interact")
+		pushing = best != null and _i_held()
 		for f in foods:
 			if f == best and pushing:
 				f.pushed_by = self
 			elif f.pushed_by == self:
 				f.pushed_by = null
-	elif best != null and Input.is_action_just_pressed("interact"):
+	elif best != null and _i_pressed():
 		held_food = best
 		best.carried_by = self
 		best.pushed_by = null

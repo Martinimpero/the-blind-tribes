@@ -75,7 +75,11 @@ F1 full-bright (debug builds) - F2 hide debug overlay.
 2. Full cave on, prey verified after the sound-propagation fix (done).
 3. PredatorBrain (Spec I): **done** (`scripts/predator_brain.gd`), tested with scripted noise events. It paths on a clearance-aware grid in `cave.gd` (cells under 1.2 m are closed to it) and, when the goal is unreachable, goes to the nearest reachable point. `PlayerController.take_hit` delegates to Health.
 4. Health and rescue (Spec K): **done** (`scripts/health.gd`). Two hits down a player (first hit injures: food dropped, x0.75 speed; 10 s in the start chamber heals). Downed: distress call every 1 s, 60 s bleed-out, a hit kills. A teammate within 1.2 m holding interact for 4 s revives to Injured; releasing or taking a hit resets it. Session lost when both are dead. Spectator mode for dead players is deferred to multiplayer. Covered by `tests/test_runner.gd` (76 checks).
-5. Two-player networking with a 100 ms latency simulation.
+5. Two-player networking with a 100 ms latency simulation: **done, first version** (`autoload/net_sync.gd`, `autoload/net_session.gd`).
+   - Run: `godot --path . -- --host --latency=100` on one machine, `godot --path . -- --join=IP --latency=100` on the other (`--latency` is the simulated round trip, applied to every outgoing message by `NetSession.later`). Player 1 is the host's, player 2 the client's.
+   - Authority as decided: the client predicts its own movement and streams it at 20 Hz; the host rejects moves faster than ~8 m/s x 1.6 and snaps the client back. AI, food, health, rescue, deposits and the pounce sweep are host logic. The host sends a 20 Hz snapshot (creatures, players, food, food count); clients smooth toward it. Sensory events were already host generated and broadcast; the client's own pulses and sounds therefore come back one round trip late (about 118 ms measured at a simulated 100 ms). Predicting own-action feedback locally is the obvious next tweak if it feels laggy.
+   - Not done: wall validation of client positions (only speed), packet loss or jitter simulation, reconnects, spectator mode, a lobby (the IP is typed on the command line).
+   - Test: `./tests/run_net_test.ps1 [-Latency 100]` starts a headless host and client and checks movement, validation and snap-back, click echo, creature and health replication.
 6. One full cooperative session, then outside playtests.
 
 ## Tests
