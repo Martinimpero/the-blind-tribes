@@ -1,0 +1,116 @@
+class_name TerrainWorld
+extends Node3D
+## Layer 2, world SYSTEMS for the terrain: owns the volume, builds one mesh and one collision
+## body per chunk, and rebuilds only the chunks an excavation touched.
+## Other systems (navigation, creature AI, sound and tremor propagation) subscribe to
+## `terrain_changed(aabb)` and then re-read the volume (TerrainVolume.reachable, is_empty_at).
+
+signal terrain_changed(aabb: AABB)
+
+const CHUNK := 16                     # cells per chunk edge
+
+var volume: TerrainVolume
+var mesher_kind: String = "surface_nets"   # "surface_nets" | "blocky"
+var material: Material
+var chunks: Dictionary = {}           # Vector3i -> {"body": StaticBody3D, "mi": MeshInstance3D, "tris": int}
+var dirty: Dictionary = {}            # Vector3i -> true
+var last_rebuild_ms: float = 0.0
+var last_rebuilt_chunks: int = 0
+
+func setup(vol: TerrainVolume) -> void:
+	volume = vol
+	if material == null:
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.45, 0.4, 0.34)
+		m.roughness = 1.0
+		m.cull_mode = BaseMaterial3D.CULL_BACK
+		material = m
+	for cz in chunk_count().z:
+		for cy in chunk_count().y:
+			for cx in chunk_count().x:
+				dirty[Vector3i(cx, cy, cz)] = true
+	rebuild_dirty()
+
+func chunk_count() -> Vector3i:
+	return Vector3i(ceili((volume.nx + 1) / float(CHUNK)), ceili((volume.ny + 1) / float(CHUNK)), ceili((volume.nz + 1) / float(CHUNK)))
+
+## Excavation entry point: edits the data, marks the affected chunks, announces the change.
+## Returns the number of samples removed (0 if the material resisted).
+func dig_sphere(center: Vector3, radius: float, power: int = 2, rebuild_now: bool = true) -> int:
+	var r: Dictionary = volume.carve_sphere(center, radius, power)
+	return _after_edit(r, rebuild_now)
+
+func dig_capsule(a: Vector3, b: Vector3, radius: float, power: int = 2, rebuild_now: bool = true) -> int:
+	var r: Dictionary = volume.carve_capsule(a, b, radius, power)
+	return _after_edit(r, rebuild_now)
+
+func _after_edit(r: Dictionary, rebuild_now: bool) -> int:
+	if r["changed"] == 0:
+		return 0
+	var box: AABB = r["aabb"]
+	mark_dirty(box)
+	if rebuild_now:
+		rebuild_dirty()
+	terrain_changed.emit(box)
+	return r["changed"]
+
+## A changed sample touches the cells around it, which belong to the chunks that own those
+## cells' minimum samples, so extend the box by one sample on every side.
+func mark_dirty(box: AABB) -> void:
+	var lo := Vector3i((box.position / volume.voxel).floor()) - Vector3i.ONE
+	var hi := Vector3i(((box.position + box.size) / volume.voxel).ceil()) + Vector3i.ONE
+	var cc := chunk_count()
+	for cz in range(maxi(lo.z / CHUNK if lo.z >= 0 else 0, 0), mini(hi.z / CHUNK, cc.z - 1) + 1):
+		for cy in range(maxi(lo.y / CHUNK if lo.y >= 0 else 0, 0), mini(hi.y / CHUNK, cc.y - 1) + 1):
+			for cx in range(maxi(lo.x / CHUNK if lo.x >= 0 else 0, 0), mini(hi.x / CHUNK, cc.x - 1) + 1):
+				dirty[Vector3i(cx, cy, cz)] = true
+
+func rebuild_dirty() -> void:
+	var t0 := Time.get_ticks_usec()
+	var n := 0
+	for c in dirty.keys():
+		_build_chunk(c)
+		n += 1
+	dirty.clear()
+	last_rebuilt_chunks = n
+	last_rebuild_ms = (Time.get_ticks_usec() - t0) / 1000.0
+
+func triangles_of(chunk: Vector3i) -> PackedVector3Array:
+	if mesher_kind == "blocky":
+		return TerrainMesher.blocky(volume, chunk, CHUNK)
+	return TerrainMesher.surface_nets(volume, chunk, CHUNK)
+
+func _build_chunk(c: Vector3i) -> void:
+	var tris := triangles_of(c)
+	var entry: Dictionary = chunks.get(c, {})
+	if tris.is_empty():
+		if not entry.is_empty():
+			entry["body"].queue_free()
+			chunks.erase(c)
+		return
+	if entry.is_empty():
+		var body := StaticBody3D.new()
+		body.collision_layer = 1          # same layer the cave uses for walls
+		var mi := MeshInstance3D.new()
+		body.add_child(mi)
+		var col := CollisionShape3D.new()
+		body.add_child(col)
+		add_child(body)
+		entry = {"body": body, "mi": mi, "col": col, "tris": 0}
+		chunks[c] = entry
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v in tris:
+		st.add_vertex(v)
+	st.generate_normals()
+	var mesh := st.commit()
+	mesh.surface_set_material(0, material)
+	entry["mi"].mesh = mesh
+	entry["col"].shape = mesh.create_trimesh_shape()
+	entry["tris"] = tris.size() / 3
+
+func total_triangles() -> int:
+	var n := 0
+	for c in chunks.values():
+		n += c["tris"]
+	return n
