@@ -86,6 +86,11 @@ F1 full-bright (debug builds) - F2 hide debug overlay.
    - Test: `./tests/run_net_test.ps1 [-Latency 100]` starts a headless host and client and checks movement, validation and snap-back, click echo, creature and health replication, a client rescuing the host's downed player (4 s hold), and a client picking up a carcass and depositing it (count and food state agree on both sides). It caught one real bug: a stale interact press on the host could make a client's pickup instantly drop again.
 6. One full cooperative session, then outside playtests.
 
+## Changes after the first hands-on test (2026-12-04)
+
+- Clicks (left mouse sonar) are no longer heard by predator or prey; only other players hear them. Calls still alert creatures. This overrides Spec E and C2 for clicks.
+- Predator sensitivity lowered (see `resources/tuning.gd`, values marked PROVISIONAL with the old value). Design notes on the predator's character (ambusher, not loud pursuer; loud humanoids elsewhere) are in `docs/NOTES_FOR_LEAD.md`, for the lead to decide.
+
 ## Tests
 
 `./tests/run_tests.ps1` runs the headless suite (`tests/test_runner.gd`) and exits non-zero on any

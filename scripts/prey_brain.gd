@@ -80,7 +80,9 @@ func _reaction(ev, band: int) -> int:
 				_: return 0  # creature steps (prey, predator) are not tribe stimuli
 		SE.Type.CARRY_DRAG:
 			table = [1, 2, 2] if ev.mode == "carry" else [0, 1, 2]  # pushing is quieter
-		SE.Type.CLICK, SE.Type.TRIBE_CALL:
+		SE.Type.CLICK:
+			return 0  # the sonar click is a tribe-only sense: creatures never hear it
+		SE.Type.TRIBE_CALL:
 			table = [0, 1, 2]
 		SE.Type.CALL, SE.Type.POUNCE, SE.Type.DODGE:
 			table = [1, 2, 2]

@@ -68,6 +68,8 @@ func dev_label() -> String:
 func _on_event(ev) -> void:
 	if not multiplayer.is_server() or ev.faction != SE.Faction.TRIBE:
 		return
+	if ev.type == SE.Type.CLICK:
+		return  # the sonar click is a tribe-only sense: creatures never hear it
 	var r: Dictionary = Propagation.evaluate(ev, global_position + Vector3.UP * 0.6,
 		global_position, T.predator_k_air, T.predator_k_ground)
 	var sa: float = r["s_air"]

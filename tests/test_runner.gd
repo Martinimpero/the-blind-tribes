@@ -258,6 +258,9 @@ func tribe_event(type: int, origin: Vector3, air: float, exact: bool = true, mod
 func click_at(origin: Vector3):
 	return tribe_event(SE.Type.CLICK, origin, 15.0)
 
+func call_at(origin: Vector3):
+	return tribe_event(SE.Type.CALL, origin, 40.0)
+
 func reset_player() -> void:
 	pl.health.reset()
 
@@ -280,26 +283,31 @@ func test_predator() -> void:
 	SensoryBus.event_received.disconnect(count_cb)
 	pa.queue_free()
 
-	# A click sends it to Investigate; three clicks within 10 s reach Hunt (C2).
+	# The sonar click is tribe-only: the predator never reacts to it.
+	var pz := make_predator(Vector3(13, 0, -9))
+	for i in 5:
+		SensoryBus.event_received.emit(click_at(Vector3(13, 0, -8)))
+	check("clicks are ignored by the predator (even 5 right next to it)", pz.state == pz.S.PATROL and pz.suspicion == 0.0, "%s %.1f" % [pz.state, pz.suspicion])
+	pz.queue_free()
+
+	# A call sends it to Investigate; two calls within 6 s reach Hunt (suspicion 2 each, threshold 4).
 	var pb := make_predator(Vector3(13, 0, -9))
-	SensoryBus.event_received.emit(click_at(Vector3(13, 0, -3)))
-	check("a heard click sends it to Investigate", pb.state == pb.S.INVESTIGATE, str(pb.state))
-	check("... with suspicion +1 and the exact target", is_equal_approx(pb.suspicion, 1.0) and pb.target.distance_to(Vector3(13, 0, -3)) < 0.1)
+	SensoryBus.event_received.emit(call_at(Vector3(13, 0, -3)))
+	check("a heard call sends it to Investigate", pb.state == pb.S.INVESTIGATE, str(pb.state))
+	check("... with suspicion +2 and the exact target", is_equal_approx(pb.suspicion, 2.0) and pb.target.distance_to(Vector3(13, 0, -3)) < 0.1)
 	sim(pb, 2.0)
-	SensoryBus.event_received.emit(click_at(Vector3(13, 0, -3)))
-	sim(pb, 2.0)
-	SensoryBus.event_received.emit(click_at(Vector3(13, 0, -3)))
-	check("3 clicks within 10 s reach Hunt", pb.state == pb.S.HUNT and pb.suspicion >= 3.0, "%s %.1f" % [pb.state, pb.suspicion])
+	SensoryBus.event_received.emit(call_at(Vector3(13, 0, -3)))
+	check("2 calls reach Hunt", pb.state == pb.S.HUNT and pb.suspicion >= 4.0, "%s %.1f" % [pb.state, pb.suspicion])
 	pb.queue_free()
 
 	# Suspicion: no decay for 10 s after the last gain, then -1 per 10 s.
 	var pc := make_predator(Vector3(13, 0, -9))
 	pc.suspicion = 3.0
 	pc._last_gain = pc._t
-	sim(pc, 9.0)
-	check("no decay inside the 10 s delay", is_equal_approx(pc.suspicion, 3.0), str(pc.suspicion))
+	sim(pc, 5.0)
+	check("no decay inside the 6 s delay", is_equal_approx(pc.suspicion, 3.0), str(pc.suspicion))
 	sim(pc, 6.0)
-	check("then -1 per 10 s (2.5 after 15 s)", absf(pc.suspicion - 2.5) < 0.15, str(pc.suspicion))
+	check("then -1 per 10 s (2.5 after 11 s)", absf(pc.suspicion - 2.5) < 0.15, str(pc.suspicion))
 	sim(pc, 30.0)
 	check("floors at 0", is_equal_approx(pc.suspicion, 0.0), str(pc.suspicion))
 	pc.queue_free()
@@ -319,7 +327,7 @@ func test_predator() -> void:
 
 	# Investigate: walk to the target, sniff 4 s, then Search; Search ends in Patrol after 20 s.
 	var pe := make_predator(Vector3(13, 0, -9))
-	SensoryBus.event_received.emit(click_at(Vector3(13, 0, -1)))  # 8 m: s 0.47, Investigate not Hunt
+	SensoryBus.event_received.emit(tribe_event(SE.Type.STEP, Vector3(13, 0, -1), 20.0, true, "walk"))  # 8 m: moderate strength, Investigate not Hunt
 	sim(pe, 3.0)
 	check("it walks to the target at 3 m/s and sniffs", pe._sniffing, "pos %s" % pe.global_position)
 	sim(pe, 4.2)
@@ -328,15 +336,15 @@ func test_predator() -> void:
 	check("search times out into Patrol", pe.state == pe.S.PATROL, str(pe.state))
 	pe.queue_free()
 
-	# Hunt: loses track after 6 s of silence.
+	# Hunt: loses track after 4 s of silence.
 	var pf := make_predator(Vector3(13, 0, -9))
 	pf._enter(pf.S.HUNT)
 	pf.target = Vector3(13, 0, 0)
 	pf._last_perceived = pf._t
-	sim(pf, 5.5)
-	check("still Hunt before 6 s without an event", pf.state == pf.S.HUNT, str(pf.state))
+	sim(pf, 3.5)
+	check("still Hunt before 4 s without an event", pf.state == pf.S.HUNT, str(pf.state))
 	sim(pf, 1.0)
-	check("Search after 6 s without an event", pf.state == pf.S.SEARCH, str(pf.state))
+	check("Search after 4 s without an event", pf.state == pf.S.SEARCH, str(pf.state))
 	pf.queue_free()
 
 	# Too big for crawlspaces: the route to the start chamber ends outside it.
@@ -404,7 +412,7 @@ func test_predator() -> void:
 
 	# C4: a downed player's distress is ignored while a standing player was heard in the last 6 s.
 	var pj := make_predator(Vector3(13, 0, -9))
-	SensoryBus.event_received.emit(click_at(Vector3(13, 0, -3)))
+	SensoryBus.event_received.emit(call_at(Vector3(13, 0, -3)))
 	pl.downed = true
 	var distress = tribe_event(SE.Type.DISTRESS, Vector3(13, 0, -6), 20.0, false)
 	SensoryBus.event_received.emit(distress)
