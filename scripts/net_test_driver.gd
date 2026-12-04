@@ -120,8 +120,20 @@ func _client() -> void:
 	if _at(31.8):
 		check("client's HUD counts the pounced prey's carcass", _chamber_count() == _food_count0 + 2, str(_chamber_count()))
 	# Phase E: the host's predator lunges at the client's player.
+	# Phase F (profiling): both players pulse alternately; each peer reports the CPU cost of
+	# the pulses it processed (its own, predicted, and its teammate's).
 	if _at(35.8):
 		check("client in the chamber was not hurt by the adjacent predator (refuge)", not _p.injured and _p.hits == 0, _p.health.state_name())
+	# Phase F (profiling): both players pulse alternately; every peer logs the CPU cost of the
+	# pulses it processed (its own predicted ones and its teammate's).
+	for pt in [38.5, 44.5]:
+		if _at(pt):
+			SensoryBus.request_action(2, "call")
+	for pt in [41.5, 47.5]:
+		if _at(pt):
+			SensoryBus.request_action(2, "click")
+	if _at(50.0):
+		_profile_report()
 		_finish()
 
 func _host() -> void:
@@ -147,7 +159,7 @@ func _host() -> void:
 		# Phase B setup: reset the client's player, down the host's player right next to it.
 		puppet.health.reset()
 		var p1: Node = SensoryBus.entities.get(1)
-		p1.global_position = puppet.global_position + Vector3(0.6, 0, 0)
+		p1.global_position = puppet.global_position + Vector3(-0.6, 0, 0)  # inside the chamber, not in the wall
 		p1.take_hit(null)
 		p1.take_hit(null)
 	if _at(16.8):
@@ -191,9 +203,46 @@ func _host() -> void:
 		check("host: the predator at the chamber mouth cannot hurt the player inside", puppet.health.state == puppet.health.State.HEALTHY, puppet.health.state_name())
 		var pred: Node3D = get_tree().get_first_node_in_group("predator")
 		pred._enter(pred.S.PATROL)
-	if _at(36.5):
+	for pt in [37.0, 43.0]:
+		if _at(pt):
+			SensoryBus.request_action(1, "click")
+	for pt in [40.0, 46.0]:
+		if _at(pt):
+			SensoryBus.request_action(1, "call")
+	if _at(50.5):
+		_profile_report()
 		_finish()
 
 func _finish() -> void:
 	print("NETTEST DONE [%s] failed=%d" % [role, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
+
+func _profile_report() -> void:
+	var rend: Node = null
+	for n in get_parent().get_children():
+		if n.get("pulse_log") != null:
+			rend = n
+	if rend == null:
+		return
+	var clicks: Array = []
+	var calls: Array = []
+	for e in rend.pulse_log:
+		(clicks if float(e[0]) < 15.0 else calls).append(float(e[1]))
+	var by_src := {}
+	for e in rend.pulse_log:
+		by_src[int(e[2])] = int(by_src.get(int(e[2]), 0)) + 1
+	print("NETTEST PROFILE sources [%s] %s" % [role, by_src])
+	print("NETTEST PROFILE [%s] pulses processed: %d clicks (avg %.2f ms, max %.2f), %d calls (avg %.2f ms, max %.2f)" % [
+		role, clicks.size(), _avg(clicks), _max(clicks), calls.size(), _avg(calls), _max(calls)])
+
+func _avg(a: Array) -> float:
+	var t := 0.0
+	for x in a:
+		t += float(x)
+	return t / maxf(a.size(), 1)
+
+func _max(a: Array) -> float:
+	var m := 0.0
+	for x in a:
+		m = maxf(m, float(x))
+	return m

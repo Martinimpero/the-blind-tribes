@@ -93,16 +93,21 @@ func add_ping(center: Vector3, max_radius: float, strength: float, kind: int, du
 	_mat.set_shader_parameter("ping_b", _ping_b)
 
 ## Called by PlayerPerception for pulses this player receives the reveal for.
+## CPU cost of every pulse this peer processed: [reveal radius m, ms, source id] (profiling).
+var pulse_log: Array = []
+
 func add_pulse(ev) -> void:
 	if ev.source_id == player.entity_id:
 		clear_marks()  # each click replaces what the last one showed
 	var slot := _next_slot
 	_next_slot = (_next_slot + 1) % MAX_PULSES
+	var t0 := Time.get_ticks_usec()
 	var start := _clock()
 	_pulse_a[slot] = Vector4(ev.origin.x, ev.origin.y, ev.origin.z, ev.reveal_radius)
 	_pulse_b[slot] = Vector4(start, ev.pulse_fade, T.reveal_wave_speed, 1.0)
 	_write_visibility(slot, ev.origin, ev.reveal_radius)
 	_push_pulses()
+	pulse_log.append([ev.reveal_radius, (Time.get_ticks_usec() - t0) / 1000.0, ev.source_id])
 	for entry in ev.revealed:
 		_spawn_silhouette(entry, start, ev.pulse_fade, ev.origin, ev.reveal_radius)
 

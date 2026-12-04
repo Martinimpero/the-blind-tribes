@@ -60,6 +60,27 @@ func _ready() -> void:
 	await frames(5)
 	await snap("13_downed_status.png")
 
+	# 5a. Carrying hint near the tunnel mouth, 5b. push hint while crawling at a carcass.
+	pl.health.reset()
+	var FoodScript = load("res://scripts/food.gd")
+	var f: Node3D = FoodScript.new()
+	f.cave = get_tree().get_first_node_in_group("cave")
+	main.add_child(f)
+	f.global_position = Vector3(6, 0.0, -10.2)
+	await place(Vector3(6, 0.05, -9.7), 0.0)
+	f.carried_by = pl
+	pl.held_food = f
+	pl.carrying = true
+	await frames(5)
+	await snap("15_carry_hint.png")
+	pl.release_food()
+	f.global_position = Vector3(6, 0.0, -11.2)
+	pl.crawling = true
+	await place(Vector3(6, 0.05, -10.7), 0.0)
+	await frames(8)
+	await snap("16_push_hint.png")
+	pl.crawling = false
+	f.queue_free()
 	# 5. Win banner.
 	pl.health.reset()
 	chamber.count = 2
