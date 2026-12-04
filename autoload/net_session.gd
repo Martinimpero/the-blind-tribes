@@ -14,6 +14,7 @@ signal peer_joined(id: int)  # host: a client connected
 var mode: String = "solo"     # solo | host | client
 var connected: bool = false
 var test_mode: bool = false
+var bot_mode: bool = false   # a bot plays this peer's player, open-ended (play_coop.ps1 bot)
 var sim_mode: bool = false   # bots play a whole session (scripts/sim_bot.gd)
 
 ## Simulated round-trip latency in ms. Every outgoing message waits half of it (see `later`).
@@ -46,6 +47,9 @@ func _ready() -> void:
 			simulated_latency_ms = int(a.trim_prefix("--latency="))
 		elif a.begins_with("--port="):
 			port = int(a.trim_prefix("--port="))
+		elif a == "--bot":
+			bot_mode = true
+			sim_mode = true
 		elif a == "--sim":
 			sim_mode = true
 		elif a == "--net-test":

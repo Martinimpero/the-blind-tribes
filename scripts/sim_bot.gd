@@ -34,6 +34,10 @@ func _label(pl: Node) -> String:
 func _physics_process(delta: float) -> void:
 	if _done:
 		return
+	if NetSession.bot_mode and NetSession.mode != "client" and t > 0.0:
+		print("BOT: host gone, leaving")
+		get_tree().quit(0)
+		return
 	if p == null:
 		for q in get_tree().get_nodes_in_group("players"):
 			if q.is_local:
@@ -49,7 +53,7 @@ func _physics_process(delta: float) -> void:
 		_end_at = t + 2.0
 		if multiplayer.is_server():
 			_result("WON" if ch.won else "LOST", ch)
-	if t > TIMEOUT and _end_at < 0.0:
+	if t > TIMEOUT and _end_at < 0.0 and not NetSession.bot_mode:
 		_end_at = t + 1.0
 		if multiplayer.is_server():
 			_result("TIMEOUT", ch)
