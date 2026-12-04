@@ -9,6 +9,8 @@ const Propagation = preload("res://scripts/propagation.gd")
 const Tuning = preload("res://resources/tuning.gd")
 
 const CELL := 0.5
+## Ceiling height a large creature needs. The 0.5 m crawlspaces are below it.
+const BIG_MIN_CEILING := 1.2
 const X0 := -25.0
 const Z0 := -30.0
 const GW := 120
@@ -96,6 +98,8 @@ var _node := PackedInt32Array()
 var _node_names: Array = []
 var _node_mat: Dictionary = {}
 var _astar: AStarGrid2D
+var _astar_big: AStarGrid2D
+var _big_region := PackedInt32Array()  # connected-region label per cell for large creatures (-1 = closed)
 var _verts := PackedVector3Array()
 var _normals := PackedVector3Array()
 var _material := StandardMaterial3D.new()
@@ -283,6 +287,79 @@ func _build_astar() -> void:
 		for i in GW:
 			if _ceil[j * GW + i] <= 0.0:
 				_astar.set_point_solid(Vector2i(i, j), true)
+	# Large creatures (the predator) cannot enter crawlspaces: a second grid where every
+	# cell lower than BIG_MIN_CEILING is solid.
+	_astar_big = AStarGrid2D.new()
+	_astar_big.region = Rect2i(0, 0, GW, GH)
+	_astar_big.cell_size = Vector2(CELL, CELL)
+	_astar_big.offset = Vector2(X0 + CELL * 0.5, Z0 + CELL * 0.5)
+	_astar_big.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_astar_big.update()
+	for j in GH:
+		for i in GW:
+			if _ceil[j * GW + i] < BIG_MIN_CEILING:
+				_astar_big.set_point_solid(Vector2i(i, j), true)
+	_label_big_regions()
+
+## Flood-fills the large-creature grid so a route to an unreachable place can end at the
+## nearest reachable cell of the same region instead of failing.
+func _label_big_regions() -> void:
+	_big_region.resize(GW * GH)
+	_big_region.fill(-1)
+	var next_label := 0
+	for j in GH:
+		for i in GW:
+			if _big_region[j * GW + i] != -1 or not is_open_big(i, j):
+				continue
+			var stack: Array[Vector2i] = [Vector2i(i, j)]
+			_big_region[j * GW + i] = next_label
+			while not stack.is_empty():
+				var c: Vector2i = stack.pop_back()
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var n: Vector2i = c + d
+					if is_open_big(n.x, n.y) and _big_region[n.y * GW + n.x] == -1:
+						_big_region[n.y * GW + n.x] = next_label
+						stack.append(n)
+			next_label += 1
+
+func is_open_big(i: int, j: int) -> bool:
+	return i >= 0 and j >= 0 and i < GW and j < GH and _ceil[j * GW + i] >= BIG_MIN_CEILING
+
+## Nearest cell (by distance) that is open for the given size, searching up to max_r cells.
+func nearest_open_cell(c: Vector2i, big: bool, max_r: int, region: int = -1) -> Vector2i:
+	for r in range(0, max_r + 1):
+		var best := Vector2i(-1, -1)
+		var best_d := INF
+		for dj in range(-r, r + 1):
+			for di in range(-r, r + 1):
+				if maxi(absi(di), absi(dj)) != r:
+					continue
+				var ok := is_open_big(c.x + di, c.y + dj) if big else is_open(c.x + di, c.y + dj)
+				if ok and region >= 0 and _big_region[(c.y + dj) * GW + c.x + di] != region:
+					ok = false
+				if ok and float(di * di + dj * dj) < best_d:
+					best_d = float(di * di + dj * dj)
+					best = Vector2i(c.x + di, c.y + dj)
+		if best.x >= 0:
+			return best
+	return Vector2i(-1, -1)
+
+## Walkable route as world-space cell centres. big = a creature too tall for crawlspaces.
+## If the goal is not reachable for that size, the route ends at the nearest reachable
+## point to it (empty if there is none).
+func path_points(a: Vector3, b: Vector3, big: bool = false) -> Array:
+	var ca := nearest_open_cell(world_to_cell(a), big, 6)
+	if ca.x < 0:
+		return []
+	var region := _big_region[ca.y * GW + ca.x] if big else -1
+	var cb := nearest_open_cell(world_to_cell(b), big, 48, region)
+	if ca.x < 0 or cb.x < 0:
+		return []
+	var grid: AStarGrid2D = _astar_big if big else _astar
+	var out: Array = []
+	for p in grid.get_id_path(ca, cb):
+		out.append(cell_center(p))
+	return out
 
 func _nearest_open(c: Vector2i) -> Vector2i:
 	if is_open(c.x, c.y):

@@ -7,6 +7,7 @@ const SE = preload("res://scripts/sensory_event.gd")
 const Propagation = preload("res://scripts/propagation.gd")
 const PreyBrain = preload("res://scripts/prey_brain.gd")
 const FoodScript = preload("res://scripts/food.gd")
+const PredatorBrain = preload("res://scripts/predator_brain.gd")
 const DevLabels = preload("res://scripts/dev_labels.gd")
 
 var main: Node
@@ -71,6 +72,9 @@ func _ready() -> void:
 	for p in get_tree().get_nodes_in_group("prey"):
 		p.remove_from_group("prey")
 		p.queue_free()
+	for p in get_tree().get_nodes_in_group("predator"):
+		p.remove_from_group("predator")
+		p.queue_free()
 	await frames(2)
 	print("Running tests (map: %s)" % ("simple" if cave.SIMPLE_MAP else "full cave"))
 
@@ -81,6 +85,7 @@ func _ready() -> void:
 	await test_food_and_deposit()
 	await test_hide_timer()
 	await test_hide_exit()
+	await test_predator()
 	await test_pulse_clear_and_colours()
 
 	print("\n%d passed, %d failed" % [passed, failures.size()])
@@ -224,3 +229,191 @@ func test_pulse_clear_and_colours() -> void:
 	check("a new click removes the old marker", not is_instance_valid(first) or first.is_queued_for_deletion())
 	check("... and shows exactly one fresh marker", rend._silhouettes.size() == 1, str(rend._silhouettes.size()))
 	dummy.queue_free()
+
+# ---- predator ---------------------------------------------------------------
+
+func make_predator(pos: Vector3) -> Node3D:
+	var p: Node3D = PredatorBrain.new()
+	p.cave = cave
+	main.add_child(p)
+	p.global_position = pos
+	return p
+
+func sim(p: Node3D, seconds: float) -> void:
+	for i in int(seconds * 60.0):
+		p._physics_process(1.0 / 60.0)
+
+func tribe_event(type: int, origin: Vector3, air: float, exact: bool = true, mode: String = ""):
+	var ev = SE.new()
+	ev.type = type
+	ev.faction = SE.Faction.TRIBE
+	ev.origin = origin
+	ev.air_radius = air
+	ev.exact_position = exact
+	ev.mode = mode
+	ev.source_id = pl.entity_id
+	return ev
+
+func click_at(origin: Vector3):
+	return tribe_event(SE.Type.CLICK, origin, 15.0)
+
+func reset_player() -> void:
+	pl.hits = 0
+	pl.injured = false
+	pl.downed = false
+	pl.dead = false
+
+func test_predator() -> void:
+	print("PredatorBrain (scripted noise)")
+	# Patrol walks its loop at 2 m/s and makes heavy steps.
+	var steps := [0]
+	var count_cb := func(ev): if ev.faction == SE.Faction.PREDATOR and ev.type == SE.Type.STEP: steps[0] += 1
+	SensoryBus.event_received.connect(count_cb)
+	var pa := make_predator(Vector3(13, 0, 4.5))
+	pa._wp = 5
+	var last := pa.global_position
+	var travelled := 0.0
+	for i in 600:
+		pa._physics_process(1.0 / 60.0)
+		travelled += pa.global_position.distance_to(last)
+		last = pa.global_position
+	check("patrol covers about 20 m in 10 s (2.0 m/s)", travelled > 18.0 and travelled < 21.0, str(travelled))
+	check("... still Patrol, emitting heavy steps", pa.state == pa.S.PATROL and steps[0] >= 10, "%d steps" % steps[0])
+	SensoryBus.event_received.disconnect(count_cb)
+	pa.queue_free()
+
+	# A click sends it to Investigate; three clicks within 10 s reach Hunt (C2).
+	var pb := make_predator(Vector3(13, 0, -9))
+	SensoryBus.event_received.emit(click_at(Vector3(13, 0, -3)))
+	check("a heard click sends it to Investigate", pb.state == pb.S.INVESTIGATE, str(pb.state))
+	check("... with suspicion +1 and the exact target", is_equal_approx(pb.suspicion, 1.0) and pb.target.distance_to(Vector3(13, 0, -3)) < 0.1)
+	sim(pb, 2.0)
+	SensoryBus.event_received.emit(click_at(Vector3(13, 0, -3)))
+	sim(pb, 2.0)
+	SensoryBus.event_received.emit(click_at(Vector3(13, 0, -3)))
+	check("3 clicks within 10 s reach Hunt", pb.state == pb.S.HUNT and pb.suspicion >= 3.0, "%s %.1f" % [pb.state, pb.suspicion])
+	pb.queue_free()
+
+	# Suspicion: no decay for 10 s after the last gain, then -1 per 10 s.
+	var pc := make_predator(Vector3(13, 0, -9))
+	pc.suspicion = 3.0
+	pc._last_gain = pc._t
+	sim(pc, 9.0)
+	check("no decay inside the 10 s delay", is_equal_approx(pc.suspicion, 3.0), str(pc.suspicion))
+	sim(pc, 6.0)
+	check("then -1 per 10 s (2.5 after 15 s)", absf(pc.suspicion - 2.5) < 0.15, str(pc.suspicion))
+	sim(pc, 30.0)
+	check("floors at 0", is_equal_approx(pc.suspicion, 0.0), str(pc.suspicion))
+	pc.queue_free()
+
+	# Run steps add 0.5 at most every 2 s; creatures' own events and prey are ignored.
+	var pd := make_predator(Vector3(13, 0, -9))
+	var run1 = tribe_event(SE.Type.STEP, Vector3(13, 0, -7), 14.0, false, "run")
+	SensoryBus.event_received.emit(run1)
+	SensoryBus.event_received.emit(run1)
+	check("a heard run step adds 0.5, once per 2 s", is_equal_approx(pd.suspicion, 0.5), str(pd.suspicion))
+	var prey_ev = tribe_event(SE.Type.STEP, Vector3(13, 0, -7), 14.0, false, "run")
+	prey_ev.faction = SE.Faction.PREY
+	var before: int = pd.state
+	SensoryBus.event_received.emit(prey_ev)
+	check("prey events are ignored", pd.state == before and is_equal_approx(pd.suspicion, 0.5))
+	pd.queue_free()
+
+	# Investigate: walk to the target, sniff 4 s, then Search; Search ends in Patrol after 20 s.
+	var pe := make_predator(Vector3(13, 0, -9))
+	SensoryBus.event_received.emit(click_at(Vector3(13, 0, -1)))  # 8 m: s 0.47, Investigate not Hunt
+	sim(pe, 3.0)
+	check("it walks to the target at 3 m/s and sniffs", pe._sniffing, "pos %s" % pe.global_position)
+	sim(pe, 4.2)
+	check("after the sniff it searches", pe.state == pe.S.SEARCH, str(pe.state))
+	sim(pe, 21.0)
+	check("search times out into Patrol", pe.state == pe.S.PATROL, str(pe.state))
+	pe.queue_free()
+
+	# Hunt: loses track after 6 s of silence.
+	var pf := make_predator(Vector3(13, 0, -9))
+	pf._enter(pf.S.HUNT)
+	pf.target = Vector3(13, 0, 0)
+	pf._last_perceived = pf._t
+	sim(pf, 5.5)
+	check("still Hunt before 6 s without an event", pf.state == pf.S.HUNT, str(pf.state))
+	sim(pf, 1.0)
+	check("Search after 6 s without an event", pf.state == pf.S.SEARCH, str(pf.state))
+	pf.queue_free()
+
+	# Too big for crawlspaces: the route to the start chamber ends outside it.
+	var route: Array = cave.path_points(Vector3(6, 0, -9), Vector3(6, 0, -22), true)
+	var end: Vector3 = route[route.size() - 1] if route.size() > 0 else Vector3(6, 0, -22)
+	check("... and the route is not empty (it goes as near as it can)", route.size() > 0)
+	var in_chamber: bool = end.x > 2.0 and end.x < 10.0 and end.z < -18.0
+	var in_tunnel: bool = end.x > 5.0 and end.x < 7.0 and end.z < -12.0
+	check("the big-creature route to the start chamber stops outside it", not in_chamber and not in_tunnel, str(end))
+	var pg := make_predator(Vector3(6, 0, -9))
+	pg._enter(pg.S.HUNT)
+	pg.target = Vector3(6, 0, -22)
+	for i in 30:
+		pg._last_perceived = pg._t
+		sim(pg, 1.0)
+	var pp: Vector3 = pg.global_position
+	check("hunting a player inside the chamber it waits near the tunnel mouth", pp.z > -13.0 and pp.z < -6.0, str(pp))
+	pg.queue_free()
+
+	# Attack: 0.8 s telegraph, then a hit; then a 3 s pause; downed on the 2nd hit.
+	await place_player(Vector3(13, 0.05, -4), 0.0)
+	reset_player()
+	var ph := make_predator(Vector3(13, 0, -2.9))  # 1.1 m south of the player
+	ph._enter(ph.S.HUNT)
+	ph.target = Vector3(13, 0, -4)
+	var plants := [0]
+	var plant_cb := func(ev): if ev.type == SE.Type.PLANT: plants[0] += 1
+	SensoryBus.event_received.connect(plant_cb)
+	ph._last_standing = ph._t
+	var elapsed := 0.0
+	var hit_time := -1.0
+	var second_time := -1.0
+	for i in 60 * 9:
+		ph._last_perceived = ph._t
+		ph._last_standing = ph._t
+		ph._physics_process(1.0 / 60.0)
+		elapsed += 1.0 / 60.0
+		if hit_time < 0.0 and pl.hits == 1:
+			hit_time = elapsed
+		if second_time < 0.0 and pl.hits == 2:
+			second_time = elapsed
+	SensoryBus.event_received.disconnect(plant_cb)
+	check("it telegraphs with a plant event first", plants[0] >= 1)
+	check("first hit lands after the 0.8 s telegraph", hit_time >= 0.75 and hit_time < 1.1, str(hit_time))
+	check("first hit injures the player", true if pl.hits >= 1 else false)
+	check("second hit comes after the 3 s pause plus a new telegraph", second_time - hit_time >= 3.6 and second_time - hit_time < 4.4, str(second_time - hit_time))
+	check("two hits put the player down", pl.downed and pl.injured)
+	ph.queue_free()
+	reset_player()
+
+	# Facing is locked at the start of the telegraph: stepping away in time avoids the hit.
+	var pi := make_predator(Vector3(13, 0, -2.9))
+	pi._enter(pi.S.HUNT)
+	pi.target = Vector3(13, 0, -4)
+	pi._last_perceived = pi._t
+	pi._last_standing = pi._t
+	sim(pi, 0.3)
+	check("it begins a telegraph at 1.1 m", pi.state == pi.S.ATTACK, str(pi.state))
+	await place_player(Vector3(16.5, 0.05, -4), 0.0)
+	pi._last_perceived = pi._t
+	sim(pi, 0.7)
+	check("a player who steps out of range in time is not hit", pl.hits == 0, str(pl.hits))
+	pi.queue_free()
+	reset_player()
+
+	# C4: a downed player's distress is ignored while a standing player was heard in the last 6 s.
+	var pj := make_predator(Vector3(13, 0, -9))
+	SensoryBus.event_received.emit(click_at(Vector3(13, 0, -3)))
+	pl.downed = true
+	var distress = tribe_event(SE.Type.DISTRESS, Vector3(13, 0, -6), 20.0, false)
+	SensoryBus.event_received.emit(distress)
+	check("distress is ignored while a standing player was just heard (C4)", pj.target.distance_to(Vector3(13, 0, -3)) < 0.1, str(pj.target))
+	sim(pj, 7.0)
+	SensoryBus.event_received.emit(distress)
+	check("... and used after 6 s without one", pj.target.distance_to(Vector3(13, 0, -6)) < 4.5, str(pj.target))
+	pj.queue_free()
+	reset_player()
+	await frames(2)

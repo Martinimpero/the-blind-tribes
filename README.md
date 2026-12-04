@@ -73,7 +73,7 @@ F1 full-bright (debug builds) - F2 hide debug overlay.
 
 1. Secure the project (done: git, tests).
 2. Full cave on, prey verified after the sound-propagation fix (done).
-3. PredatorBrain (Spec I), tested first with a scripted noise emitter.
+3. PredatorBrain (Spec I): **done** (`scripts/predator_brain.gd`), tested with scripted noise events. It paths on a clearance-aware grid in `cave.gd` (cells under 1.2 m are closed to it) and, when the goal is unreachable, goes to the nearest reachable point. `PlayerController.take_hit` is a minimal damage stub (injure, down, kill) until Health lands.
 4. Health and rescue (Spec K).
 5. Two-player networking with a 100 ms latency simulation.
 6. One full cooperative session, then outside playtests.

@@ -16,6 +16,7 @@ const AmbientEmitter = preload("res://scripts/ambient_emitter.gd")
 const SE = preload("res://scripts/sensory_event.gd")
 const DevLabels = preload("res://scripts/dev_labels.gd")
 const PreyBrain = preload("res://scripts/prey_brain.gd")
+const PredatorBrain = preload("res://scripts/predator_brain.gd")
 const StartChamber = preload("res://scripts/start_chamber.gd")
 
 func _ready() -> void:
@@ -74,7 +75,7 @@ func _ready() -> void:
 
 func _spawn_test_emitters(cave: Node3D) -> void:
 	if not cave.SIMPLE_MAP:
-		_spawn_predator_standin()
+		_spawn_predator(cave)
 	# Prey: three live individuals (Spec H). The static yellow dummy exists only in the
 	# simple test map, where it makes room for a live hunt plus a guaranteed target.
 	for i in (2 if cave.SIMPLE_MAP else 3):
@@ -91,12 +92,9 @@ func _spawn_test_emitters(cave: Node3D) -> void:
 		add_child(dummy)
 	_spawn_ambient(cave)
 
-func _spawn_predator_standin() -> void:
-	# Predator stand-in: patrols the gallery (stone, carries far; crosses the stream).
-	var pred: Node3D = ScriptedEmitter.new()
-	pred.preset = "predator_walk"
-	pred.speed = 2.0
-	pred.points = [Vector3(13, 0, -9), Vector3(13, 0, 4.5), Vector3(6, 0, 4.5)]
+func _spawn_predator(cave: Node3D) -> void:
+	var pred: Node3D = PredatorBrain.new()
+	pred.cave = cave
 	add_child(pred)
 
 func _spawn_ambient(cave: Node3D) -> void:

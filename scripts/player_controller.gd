@@ -30,6 +30,8 @@ var injured: bool = false
 var downed: bool = false
 var pushing: bool = false
 var held_food: Node3D = null
+var hits: int = 0
+var dead: bool = false
 
 var _pitch: float = 0.0
 var _prev_pos: Vector3 = Vector3.ZERO
@@ -278,6 +280,21 @@ func _check_pounce_hit(from: Vector3) -> void:
 		var t := clampf(q.dot(seg) / len2, 0.0, 1.0) if len2 > 0.0001 else 0.0
 		if (q - seg * t).length() <= T.pounce_hit_radius:
 			p.on_pounced(self)
+
+## Damage entry point used by the predator (Spec K). Minimal for now: 1st hit injures and
+## drops food, the 2nd puts you down, any hit on a downed player kills. Bleed-out, revive and
+## healing are the Health task.
+func take_hit(_source: Node) -> void:
+	if dead:
+		return
+	if downed:
+		dead = true
+		return
+	hits += 1
+	injured = true
+	release_food()
+	if hits >= T.max_hits:
+		downed = true
 
 ## Food (G, C5): E picks up / drops while standing; while crawling, hold E to push a carcass
 ## that is within push range in front of you.

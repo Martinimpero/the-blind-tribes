@@ -45,6 +45,8 @@ static func get_default() -> Resource:
 @export var suspicion_call: float = 2.0
 @export var suspicion_run: float = 0.5
 @export var suspicion_decay_delay: float = 10.0
+@export var suspicion_decay_period: float = 10.0  # then -1 per this many seconds
+@export var suspicion_run_gap: float = 2.0
 @export var suspicion_hunt_threshold: float = 3.0
 @export var tribe_call_cooldown: float = 3.0
 
@@ -115,6 +117,20 @@ static func get_default() -> Resource:
 @export var predator_telegraph: float = 0.8
 @export var predator_lunge_cooldown: float = 2.5
 @export var predator_lose_track: float = 6.0
+@export var predator_sniff_time: float = 4.0
+@export var predator_search_time: float = 20.0
+@export var predator_search_radius: float = 10.0
+@export var predator_attack_range: float = 1.5
+@export var predator_attack_cone_deg: float = 60.0
+@export var predator_hit_pause: float = 3.0
+@export var predator_target_jitter: float = 4.0
+## Event strengths that move the predator between states (Spec I).
+@export var predator_s_patrol: float = 0.2
+@export var predator_s_retarget: float = 0.3
+@export var predator_s_hunt_now: float = 0.66
+@export var predator_s_hunt_update: float = 0.1
+## C4: distress from downed players counts only if no standing-player event was heard this long.
+@export var predator_standing_memory: float = 6.0
 
 @export_group("Health (Spec K)")
 @export var max_hits: int = 2
