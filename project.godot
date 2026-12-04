@@ -1,0 +1,45 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[animation]
+
+compatibility/default_parent_skeleton_in_mesh_instance_3d=true
+
+[application]
+
+config/name="The Blind Tribes"
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+
+[autoload]
+
+NetSession="*res://autoload/net_session.gd"
+SensoryBus="*res://autoload/sensory_bus.gd"
+TremorGraph="*res://autoload/tremor_graph.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+
+[layer_names]
+
+3d_physics/layer_1="cave"
+3d_physics/layer_2="player"
+3d_physics/layer_3="creature"
+3d_physics/layer_4="food"
+
+[physics]
+
+common/physics_interpolation=true
+
+[rendering]
+
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)

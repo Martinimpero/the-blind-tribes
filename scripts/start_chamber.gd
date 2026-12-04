@@ -1,0 +1,109 @@
+extends CanvasLayer
+## The start chamber's deposit area and the session HUD (Spec M). A food object inside the
+## deposit area counts once and is consumed; at the goal the session is won.
+
+const Tuning = preload("res://resources/tuning.gd")
+
+var T := Tuning.get_default() as Tuning
+var player: Node3D
+var cave: Node3D
+var count: int = 0
+var won: bool = false
+
+const DEPOSIT_RADIUS := 3.5
+
+var _counter := Label.new()
+var _hint := Label.new()
+var _banner := Label.new()
+var _center: Vector3
+
+func _ready() -> void:
+	_center = (cave.get_node("deposit") as Node3D).global_position
+	for l in [_counter, _hint, _banner]:
+		l.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
+		add_child(l)
+	for l in [_counter, _hint]:
+		l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+		l.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		l.offset_left = 16
+	_counter.offset_top = -64
+	_hint.offset_top = -36
+	_hint.add_theme_font_size_override("font_size", 14)
+	_banner.add_theme_font_size_override("font_size", 40)
+	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_refresh()
+
+func _refresh() -> void:
+	_counter.text = "Food  %d / %d" % [count, T.session_goal_food]
+	if won:
+		_banner.text = "SESSION WON"
+
+func _physics_process(_delta: float) -> void:
+	if player == null:
+		return
+	for f in get_tree().get_nodes_in_group("food"):
+		var d := Vector2(f.global_position.x - _center.x, f.global_position.z - _center.z).length()
+		if d <= DEPOSIT_RADIUS and not f.is_queued_for_deletion():
+			if f.carried_by == player:
+				player.release_food()
+			f.pushed_by = null
+			f.remove_from_group("food")
+			f.queue_free()
+			count += 1
+			if count >= T.session_goal_food:
+				won = true
+			_refresh()
+	var lines: Array[String] = []
+	var pounce := _pounce_hint()
+	if pounce != "":
+		lines.append(pounce)
+	var food := _hint_text()
+	if food != "":
+		lines.append(food)
+	_hint.text = "
+".join(lines)
+
+func _hint_text() -> String:
+	if player.carrying:
+		return "E: drop    (carrying: slower and loud, no crawling)"
+	for f in get_tree().get_nodes_in_group("food"):
+		var d: float = f.global_position.distance_to(player.global_position)
+		if player.crawling and d <= T.push_range + 0.3:
+			return "Hold E: push food (crawl)"
+		if not player.crawling and d <= 1.2:
+			return "E: pick up"
+	return ""
+
+## Why a pounce would or would not land right now (the lunge is 3 m and only hits within
+## 0.8 m of the path your body sweeps; it works at any speed, but not crawling or carrying).
+func _pounce_hint() -> String:
+	var best: Node3D = null
+	var best_d := 7.0
+	for p in get_tree().get_nodes_in_group("prey"):
+		var d: float = Vector2(p.global_position.x - player.global_position.x,
+			p.global_position.z - player.global_position.z).length()
+		if d < best_d:
+			best_d = d
+			best = p
+	if best == null:
+		return ""
+	var fwd: Vector3 = -player.global_transform.basis.z
+	fwd.y = 0.0
+	var to: Vector3 = best.global_position - player.global_position
+	to.y = 0.0
+	var along: float = to.dot(fwd.normalized())
+	var lateral: float = absf(to.x * fwd.z - to.z * fwd.x) / maxf(fwd.length(), 0.001)
+	var reach := T.pounce_distance + T.pounce_hit_radius
+	var verdict := "SPACE to pounce (your whole body hurts during the lunge)"
+	if player.crawling:
+		verdict = "crawling: press C to stand first"
+	elif player.carrying:
+		verdict = "carrying food: drop it first (E)"
+	elif along < -T.pounce_hit_radius or along > reach:
+		verdict = "out of lunge reach (%.1f m ahead; reaches %.1f m)" % [along, reach]
+	elif lateral > T.pounce_hit_radius:
+		verdict = "off the lunge line by %.1f m: turn toward it" % lateral
+	elif best.get("state") == 2:
+		verdict = "it is bolting: pounce misses"
+	return "Nearest prey %.1f m: %s" % [best_d, verdict]

@@ -1,0 +1,178 @@
+extends Resource
+## Every (T) value from the Prototype Implementation Specification, in one place.
+## Edit resources/tuning.tres in the inspector - no code changes needed.
+
+static var _cached: Resource = null
+
+static func get_default() -> Resource:
+	if _cached == null:
+		_cached = load("res://resources/tuning.tres")
+	return _cached
+
+@export_group("Propagation (Spec C)")
+@export var band_mid: float = 0.33
+@export var band_close: float = 0.66
+@export var occluded_path_mult: float = 1.3
+@export var occluded_lowpass_hz: float = 1500.0
+@export var mult_stone: float = 1.0
+@export var mult_earth: float = 1.5
+@export var mult_soil: float = 2.5
+@export var tremor_blur_deg: float = 45.0
+@export var path_cache_s: float = 0.5
+@export var k_air_player: float = 1.0
+
+@export_group("Tremor sensitivity (Spec D)")
+@export var k_ground_still: float = 1.5
+@export var k_ground_crawl: float = 1.2
+@export var k_ground_creep: float = 1.0
+@export var k_ground_walk: float = 0.6
+@export var k_ground_run: float = 0.2
+@export var k_ground_downed: float = 1.0
+@export var stillness_delay: float = 1.5
+
+@export_group("Pulses (Spec E)")
+@export var click_reveal_radius: float = 10.0
+@export var click_recovery: float = 2.5
+@export var click_fade: float = 8.0
+@export var call_reveal_radius: float = 26.0
+@export var call_recovery: float = 6.0
+@export var call_fade: float = 12.0
+@export var reveal_wave_speed: float = 20.0
+@export var suspicion_click: float = 1.0
+@export var suspicion_call: float = 2.0
+@export var suspicion_run: float = 0.5
+@export var suspicion_decay_delay: float = 10.0
+@export var suspicion_hunt_threshold: float = 3.0
+@export var tribe_call_cooldown: float = 3.0
+
+@export_group("Feedback (Spec F)")
+@export var nearfield_radius: float = 1.5
+@export var nearfield_opacity: float = 0.15
+@export var silhouette_blur: float = 0.15
+@export var ghost_opacity: float = 0.5
+@export var ghost_fade: float = 14.0
+@export var contact_range: float = 1.0
+@export var ripple_life: float = 0.6
+@export var indicator_life: float = 1.0
+@export var indicator_min_s: float = 0.3
+@export var ripple_thick_s: float = 0.5
+@export var teammate_marker_life: float = 2.0
+## Screen-space edge detector sensitivity (relative Laplacian of depth). Tune by eye.
+@export var edge_threshold: float = 0.03
+
+@export_group("Movement (Spec G)")
+@export var speed_creep: float = 1.0
+@export var speed_walk: float = 2.5
+@export var speed_run: float = 5.0
+@export var speed_crawl: float = 1.2
+@export var carry_walk_speed: float = 1.5
+@export var carry_run_speed: float = 3.0
+@export var injured_speed_mult: float = 0.75
+@export var injured_radius_mult: float = 1.5
+@export var accel: float = 12.0
+@export var capsule_radius: float = 0.3
+@export var capsule_height: float = 0.7
+## A capsule cannot be shorter than twice its radius, so crawling also shrinks the radius.
+@export var crawl_capsule_radius: float = 0.2
+@export var crawl_capsule_height: float = 0.4
+@export var eye_height_stand: float = 0.5
+@export var eye_height_crawl: float = 0.3
+@export var max_slope_deg: float = 40.0
+@export var standup_clearance: float = 0.7
+@export var mouse_sensitivity: float = 0.0025
+@export var pounce_distance: float = 3.0
+@export var pounce_time: float = 0.4
+@export var pounce_hit_radius: float = 0.8
+## Full cone angle (half-angle = this / 2).
+@export var pounce_cone_deg: float = 45.0
+@export var pounce_cooldown: float = 2.0
+@export var dodge_distance: float = 2.0
+@export var dodge_time: float = 0.25
+@export var dodge_cooldown: float = 1.5
+@export var interact_range: float = 1.2
+@export var push_speed: float = 0.6
+@export var push_range: float = 1.0
+
+@export_group("Prey (Spec H)")
+@export var prey_k_air: float = 0.7
+@export var prey_k_ground: float = 1.3
+@export var prey_bolt_speed: float = 6.0
+@export var prey_walk_speed: float = 1.0
+@export var prey_alert_time: float = 4.0
+@export var prey_bolt_time: float = 3.0
+@export var prey_hide_time: float = 25.0
+@export var prey_panic_time: float = 2.5
+
+@export_group("Predator (Spec I)")
+@export var predator_k_air: float = 1.0
+@export var predator_k_ground: float = 1.2
+@export var predator_speed_patrol: float = 2.0
+@export var predator_speed_investigate: float = 3.0
+@export var predator_speed_hunt: float = 5.5
+@export var predator_telegraph: float = 0.8
+@export var predator_lunge_cooldown: float = 2.5
+@export var predator_lose_track: float = 6.0
+
+@export_group("Health (Spec K)")
+@export var max_hits: int = 2
+@export var bleed_out_s: float = 60.0
+@export var revive_s: float = 4.0
+@export var heal_rest_s: float = 10.0
+@export var session_goal_food: int = 2
+
+@export_group("Event radii (Spec B): Vector2(air, ground) in metres")
+@export var radii: Dictionary = {
+	"player_creep": Vector2(2, 3),
+	"player_walk": Vector2(6, 8),
+	"player_run": Vector2(14, 18),
+	"player_crawl": Vector2(2.5, 2.5),
+	"carry_drag": Vector2(8, 10),
+	"push_drag": Vector2(4, 5),
+	"player_breath": Vector2(1.5, 0),
+	"click": Vector2(15, 0),
+	"call": Vector2(40, 0),
+	"tribe_here": Vector2(20, 0),
+	"tribe_danger": Vector2(30, 0),
+	"distress": Vector2(20, 0),
+	"revive": Vector2(8, 0),
+	"pounce": Vector2(10, 12),
+	"dodge": Vector2(6, 10),
+	"prey_feed": Vector2(8, 2),
+	"prey_step": Vector2(3, 6),
+	"prey_scrabble": Vector2(12, 15),
+	"prey_chirp": Vector2(6, 0),
+	"prey_breath": Vector2(2, 0),
+	"prey_hide_breath": Vector2(1.5, 0),
+	"predator_walk": Vector2(10, 25),
+	"predator_run": Vector2(10, 25),
+	"predator_breath": Vector2(6, 0),
+	"predator_sniff": Vector2(8, 0),
+	"predator_growl": Vector2(15, 0),
+	"predator_plant": Vector2(6, 10),
+	"ambient_drip": Vector2(5, 0),
+	"ambient_stream": Vector2(8, 0),
+	"ambient_beacon": Vector2(10, 0),
+}
+
+@export_group("Event repeat intervals (s)")
+@export var intervals: Dictionary = {
+	"player_creep": 0.8,
+	"player_walk": 0.5,
+	"player_run": 0.3,
+	"player_crawl": 0.6,
+	"carry_drag": 0.5,
+	"push_drag": 0.5,
+	"player_breath": 0.5,
+	"distress": 1.0,
+	"revive": 0.5,
+	"prey_feed": 0.5,
+	"prey_step": 0.25,
+	"prey_scrabble": 0.2,
+	"prey_breath": 0.5,
+	"predator_walk": 0.7,
+	"predator_run": 0.4,
+	"predator_breath": 0.5,
+	"ambient_drip": 1.7,
+	"ambient_stream": 0.5,
+	"ambient_beacon": 0.5,
+}

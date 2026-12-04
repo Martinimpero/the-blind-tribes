@@ -1,0 +1,141 @@
+extends Node3D
+## Week 1 test scene: grey-box cave, one local player, the perception stack, and scripted
+## emitters standing in for AI (kill-gate and Propagation tests). Everything is assembled
+## here in code so the scene file stays trivial.
+##
+## Run solo (a host with no client). To test two peers later: NetSession.host_game()/join_game().
+
+const CaveScript = preload("res://scripts/cave.gd")
+const PlayerScript = preload("res://scripts/player_controller.gd")
+const PerceptionScript = preload("res://scripts/player_perception.gd")
+const RendererScript = preload("res://scripts/perception_renderer.gd")
+const HudScript = preload("res://scripts/hud.gd")
+const DebugScript = preload("res://scripts/debug_overlay.gd")
+const ScriptedEmitter = preload("res://scripts/scripted_emitter.gd")
+const AmbientEmitter = preload("res://scripts/ambient_emitter.gd")
+const SE = preload("res://scripts/sensory_event.gd")
+const DevLabels = preload("res://scripts/dev_labels.gd")
+const PreyBrain = preload("res://scripts/prey_brain.gd")
+const StartChamber = preload("res://scripts/start_chamber.gd")
+
+func _ready() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color.BLACK
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color.BLACK
+	env.ambient_light_energy = 0.0
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+	var cave: Node3D = CaveScript.new()
+	cave.name = "Cave"
+	add_child(cave)  # builds geometry, tremor data, markers in _ready
+	TremorGraph.load_from_cave(cave)
+
+	var player: CharacterBody3D = PlayerScript.new()
+	player.name = "Player"
+	add_child(player)
+	player.global_position = (cave.get_node("spawn_1") as Node3D).global_position + Vector3.UP * 0.05
+
+	var hud: Control = HudScript.new()
+	hud.camera = player.camera
+	var hud_layer := CanvasLayer.new()
+	hud_layer.add_child(hud)
+	add_child(hud_layer)
+
+	var renderer: Node = RendererScript.new()
+	add_child(renderer)
+	renderer.setup(player.camera, cave, player)
+
+	var perception: Node = PerceptionScript.new()
+	perception.player = player
+	perception.hud = hud
+	perception.renderer = renderer
+	add_child(perception)
+
+	var dbg: CanvasLayer = DebugScript.new()
+	dbg.player = player
+	dbg.perception = perception
+	dbg.cave = cave
+	dbg.env = env
+	add_child(dbg)
+
+	var chamber: CanvasLayer = StartChamber.new()
+	chamber.player = player
+	chamber.cave = cave
+	add_child(chamber)
+
+	_spawn_test_emitters(cave)
+	_label_landmarks(cave)
+	_print_route_lengths(cave)
+
+func _spawn_test_emitters(cave: Node3D) -> void:
+	if not cave.SIMPLE_MAP:
+		_spawn_predator_standin()
+	# Prey: two live individuals plus one static (yellow) dummy for testing.
+	for i in 2:
+		var prey: Node3D = PreyBrain.new()
+		prey.cave = cave
+		prey.start_spot = i
+		add_child(prey)
+	var dummy: Node3D = PreyBrain.new()
+	dummy.cave = cave
+	dummy.static_test = true
+	dummy.static_pos = Vector3(6.0, 0.0, -4.0)
+	dummy.marker_color = Color(1.0, 0.9, 0.1)
+	add_child(dummy)
+	_spawn_ambient(cave)
+
+func _spawn_predator_standin() -> void:
+	# Predator stand-in: patrols the gallery (stone, carries far; crosses the stream).
+	var pred: Node3D = ScriptedEmitter.new()
+	pred.preset = "predator_walk"
+	pred.speed = 2.0
+	pred.points = [Vector3(13, 0, -9), Vector3(13, 0, 4.5), Vector3(6, 0, 4.5)]
+	add_child(pred)
+
+func _spawn_ambient(cave: Node3D) -> void:
+	# Ambient landmarks: drip at the junction, running stream in the gallery.
+	var drip: Node3D = AmbientEmitter.new()
+	drip.preset = "ambient_drip"
+	add_child(drip)
+	drip.global_position = (cave.get_node("drip") as Node3D).global_position + Vector3.UP * 1.5
+	if cave.has_node("stream_sound"):
+		var stream: Node3D = AmbientEmitter.new()
+		stream.preset = "ambient_stream"
+		add_child(stream)
+		stream.global_position = (cave.get_node("stream_sound") as Node3D).global_position + Vector3.UP * 0.3
+	# Test-only marked exit (C3): AMBIENT beacon hum, debug builds only.
+	if OS.is_debug_build():
+		var beacon: Node3D = AmbientEmitter.new()
+		beacon.preset = "ambient_beacon"
+		add_child(beacon)
+		beacon.global_position = (cave.get_node("test_exit") as Node3D).global_position + Vector3.UP * 0.3
+
+## Dev labels on the fixed landmarks (F3 toggles; hidden by walls like everything else).
+func _label_landmarks(cave: Node3D) -> void:
+	var spots := {
+		"drip": "DRIP (ambient)", "stream_sound": "STREAM (ambient)",
+		"test_exit": "BEACON (test exit)", "deposit": "START CHAMBER / DEPOSIT",
+		"hide_1": "HIDE CREVICE (crawl only)", "hide_2": "HIDE CREVICE (crawl only)",
+	}
+	for n in spots:
+		if not cave.has_node(n):
+			continue
+		var l: Label3D = DevLabels.make(spots[n], Color(1.0, 0.85, 0.3), 0.0)
+		cave.add_child(l)
+		l.global_position = (cave.get_node(n) as Node3D).global_position + Vector3.UP * 0.8
+
+func _print_route_lengths(cave: Node3D) -> void:
+	if cave.SIMPLE_MAP:
+		print("Simple test map (cave.gd SIMPLE_MAP)")
+		return
+	var start: Vector3 = (cave.get_node("spawn_1") as Node3D).global_position
+	var arch_a := Vector3(4.0, 0.0, 4.5)     # gallery meets grotto
+	var arch_b := Vector3(-8.0, 0.0, 4.5)    # soil tunnel meets grotto
+	print("Tremor graph: %d nodes, %d edges" % [TremorGraph.node_count(), cave.tremor_edges.size()])
+	print("Route A, start to grotto: %.1f m (spec ~35)" % float(cave.air_path(start, arch_a)["length"]))
+	print("Route B, start to grotto west entrance: %.1f m (spec ~45)" % float(cave.air_path(start, arch_b)["length"]))

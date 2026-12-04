@@ -1,0 +1,53 @@
+extends CanvasLayer
+## Developer overlay: player state, ground sensitivity and the strengths (s) of the most
+## recent perceived events, so Propagation can be checked against the formula (tests 1-4).
+## F1 = full-bright (debug builds only), F2 = hide the overlay, F3 = dev labels.
+
+const DevLabels = preload("res://scripts/dev_labels.gd")
+
+var player: Node3D
+var perception: Node
+var cave: Node3D
+var env: Environment
+
+var _label := Label.new()
+var _fullbright := false
+
+func _ready() -> void:
+	layer = 100
+	_label.position = Vector2(12, 8)
+	_label.add_theme_font_size_override("font_size", 14)
+	_label.add_theme_color_override("font_color", Color(1, 1, 0.5))
+	_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_label.add_theme_constant_override("outline_size", 4)
+	add_child(_label)
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	if event.keycode == KEY_F3:
+		DevLabels.toggle(get_tree())
+	elif event.keycode == KEY_F2:
+		_label.visible = not _label.visible
+	elif event.keycode == KEY_F1 and OS.is_debug_build():
+		_fullbright = not _fullbright
+		cave.set_fullbright(_fullbright)
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color.WHITE
+		env.ambient_light_energy = 1.0 if _fullbright else 0.0
+
+func _process(_delta: float) -> void:
+	if not _label.visible or player == null:
+		return
+	var lines: Array[String] = []
+	lines.append("FPS %d   mode %s   moving %s   still %.1fs   k_ground %.2f" % [
+		Engine.get_frames_per_second(), player.current_mode, player.is_moving,
+		player.still_time, player.get_k_ground()])
+	lines.append("tremor node: %s    pos (%.1f, %.1f)" % [
+		cave.tremor_node_at(player.global_position), player.global_position.x, player.global_position.z])
+	lines.append("recent events (newest first): s_air / s_ground")
+	if perception != null:
+		for r in perception.last_results:
+			lines.append("  %-10s %-8s air %.2f%s   ground %.2f" % [
+				r["name"], r["faction"], r["s_air"], " (occluded)" if r["occluded"] else "", r["s_ground"]])
+	_label.text = "\n".join(lines)

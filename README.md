@@ -1,0 +1,55 @@
+# THE BLIND TRIBES - prototype
+
+Godot 4.4+ (GDScript). Built from *Prototype Implementation Specification v0.1.1*
+(clarifications C1-C5 and assumptions A1-A8 accepted). Open `project.godot` and press F5.
+
+## Week 1 status (grey-box cave, controller, perception, kill-gate scene)
+
+Runs in Godot 4.7.2 and has been hand-tested. Week 2 (solo hunt loop) added:
+`scripts/prey_brain.gd` (Spec H), `scripts/food.gd` (carry, drop, push per C5) and
+`scripts/start_chamber.gd` (deposit area, food counter, win at 2 food, E hints).
+Controls added: E picks up / drops food; while crawling, hold E to push a carcass.
+
+| Spec | File |
+|---|---|
+| Tuning resource (all (T) values, radii, intervals) | `resources/tuning.gd`, `tuning.tres` |
+| B Sensory events, SensoryBus (autoload) | `scripts/sensory_event.gd`, `autoload/sensory_bus.gd` |
+| C Propagation | `scripts/propagation.gd` |
+| C/D Tremor graph (autoload) | `autoload/tremor_graph.gd` (data built by `scripts/cave.gd`) |
+| L NetSession (autoload) | `autoload/net_session.gd` |
+| G PlayerController (+ C1 pounce) | `scripts/player_controller.gd` |
+| SensoryEmitter | `scripts/sensory_emitter.gd` |
+| F PlayerPerception, HUD, PerceptionRenderer + shader | `scripts/player_perception.gd`, `hud.gd`, `perception_renderer.gd`, `shaders/perception.gdshader` |
+| M Grey-box cave, markers, landmarks | `scripts/cave.gd` (edit the `ZONES` table) |
+| Placeholder sounds (test 5 dependency) | `scripts/sound_bank.gd` |
+| DebugOverlay | `scripts/debug_overlay.gd` |
+| Kill-gate scene (scripted emitters, C3 test exit) | `scenes/main.tscn`, `main.gd`, `scripted_emitter.gd`, `ambient_emitter.gd` |
+
+Not started (Week 2+): PreyBrain, Food, StartChamber, Health, PredatorBrain, carcass pushing (C5),
+multiplayer spawning, latency simulation, sound captions.
+
+## Controls
+WASD move - Shift run - Ctrl creep (hold) - C crawl (toggle) - LMB click - RMB call -
+Space pounce - Q dodge - Z/X tribe calls "here"/"danger" - Esc release mouse -
+F1 full-bright (debug builds) - F2 hide debug overlay.
+
+## Decisions made while building (please check)
+- **Occluded-sound routing uses an A\* grid over the cave cells (`AStarGrid2D`), not
+  `NavigationServer3D`.** Same result on both peers, no nav-mesh baking, testable headless.
+- **Crawling shrinks the capsule radius to 0.2 m** (height 0.4). A capsule can't be shorter than
+  twice its radius, so 0.3 m radius would not fit the 0.5 m crawlspaces.
+- **Pounce "45 degree cone" is the full angle** (22.5 deg each side), tunable `pounce_cone_deg`.
+- No step-up logic yet (the grey-box floor is flat); `max step height` is unused until needed.
+- Pulse contour lines come from a depth-Laplacian edge detector in the post-process shader.
+  Its sensitivity (`edge_threshold`) will need tuning by eye. Line visibility is gated by a CPU
+  line-of-sight mask (raycasts from the pulse origin), so nothing behind walls is drawn.
+- Layout deviation: the cave footprint is ~46 x 40 m, not 70 x 45. Walk distances
+  (printed on startup) land near the spec's ~35 m (route A) and ~45 m (route B).
+
+## First things to check in the editor
+1. Output panel: parse errors (all scripts were written without running them).
+2. Startup prints tremor-graph size and route lengths.
+3. Walk to the junction: drip should be audible; in the gallery, a patrolling heavy-step emitter
+   should be felt through the floor when you stand still (overlay shows `s`).
+4. LMB click near the grotto: contour lines and silhouettes should appear and fade.
+5. Then run the Week 1 kill-gate test (spec test 9: find the beacon hum at the grotto west entrance).

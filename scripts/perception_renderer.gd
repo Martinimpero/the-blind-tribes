@@ -1,0 +1,248 @@
+extends Node
+## Black world, near-field contours, pulse contour waves (up to 8 active), silhouettes,
+## ghosts and contact sense (Spec F). The line drawing is a post-process shader
+## (shaders/perception.gdshader) on a full-screen quad parented to the camera.
+##
+## Rules that prevent accidental vision: lines only; nothing beyond the reveal radius;
+## nothing without line of sight from the pulser (the host snapshots creatures, and the
+## visibility mask below is computed with raycasts from the pulse origin).
+
+const Tuning = preload("res://resources/tuning.gd")
+const SE = preload("res://scripts/sensory_event.gd")
+const DevLabels = preload("res://scripts/dev_labels.gd")
+const Propagation = preload("res://scripts/propagation.gd")
+
+const MAX_PULSES := 8
+const MAX_PINGS := 12
+
+var T := Tuning.get_default() as Tuning
+var cave: Node3D
+var player: Node3D
+var camera: Camera3D
+
+var _mat := ShaderMaterial.new()
+var _vis_image: Image
+var _vis_tex: ImageTexture
+var _pulse_a := PackedVector4Array()
+var _pulse_b := PackedVector4Array()
+var _next_slot: int = 0
+var _ping_a := PackedVector4Array()
+var _ping_b := PackedVector4Array()
+var _ping_c := PackedVector4Array()
+var _next_ping: int = 0
+var _silhouettes: Array = []  # {node, start, fade}
+var _contacts: Dictionary = {}  # entity id -> MeshInstance3D
+
+func _clock() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+func setup(p_camera: Camera3D, p_cave: Node3D, p_player: Node3D) -> void:
+	camera = p_camera
+	cave = p_cave
+	player = p_player
+	_mat.shader = load("res://shaders/perception.gdshader")
+	_vis_image = Image.create(cave.GW, cave.GH * MAX_PULSES, false, Image.FORMAT_R8)
+	_vis_tex = ImageTexture.create_from_image(_vis_image)
+	for i in MAX_PULSES:
+		_pulse_a.append(Vector4.ZERO)
+		_pulse_b.append(Vector4.ZERO)
+	for i in MAX_PINGS:
+		_ping_a.append(Vector4.ZERO)
+		_ping_b.append(Vector4.ZERO)
+		_ping_c.append(Vector4(0.55, 0.85, 1.0, 1.0))
+	_mat.set_shader_parameter("ping_a", _ping_a)
+	_mat.set_shader_parameter("ping_b", _ping_b)
+	_mat.set_shader_parameter("ping_c", _ping_c)
+	_mat.set_shader_parameter("vis_tex", _vis_tex)
+	_mat.set_shader_parameter("grid_origin", Vector2(cave.X0, cave.Z0))
+	_mat.set_shader_parameter("grid_size", Vector2(cave.GW * cave.CELL, cave.GH * cave.CELL))
+	_mat.set_shader_parameter("near_radius", T.nearfield_radius)
+	_mat.set_shader_parameter("near_opacity", T.nearfield_opacity)
+	_mat.set_shader_parameter("edge_threshold", T.edge_threshold)
+	_push_pulses()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2, 2)
+	var mi := MeshInstance3D.new()
+	mi.mesh = quad
+	mi.material_override = _mat
+	mi.extra_cull_margin = 16384.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	camera.add_child(mi)
+
+func _push_pulses() -> void:
+	_mat.set_shader_parameter("pulse_a", _pulse_a)
+	_mat.set_shader_parameter("pulse_b", _pulse_b)
+
+## A short sonar ring left on nearby surfaces by a sound. kind 1 = air (any surface),
+## kind 2 = tremor (floor only, double ring).
+func add_ping(center: Vector3, max_radius: float, strength: float, kind: int, duration: float = 0.9,
+		color: Color = Color(0.55, 0.85, 1.0), label: String = "") -> void:
+	var slot := _next_ping
+	_next_ping = (_next_ping + 1) % MAX_PINGS
+	_ping_a[slot] = Vector4(center.x, center.y, center.z, max_radius)
+	_ping_b[slot] = Vector4(_clock(), duration, strength, float(kind))
+	_ping_c[slot] = Vector4(color.r, color.g, color.b, 1.0)
+	_mat.set_shader_parameter("ping_c", _ping_c)
+	if label != "":
+		var l := DevLabels.make(label, color, 0.4)
+		add_child(l)
+		l.top_level = true
+		l.global_position = center + Vector3.UP * 0.4
+		get_tree().create_timer(duration).timeout.connect(l.queue_free)
+	_mat.set_shader_parameter("ping_a", _ping_a)
+	_mat.set_shader_parameter("ping_b", _ping_b)
+
+## Called by PlayerPerception for pulses this player receives the reveal for.
+func add_pulse(ev) -> void:
+	if ev.source_id == player.entity_id:
+		clear_marks()  # each click replaces what the last one showed
+	var slot := _next_slot
+	_next_slot = (_next_slot + 1) % MAX_PULSES
+	var start := _clock()
+	_pulse_a[slot] = Vector4(ev.origin.x, ev.origin.y, ev.origin.z, ev.reveal_radius)
+	_pulse_b[slot] = Vector4(start, ev.pulse_fade, T.reveal_wave_speed, 1.0)
+	_write_visibility(slot, ev.origin, ev.reveal_radius)
+	_push_pulses()
+	for entry in ev.revealed:
+		_spawn_silhouette(entry, start, ev.pulse_fade, ev.origin, ev.reveal_radius)
+
+## Removes every pulse contour, creature marker and ghost left by earlier pulses.
+func clear_marks() -> void:
+	for i in MAX_PULSES:
+		_pulse_a[i] = Vector4.ZERO
+		_pulse_b[i] = Vector4.ZERO
+	_push_pulses()
+	for entry in _silhouettes:
+		(entry["node"] as Node).queue_free()
+	_silhouettes.clear()
+
+## Marks the cells the pulser can see (raycast from the origin), then dilates by one cell
+## so the wall faces bordering visible floor are drawn too.
+func _write_visibility(slot: int, origin: Vector3, radius: float) -> void:
+	var gw: int = cave.GW
+	var gh: int = cave.GH
+	var base := slot * gh
+	_vis_image.fill_rect(Rect2i(0, base, gw, gh), Color(0, 0, 0, 1))
+	var c: Vector2i = cave.world_to_cell(origin)
+	var span := int(ceil(radius / cave.CELL)) + 1
+	var seen := {}
+	for dj in range(-span, span + 1):
+		for di in range(-span, span + 1):
+			var i := c.x + di
+			var j := c.y + dj
+			if not cave.is_open(i, j):
+				continue
+			var center: Vector3 = cave.cell_center(Vector2i(i, j))
+			center.y = minf(0.3, cave.ceiling_at(i, j) * 0.5)
+			if Vector2(center.x - origin.x, center.z - origin.z).length() > radius:
+				continue
+			if Propagation.has_los(origin, center):
+				seen[Vector2i(i, j)] = true
+	for cell in seen:
+		for dj in range(-1, 2):
+			for di in range(-1, 2):
+				var x: int = cell.x + di
+				var y: int = cell.y + dj
+				if x >= 0 and y >= 0 and x < gw and y < gh:
+					_vis_image.set_pixel(x, base + y, Color(1, 1, 1, 1))
+	_vis_tex.update(_vis_image)
+
+func _tag_text(e, faction: int) -> String:
+	if e != null and is_instance_valid(e) and e.has_method("dev_label"):
+		return e.dev_label()
+	return ["TRIBE", "PREY", "HOSTILE", "WORLD"][faction]
+
+func _faction_color(faction: int) -> Color:
+	match faction:
+		SE.Faction.PREY: return Color(0.2, 1.0, 0.3)
+		SE.Faction.PREDATOR: return Color(1.0, 0.15, 0.1)
+		_: return Color(0.6, 0.85, 1.0)
+
+## Creature marker: glowing outline, tinted by faction (prey green, hostile red).
+func _make_silhouette(size_class: int, alpha: float, faction: int, tint = null) -> MeshInstance3D:
+	var col: Color = tint if tint != null else _faction_color(faction)
+	var mesh := CapsuleMesh.new()
+	var scale_by: float = [0.2, 0.3, 0.6][size_class]
+	mesh.radius = scale_by
+	mesh.height = scale_by * 3.0
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/outline.gdshader")
+	m.set_shader_parameter("tint", col)
+	m.set_shader_parameter("alpha", alpha)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = m
+	mi.top_level = true
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var tag := DevLabels.make("", col, scale_by * 2.2 + 0.3)
+	tag.name = "Tag"
+	mi.add_child(tag)
+	add_child(mi)
+	return mi
+
+func _spawn_silhouette(entry: Dictionary, start: float, fade: float, origin: Vector3, radius: float) -> void:
+	var mi := _make_silhouette(entry["size"], 1.0, entry.get("faction", SE.Faction.TRIBE), entry.get("color"))
+	mi.global_position = (entry["pos"] as Vector3) + Vector3.UP * (mi.mesh as CapsuleMesh).radius * 1.5
+	(mi.get_node("Tag") as Label3D).text = _tag_text(SensoryBus.entities.get(entry["id"]), entry.get("faction", 0))
+	_silhouettes.append({"node": mi, "start": start, "fade": fade, "id": entry["id"], "origin": origin, "radius": radius})
+
+func _process(_delta: float) -> void:
+	var now := _clock()
+	_mat.set_shader_parameter("now", now)
+	var dirty := false
+	for i in MAX_PULSES:
+		if _pulse_b[i].w > 0.5 and now - _pulse_b[i].x >= _pulse_b[i].y:
+			_pulse_b[i] = Vector4.ZERO
+			dirty = true
+	if dirty:
+		_push_pulses()
+	# Silhouettes: solid for the contour duration, then a ghost fading over ghost_fade.
+	for entry in _silhouettes.duplicate():
+		var age: float = now - entry["start"]
+		var mi: MeshInstance3D = entry["node"]
+		var alpha := 1.0
+		if age <= entry["fade"]:
+			_follow(entry, mi)
+		else:
+			mi.visible = true
+		if age > entry["fade"]:
+			alpha = T.ghost_opacity * (1.0 - (age - entry["fade"]) / T.ghost_fade)
+		if alpha <= 0.0:
+			mi.queue_free()
+			_silhouettes.erase(entry)
+		else:
+			(mi.material_override as ShaderMaterial).set_shader_parameter("alpha", alpha)
+	_update_contacts()
+
+## While the pulse lasts the marker follows its creature, but only while the pulse origin
+## still has line of sight within the reveal radius; otherwise it is hidden, never leaked.
+func _follow(entry: Dictionary, mi: MeshInstance3D) -> void:
+	var e = SensoryBus.entities.get(entry["id"])
+	if e == null or not is_instance_valid(e):
+		return
+	var pos: Vector3 = (e as Node3D).global_position
+	var origin: Vector3 = entry["origin"]
+	mi.visible = origin.distance_to(pos) <= float(entry["radius"]) 		and Propagation.has_los(origin, pos + Vector3.UP * 0.3)
+	mi.global_position = pos + Vector3.UP * (mi.mesh as CapsuleMesh).radius * 1.5
+	(mi.get_node("Tag") as Label3D).text = _tag_text(e, 0)
+
+## Contact sense: a creature within 1.0 m is drawn live, body only.
+func _update_contacts() -> void:
+	var seen := {}
+	for id in SensoryBus.entities:
+		var e: Node3D = SensoryBus.entities[id]
+		if e == player or not is_instance_valid(e):
+			continue
+		if e.global_position.distance_to(player.global_position) > T.contact_range:
+			continue
+		seen[id] = true
+		if not _contacts.has(id):
+			_contacts[id] = _make_silhouette(e.get("size_class"), 0.7, e.get("faction"), e.get("marker_color"))
+		var mi: MeshInstance3D = _contacts[id]
+		mi.global_position = e.global_position + Vector3.UP * (mi.mesh as CapsuleMesh).radius * 1.5
+		(mi.get_node("Tag") as Label3D).text = "CONTACT: " + _tag_text(e, e.get("faction"))
+	for id in _contacts.keys():
+		if not seen.has(id):
+			(_contacts[id] as Node).queue_free()
+			_contacts.erase(id)

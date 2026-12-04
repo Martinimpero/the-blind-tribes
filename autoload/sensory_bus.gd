@@ -1,0 +1,145 @@
+extends Node
+## Autoload. The host creates every sensory event, delivers it to its own listeners
+## (AI brains, its player perception) and broadcasts it to clients (Spec B, L).
+## Events are never stored after delivery.
+
+const SE = preload("res://scripts/sensory_event.gd")
+const Tuning = preload("res://resources/tuning.gd")
+const Propagation = preload("res://scripts/propagation.gd")
+
+## Fired on every peer for every event: on the host at creation, on clients at receipt.
+signal event_received(ev)
+
+## entity id -> Node3D (players, prey, predator, scripted emitters).
+## Entities expose: faction, size_class, signature (and optionally get_ear_position()).
+var entities: Dictionary = {}
+
+var _next_event_id: int = 1
+var _next_entity_id: int = 1
+var _ready_at: Dictionary = {}
+
+func now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+func register_entity(node: Node3D) -> int:
+	var id := _next_entity_id
+	_next_entity_id += 1
+	entities[id] = node
+	return id
+
+func unregister_entity(id: int) -> void:
+	entities.erase(id)
+
+## Host only. Creates, delivers and broadcasts one event from a named preset.
+func emit_preset(preset: String, origin: Vector3, source_id: int, radius_mult: float = 1.0) -> RefCounted:
+	if not multiplayer.is_server():
+		return null
+	var T := Tuning.get_default() as Tuning
+	var p: Array = SE.PRESETS[preset]
+	var r: Vector2 = T.radii[preset]
+	var ev = SE.new()
+	ev.type = p[0]
+	ev.faction = p[1]
+	ev.signature = p[2]
+	ev.size_class = p[3]
+	ev.variant = p[4]
+	ev.origin = origin
+	ev.source_id = source_id
+	ev.air_radius = r.x * radius_mult
+	ev.ground_radius = r.y * radius_mult
+	_publish(ev)
+	return ev
+
+## Any peer. Pulses, tribe calls, pounce and dodge are requests the host validates (Spec L).
+func request_action(entity_id: int, action: String) -> void:
+	if multiplayer.is_server():
+		_host_action(entity_id, action)
+	else:
+		_rpc_action.rpc_id(1, entity_id, action)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_action(entity_id: int, action: String) -> void:
+	if multiplayer.is_server():
+		_host_action(entity_id, action)
+
+func _host_action(entity_id: int, action: String) -> void:
+	var ent: Node3D = entities.get(entity_id)
+	if ent == null or not is_instance_valid(ent):
+		return
+	var T := Tuning.get_default() as Tuning
+	var t := now()
+	var key := "%d:%s" % [entity_id, action]
+	if t < float(_ready_at.get(key, 0.0)):
+		return
+	match action:
+		"click":
+			_ready_at[key] = t + T.click_recovery
+			_emit_pulse(ent, entity_id, true)
+		"call":
+			_ready_at[key] = t + T.call_recovery
+			_emit_pulse(ent, entity_id, false)
+		"tribe_here", "tribe_danger":
+			_ready_at[key] = t + T.tribe_call_cooldown
+			emit_preset(action, ent.global_position, entity_id)
+		"pounce":
+			_ready_at[key] = t + T.pounce_cooldown
+			emit_preset("pounce", ent.global_position, entity_id)
+		"dodge":
+			_ready_at[key] = t + T.dodge_cooldown
+			emit_preset("dodge", ent.global_position, entity_id)
+
+func _emit_pulse(ent: Node3D, id: int, click: bool) -> void:
+	var T := Tuning.get_default() as Tuning
+	var ev = SE.new()
+	var preset := "click" if click else "call"
+	ev.type = SE.Type.CLICK if click else SE.Type.CALL
+	ev.faction = SE.Faction.TRIBE
+	ev.signature = SE.Signature.TRIBE_RHYTHM
+	ev.size_class = SE.Size.M
+	ev.source_id = id
+	ev.air_radius = (T.radii[preset] as Vector2).x
+	ev.exact_position = true
+	ev.reveal_radius = T.click_reveal_radius if click else T.call_reveal_radius
+	ev.pulse_fade = T.click_fade if click else T.call_fade
+	var origin: Vector3 = ent.global_position + Vector3.UP * 0.3
+	if ent.has_method("get_ear_position"):
+		origin = ent.get_ear_position()
+	ev.origin = origin
+	for eid in entities:
+		if eid == id:
+			continue
+		var e: Node3D = entities[eid]
+		if not is_instance_valid(e):
+			continue
+		var d := origin.distance_to(e.global_position)
+		if d > ev.reveal_radius:
+			continue
+		if e.get("faction") == SE.Faction.TRIBE:
+			ev.reveal_receivers.append(eid)
+		if e.get("faction") == SE.Faction.WORLD:
+			continue
+		if Propagation.has_los(origin, e.global_position + Vector3.UP * 0.3):
+			ev.revealed.append({
+				"id": eid,
+				"faction": e.get("faction"),
+				"color": e.get("marker_color"),
+				"pos": e.global_position,
+				"size": e.get("size_class"),
+				"sig": e.get("signature"),
+			})
+	ev.reveal_receivers.append(id)
+	_publish(ev)
+
+func _publish(ev) -> void:
+	ev.id = _next_event_id
+	_next_event_id += 1
+	ev.time = now()
+	event_received.emit(ev)
+	if multiplayer.get_peers().size() > 0:
+		_rx_event.rpc(ev.to_dict())
+
+@rpc("authority", "call_remote", "reliable")
+func _rx_event(d: Dictionary) -> void:
+	var ev = SE.new()
+	ev.fill(d)
+	event_received.emit(ev)

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>THE BLIND TRIBES - Prototype status report</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.42; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 8mm 0 2mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+</style></head><body>
+
+<h1>THE BLIND TRIBES</h1>
+<div class="sub">Prototype status report for the lead developer &middot; Godot 4.7.2 (GDScript, Forward+) &middot; built against Prototype Implementation Specification v0.1.1 &middot; report date 2026-12-04</div>
+
+<h2>1. Summary</h2>
+<div class="box">
+<b>Where we are.</b> Spec Week 1 (grey-box, controller, sensory bus, perception renderer) and Week 2 (prey, pounce, food, deposit) are implemented and run. A solo player can already hunt, carry and deposit food in the current test map. The predator, the health system and real multiplayer are <b>not started</b> (Week 3). The code is 24 scripts/shaders, about 2,850 lines, all assembled in code from one test scene.<br><br>
+<b>What I need from you</b> (details in section 6): (1) decide whether colour-coded creature outlines are permanent design or dev-only, since the spec's success criteria say players must tell prey from predator <i>by sound alone</i>; (2) sign off or reverse the changes I made to spec values after hand-testing (reveal radii and fades, pounce rules, prey hide timer); (3) a multiplayer authority decision before Week 3; (4) the project is <b>not in version control</b> and should be before Week 3 starts.
+</div>
+<table>
+<tr><th>Item</th><th>Status</th></tr>
+<tr><td>Week 1: grey-box cave, tremor graph, PlayerController, perception stack</td><td class="ok">Done, hand-tested. Formal kill-gate (spec test 9) not run with a fresh tester.</td></tr>
+<tr><td>Week 2: PreyBrain, pounce, Food, StartChamber (solo hunt loop)</td><td class="ok">Done. Logic verified headlessly; playtested by hand for feel. No predator.</td></tr>
+<tr><td>Week 3: PredatorBrain, Health, multiplayer</td><td class="bad">Not started (plan in section 7)</td></tr>
+<tr><td>Automated tests</td><td class="warn">None kept. Ad-hoc headless checks were run and thrown away.</td></tr>
+<tr><td>Version control</td><td class="bad">None (not a git repository)</td></tr>
+</table>
+
+<h2>2. What is built</h2>
+<table>
+<tr><th>Spec</th><th>Feature</th><th>Where</th><th>State</th></tr>
+<tr><td>B</td><td>Sensory events and bus. Host creates every event, delivers locally and RPCs to clients. 30 presets (radii and cadences from the spec).</td><td><code>sensory_event.gd</code>, <code>autoload/sensory_bus.gd</code></td><td class="ok">Working solo; client path untested</td></tr>
+<tr><td>C</td><td>Propagation: one formula for air and ground, line-of-sight vs occluded path (&times;1.3, 1500 Hz low-pass), tremor graph (22 nodes, Dijkstra, materials stone 1.0 / earth 1.5 / soil 2.5, water breaks the graph).</td><td><code>propagation.gd</code>, <code>tremor_graph.gd</code>, <code>cave.gd</code></td><td class="ok">Working</td></tr>
+<tr><td>D</td><td>Listener sensitivity per movement state (still 1.5 / crawl 1.2 / creep 1.0 / walk 0.6 / run or carrying 0.2).</td><td><code>player_controller.gd</code></td><td class="ok">Working</td></tr>
+<tr><td>E, F</td><td>Pulses (click, call), post-process line renderer, near-field edges, sonar rings for every perceived sound, creature markers, ghosts, contact sense (1 m), screen-edge indicators and tremor ripples.</td><td><code>perception_renderer.gd</code>, <code>perception.gdshader</code>, <code>hud.gd</code></td><td class="ok">Working; tuned by feel</td></tr>
+<tr><td>G</td><td>PlayerController: creep, walk, run, crawl, pounce, dodge, carry, push.</td><td><code>player_controller.gd</code></td><td class="ok">Working; pounce redesigned (6.4)</td></tr>
+<tr><td>H</td><td>PreyBrain: Unaware / Alert / Bolt / Hide + Panic; escalation to Hide; dies to pounce into a carcass.</td><td><code>prey_brain.gd</code></td><td class="ok">Working</td></tr>
+<tr><td>M</td><td>Food (carry, drop, push through crawlspaces at 0.6 m/s), deposit area, goal counter (2 food), win banner.</td><td><code>food.gd</code>, <code>start_chamber.gd</code></td><td class="ok">Working</td></tr>
+<tr><td>(extra)</td><td>Procedural placeholder sounds with distinct tribe / prey / predator signatures; dev tools (overlay, F1 full-bright, F3 labels).</td><td><code>sound_bank.gd</code>, <code>debug_overlay.gd</code>, <code>dev_labels.gd</code></td><td class="warn">Placeholder audio</td></tr>
+<tr><td>I, K, L</td><td>PredatorBrain, Health, real networking and latency simulation.</td><td>-</td><td class="bad">Not built (a scripted walker existed in the full cave only)</td></tr>
+</table>
+<p class="small">Current map: <code>SIMPLE_MAP = true</code> in <code>cave.gd</code> gives a start chamber, a wide tunnel and one 24&times;26 m room (two crawl alcoves, three prey incl. a static yellow test dummy). The full Spec M cave (46&times;40 m footprint, route A 35.1 m, route B 47.1 m, den, grotto) is still in the code behind the flag.</p>
+
+<h2 class="pb">3. Screenshots of the test scene</h2>
+<p class="small">Captured from the running game (windowed, 1280&times;720, AMD Radeon RX 7700 XT) by a script that teleports the player and fires real click/call actions. The top-left text is the debug overlay; the yellow world labels are the dev-mode labels (F3). Shot 9 uses a scripted teleport to carry the carcass home.</p>
+<div class="grid">
+<figure><img src="report_assets/01_start_chamber.png"><figcaption><b>1. Start.</b> The world is black. Only the real fungus glow and the dev label are visible; the near-field draws faint edges within 1.5 m.</figcaption></figure>
+<figure><img src="report_assets/02_click_wave.png"><figcaption><b>2. Click, 0.45 s.</b> Contour wave sweeping out at 20 m/s (room walls in pale blue). The static test prey is outlined yellow with its feeding rings.</figcaption></figure>
+<figure><img src="report_assets/03_click_markers.png"><figcaption><b>3. Click, 1.65 s.</b> Contours have faded but the creature marker remains and keeps following its target for the 8 s contour life.</figcaption></figure>
+<figure><img src="report_assets/04_call_wide.png"><figcaption><b>4. Call, 0.8 s.</b> 26 m reveal. Green outlines are live prey, here bolting after the call; green rings are their scrabble sounds.</figcaption></figure>
+<figure><img src="report_assets/05_call_markers.png"><figcaption><b>5. Call, 2.3 s.</b> Contours gone, markers still shown; the HUD line (bottom-left) is the pounce hint.</figcaption></figure>
+<figure><img src="report_assets/06_pounce_lunge.png"><figcaption><b>6. Pounce mid-lunge.</b> Orange screen streaks; the body sweeps the whole 3 m path. Dev labels stack when many events share one spot (known issue).</figcaption></figure>
+<figure><img src="report_assets/07_carcass_pickup.png"><figcaption><b>7. Carcass.</b> The killed prey leaves a food object; the HUD shows <i>E: pick up</i>. Label is large because the camera is 0.9 m away.</figcaption></figure>
+<figure><img src="report_assets/09_deposit_counter.png"><figcaption><b>9. Deposit.</b> Food 1 / 2 after the carcass enters the start chamber (carry was scripted for the shot).</figcaption></figure>
+</div>
+<figure><img src="report_assets/08_overview_topdown.png" style="width:62%"><figcaption><b>8. Overview (debug full-bright, top-down).</b> Start chamber (top), 3 m tunnel, 24&times;26 m room, two crawl alcoves (bottom). Taken after shot 6, so the yellow dummy is already dead and the HUD reads Food 1 / 2.</figcaption></figure>
+
+<h2 class="pb">4. Numbers</h2>
+<h3>4.1 Measured (this machine, 2026-12-04)</h3>
+<table>
+<tr><th>Measurement</th><th>Result</th><th>Note</th></tr>
+<tr><td>Frame time, idle in start chamber</td><td>0.64 - 0.74 ms (1,340 - 1,570 fps)</td><td>1280&times;720, vsync off, 3 entities, post-process on. RX 7700 XT; no low-end hardware tested.</td></tr>
+<tr><td>Scene build (cave mesh, tremor graph, A* grid, all nodes)</td><td>168 - 202 ms</td><td>One frame at load</td></tr>
+<tr><td>Pulse visibility mask, CPU, radius 10 m (click)</td><td class="warn">3.8 ms</td><td>Raycast per cell, runs in the frame the pulse arrives</td></tr>
+<tr><td>Pulse visibility mask, CPU, radius 26 m (call)</td><td class="warn">9.8 ms</td><td>About 59% of a 60 fps frame budget; see 6.9</td></tr>
+<tr><td>Occluded-path A* (grid 120&times;96)</td><td>0.13 ms per call</td><td>Cached 0.5 s per cell pair</td></tr>
+<tr><td>Sensory events per second, idle, 3 prey + drip</td><td>about 11 - 12 /s</td><td>Each event is evaluated by the player and by every prey</td></tr>
+<tr><td>Physics tick</td><td>60 Hz (Godot default)</td><td>Camera is interpolated by hand (see 6.10)</td></tr>
+</table>
+<h3>4.2 Design timings and speeds in use (all in <code>resources/tuning.gd</code>)</h3>
+<table>
+<tr><th>Group</th><th>Values</th></tr>
+<tr><td>Player speeds</td><td>creep 1.0, walk 2.5, run 5.0, crawl 1.2 m/s; carrying walk 1.5, run 3.0; pushing 0.6; injured &times;0.75</td></tr>
+<tr><td>Capsule</td><td>stand r 0.3 / h 0.7 m; crawl r 0.2 / h 0.4 m (needed for the 0.5 m crawlspaces); eye 0.5 m / 0.3 m</td></tr>
+<tr><td>Player sound radii (air / ground, m)</td><td>creep 2/3, walk 6/8, run 14/18, crawl 2.5/2.5, carry drag 8/10, push drag 4/5, breath 1.5/0, click 15/0, call 40/0, tribe call 20 or 30/0, pounce 10/12, dodge 6/10</td></tr>
+<tr><td>Step cadence</td><td>creep 0.8 s, walk 0.5 s, run 0.3 s, crawl 0.6 s, drag 0.5 s</td></tr>
+<tr><td>Pulses</td><td>click: reveal <b>10 m</b> (spec 6), recovery 2.5 s, contour <b>8 s</b> (spec 3). call: reveal <b>26 m</b> (spec 15), recovery 6 s, contour <b>12 s</b> (spec 4). Wave speed <b>20 m/s</b> (spec 30). Ghost <b>50% for 14 s</b> (spec 25% / 5 s)</td></tr>
+<tr><td>Pounce / dodge</td><td>pounce 3 m in 0.4 s (7.5 m/s), cooldown 2 s, body hit radius 0.8 m; dodge 2 m in 0.25 s, cooldown 1.5 s</td></tr>
+<tr><td>Prey (Spec H)</td><td>k_air 0.7, k_ground 1.3; walk 1.0 m/s; bolt 6.0 m/s for 3 s or 15 m; alert 4 s; hide 25 s; panic 2.5 s; feeding 4 - 8 s per spot; 3 prey, no respawn</td></tr>
+<tr><td>Propagation</td><td>bands: far &le; 0.33, mid &le; 0.66, close above; occluded path &times;1.3 with 1500 Hz low-pass; tremor direction blur up to 45&deg;</td></tr>
+<tr><td>Predator (defined, <b>not yet used</b>)</td><td>k_air 1.0, k_ground 1.2; patrol 2.0, investigate 3.0, hunt 5.5 m/s; telegraph 0.8 s; lunge cooldown 2.5 s; lose track 6 s; step radius 10 air / 25 ground</td></tr>
+<tr><td>Health (defined, <b>not yet used</b>)</td><td>2 hits; bleed-out 60 s; revive 4 s; heal rest 10 s; goal 2 food</td></tr>
+</table>
+
+<h2 class="pb">5. Bugs found and fixed during this phase</h2>
+<table>
+<tr><th>Problem</th><th>Cause and fix</th></tr>
+<tr><td class="bad">All ground-level sounds in open space were treated as occluded</td><td>The line-of-sight ray ended exactly on the floor and hit it, so every prey/predator sound got the &times;1.3 distance penalty and the low-pass, and prey heard the player worse than designed. Found in these screenshots (<code>FEED air 0.27 (occluded)</code>). Fixed: both ray ends are lifted to 0.3 m (<code>propagation.gd</code>). After the fix the same event reads 0.74. <b>This changes tuning: re-check prey sensitivity.</b></td></tr>
+<tr><td>Creature outlines were all one colour</td><td>An edit adding faction to the pulse snapshot silently did not apply. Fixed; green / red / yellow now correct.</td></tr>
+<tr><td>Marker fade threw an error every frame</td><td>Leftover code from the old material; fixed.</td></tr>
+<tr><td>Camera jitter while moving</td><td>Camera was a child of a body moved at 60 Hz. Now top-level and interpolated by hand each rendered frame. Needs a by-eye check on other monitors.</td></tr>
+<tr><td>Prey never left hiding</td><td>Any mid-strength sound reset the 25 s timer; in a small room that is permanent. Now only close sounds (s &gt; 0.66) reset it.</td></tr>
+<tr><td>Pounce did nothing visible</td><td>It silently required walk/creep, being aimed in a 45&deg; cone and being close; redesigned (6.4) and a live hint added.</td></tr>
+</table>
+
+<h2>6. Needs direction or correction</h2>
+<p>Ordered by how much each one affects the design. "Recommend" is my suggestion, not a decision.</p>
+<ol>
+<li><b>Colour-coded creature outlines vs the design pillars.</b> The spec's feedback is lines-only and white, and a success criterion is that players identify prey versus predator <i>by sound alone</i>. After the first playtest the owner asked to see what the sonar hits, so pulses now outline creatures green (prey) / red (hostile) / pale blue (tribe) and rings are tinted by source. Dev labels and "rings on the true source" are debug-only, but <b>the coloured outlines are always on</b>. Recommend: keep during development; decide before outside playtests whether release shows white silhouettes only.</li>
+<li><b>Reveal values changed from the spec after hand-testing:</b> click reveal 6&rarr;10 m, call 15&rarr;26 m, contours 3&rarr;8 s and 4&rarr;12 s, ghost 5&rarr;14 s at double opacity, wave 30&rarr;20 m/s. The owner said "about right". This makes pulses much stronger relative to hearing and tremor, which weakens the sound-first design. Recommend: playtest both sets before Week 4 tuning.</li>
+<li><b>Pulses are now live-following and replace each other.</b> The spec snapshots creatures at emission; markers now follow their creature while the contour lasts (only while the pulse origin still has line of sight), and a new own pulse clears all older marks. In multiplayer a teammate's pulse does not clear yours. Confirm this is wanted.</li>
+<li><b>Pounce rules differ from spec clarification C1.</b> Now: for the whole 3 m / 0.4 s lunge the body sweeps its path and hits anything within 0.8 m (1.6 m wide, any direction, no cone); it continues through hits; it works while running; blocked only while crawling or carrying; bolting prey still dodge it. A 7.5 m/s dash with a 2 s cooldown and no aim penalty is strong; the pounce also emits a 10 m / 12 m noise. Recommend: playtest with the real predator, then reduce the 0.8 m radius (0.5 m) if it trivialises hunting.</li>
+<li><b>Prey hide-timer rule.</b> Only close sounds reset the 25 s timer (spec: mid or above). Needed in a small room; unverified in the full cave. The static yellow dummy is one of the three prey, so only two live prey exist in the test map against a goal of two food, leaving no margin.</li>
+<li><b>Test map vs spec map.</b> The simplified room removes routes A/B, the crawl route and the den, so the spec's route and escape guarantees are not exercised. Recommend switching <code>SIMPLE_MAP</code> off for Week 3 (the predator needs the gallery and den).</li>
+<li><b>Pathing uses an <code>AStarGrid2D</code> at 0.5 m, not <code>NavigationServer3D</code></b> as specified. It is simpler and testable headlessly, and the same grid feeds sound-path occlusion. The predator must not enter 0.5 m crawlspaces, so it needs a clearance-aware grid. Confirm the deviation.</li>
+<li><b>Latent bug in prey hearing.</b> The prey classify a step as creep / walk / run from its air radius (&le;3, &le;7, above). An injured walking player (6 &times; 1.5 = 9 m) is read as running. Recommend adding a <code>mode</code> field to <code>SensoryEvent</code> rather than guessing from the radius.</li>
+<li><b>Pulse cost.</b> The CPU visibility mask costs 3.8 ms (click) and 9.8 ms (call) in one frame. Acceptable solo; with two players and an AI-driven predator on top it may spike. Recommend moving it to the GPU (or spreading it over frames) in Week 4 unless profiling on target hardware says otherwise. Only 8 pulse slots exist (a client keeps 8 recent pulses from both players).</li>
+<li><b>Camera and interpolation.</b> Physics interpolation is on project-wide and the local camera is interpolated by hand. Remote players and creatures rely on engine interpolation and are untested over a network.</li>
+<li><b>Multiplayer authority (decide before Week 3).</b> Today: the host creates all sensory events, clients receive them by RPC, and a solo game is a host with no client. Not yet decided: who is authoritative for player movement (client-owned with host validation is my recommendation, given 2 players on LAN), and how prey, predator and food state replicate (synchronizer vs event-driven). <code>NetSession</code> host/join exists but has never been run with two peers, and the latency simulator is a stub.</li>
+<li><b>Never run with testers.</b> The Week 1 kill gate (a first-time tester reaches the marked exit in under 3 minutes) and the placeholder-sound recognition test (spec test 5) have not been done. The beacon now sits in the far corner of the simple room, so that test changed. Placeholder audio is procedural 22 kHz mono; real assets are an open production dependency.</li>
+<li><b>No version control, no kept tests.</b> The project is not a git repository, and the headless checks used so far were deleted. Recommend: <code>git init</code> and a small headless test runner (Propagation, PreyBrain, Predator) before Week 3, as the spec's test list asks.</li>
+<li><b>Debug-only features need release stripping.</b> F1 full-bright and F3 dev labels are gated by <code>OS.is_debug_build()</code>; confirm the release export keeps them off. Dev labels currently stack when events overlap.</li>
+<li><b>Minor deviations</b> (all already listed in the README): no step-up logic on small ledges; pounce first read as a 45&deg; cone before the redesign; assumptions A1 - A8 and clarifications C1 - C5 implemented as accepted.</li>
+</ol>
+
+<h2 class="pb">7. Plan for Week 3 (PredatorBrain, Health, multiplayer)</h2>
+<p>Spec build order: Week 3 = PredatorBrain and Health; multiplayer goes live mid-week; the first full two-player loop is assembled mid-week. Estimates are mine and assume the decisions in section 6 are made at the start.</p>
+<table>
+<tr><th>#</th><th>Task</th><th>Detail and acceptance</th><th>Est.</th></tr>
+<tr><td>0</td><td>Housekeeping</td><td><code>git init</code>; headless test runner skeleton; switch <code>SIMPLE_MAP</code> off; re-verify prey with the LOS fix; add <code>mode</code> to <code>SensoryEvent</code> (6.8).</td><td>0.5 d</td></tr>
+<tr><td>1</td><td>PredatorBrain (Spec I)</td><td>States Patrol (8 waypoints, 2.0 m/s) &rarr; Investigate (3.0 m/s, sniff 4 s) &rarr; Search (20 s within 10 m) &rarr; Hunt (5.5 m/s, growl on entry) &rarr; Attack (0.8 s telegraph then 1.5 m / 60&deg; lunge, 1 damage, 3 s pause, repeat &ge; 2.5 s). Hears only tribe events with k_air 1.0 / k_ground 1.2; suspicion meter (click +1, call +2, run +0.5; decay starts 10 s after last gain; hunt at 3 or s &gt; 0.66); loses track after 6 s; cannot enter crawlspaces; A7: ignores a downed player while a standing one is perceived. Red outline. Tested first with a scripted noise emitter.</td><td>2 d</td></tr>
+<tr><td>2</td><td>Health (Spec K)</td><td>Hit &rarr; injured (speed &times;0.75, noise &times;1.5; carrier drops food); second hit &rarr; downed (distress call every 1.0 s, 20 m; bleed-out 60 s); teammate revives by holding interact 4 s; healing by resting 10 s in the chamber; a hit on a downed player kills; both dead ends the session.</td><td>1.5 d</td></tr>
+<tr><td>3</td><td>Multiplayer live (Spec L)</td><td>Host/join flow, two players spawned in the chamber, player movement sync, replication of prey / predator / food / carry state, simulated latency (target 100 ms) toggle, two-instance headless test; verify events, pulse markers and clear-on-click per peer.</td><td>2.5 d</td></tr>
+<tr><td>4</td><td>Full two-player loop</td><td>Milestone mid-week: two players start, find and kill prey, carry 2 food home, get injured / downed / rescued / killed by the predator. The session ends when the goal is met or both players are dead.</td><td>(integrates 1 - 3)</td></tr>
+<tr><td>5</td><td>Carry-over</td><td>Sound captions (accessibility), HUD text for downed/revive, fix stacking dev labels, README update.</td><td>0.5 d</td></tr>
+</table>
+<p><b>Total about 7 working days</b> against a 5-day week: the spec's schedule is tight, and the largest risk is task 3 (replication and latency feel). Recommended cut if time slips: ship the predator and health first in solo (task 1, 2), then multiplayer.</p>
+<h3>Risks</h3>
+<ul>
+<li>Replication of AI and food state is the least-defined area (6.11); the pulse mask spike (6.9) is multiplied by two players; the LOS fix (section 5) shifts prey sensitivity, so Week 2 feel needs a quick retest.</li>
+<li>Predator pathing: crawlspaces must stop it but the 0.5 m grid is coarse; a per-agent clearance layer is needed.</li>
+<li>Reveal strength (6.2) and pounce strength (6.4) both make the predator easier to avoid or the prey easier to kill than the spec assumed; Week 4 tuning should start from the spec values as a baseline.</li>
+</ul>
+<h3>Week 4 (outline)</h3>
+<p>Tuning passes on the (T) values, GPU or amortised pulse mask, real sound assets, then outside pair playtests against the success criteria in section 1 of the spec.</p>
+
+</body></html>

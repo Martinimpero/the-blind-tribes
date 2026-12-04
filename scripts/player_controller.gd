@@ -1,0 +1,381 @@
+extends CharacterBody3D
+## Player movement (Spec G): creep / walk / run / crawl, pounce, dodge, pulses.
+## Choosing a speed means choosing a loudness. Solo play runs as a host with no client.
+##
+## Controls: WASD move, Shift run, Ctrl creep (hold), C crawl (toggle), LMB click,
+## RMB call, Space pounce, Q dodge, Z / X tribe calls "here" / "danger", E interact
+## (Week 2), Esc release mouse.
+
+const Tuning = preload("res://resources/tuning.gd")
+const SE = preload("res://scripts/sensory_event.gd")
+const SensoryEmitter = preload("res://scripts/sensory_emitter.gd")
+
+var T := Tuning.get_default() as Tuning
+
+# Entity interface used by SensoryBus
+var entity_id: int = 0
+var faction: int = SE.Faction.TRIBE
+var size_class: int = SE.Size.M
+var signature: int = SE.Signature.TRIBE_RHYTHM
+
+# State read by SensoryEmitter, PlayerPerception and the debug overlay
+var is_local: bool = true
+var camera: Camera3D
+var current_mode: String = "walk"
+var is_moving: bool = false
+var still_time: float = 0.0
+var crawling: bool = false
+var carrying: bool = false
+var injured: bool = false
+var downed: bool = false
+var pushing: bool = false
+var held_food: Node3D = null
+
+var _pitch: float = 0.0
+var _prev_pos: Vector3 = Vector3.ZERO
+var _curr_pos: Vector3 = Vector3.ZERO
+var _capsule := CapsuleShape3D.new()
+var _col := CollisionShape3D.new()
+var _eye_height: float = 0.5
+var _pounce_cd: float = 0.0
+var _dodge_cd: float = 0.0
+var _lunge_time: float = 0.0
+var _lunge_dir: Vector3 = Vector3.FORWARD
+var _lunge_from: Vector3 = Vector3.ZERO
+var _lunge_fx: float = 0.0
+var _fx_mat := ShaderMaterial.new()
+var _trail_tick: int = 0
+var _dash_time: float = 0.0
+var _dash_dir: Vector3 = Vector3.ZERO
+
+static func ensure_input_actions() -> void:
+	var binds := {
+		"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
+		"sprint": KEY_SHIFT, "creep": KEY_CTRL, "crawl_toggle": KEY_C,
+		"pounce": KEY_SPACE, "dodge": KEY_Q, "interact": KEY_E,
+		"tribe_here": KEY_Z, "tribe_danger": KEY_X,
+	}
+	for action in binds:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		var k := InputEventKey.new()
+		k.physical_keycode = binds[action]
+		InputMap.action_add_event(action, k)
+	var mouse := {"click": MOUSE_BUTTON_LEFT, "call": MOUSE_BUTTON_RIGHT}
+	for action in mouse:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		var m := InputEventMouseButton.new()
+		m.button_index = mouse[action]
+		InputMap.action_add_event(action, m)
+
+func _ready() -> void:
+	ensure_input_actions()
+	collision_layer = 2
+	collision_mask = 1
+	floor_max_angle = deg_to_rad(T.max_slope_deg)
+	_capsule.radius = T.capsule_radius
+	_capsule.height = T.capsule_height
+	_col.shape = _capsule
+	_col.position.y = _capsule.height * 0.5
+	add_child(_col)
+	_eye_height = T.eye_height_stand
+	camera = Camera3D.new()
+	camera.fov = 85.0
+	camera.near = 0.02
+	camera.far = 200.0
+	add_child(camera)
+	# The camera is smoothed by hand (see _process): physics runs at a fixed tick, the
+	# screen does not, and a camera parented to the body stutters between the two.
+	camera.top_level = true
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_prev_pos = global_position
+	_curr_pos = global_position
+	camera.current = true
+	_build_lunge_screen()
+	var emitter := SensoryEmitter.new()
+	emitter.player = self
+	add_child(emitter)
+	entity_id = SensoryBus.register_entity(self)
+	add_to_group("players")
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _exit_tree() -> void:
+	SensoryBus.unregister_entity(entity_id)
+
+## Lunge feedback: orange streaks at the screen edge, and a fading glowing afterimage of
+## your body left every other frame along the whole path (the weapon you are sweeping).
+func _build_lunge_screen() -> void:
+	_fx_mat.shader = load("res://shaders/lunge_screen.gdshader")
+	var rect := ColorRect.new()
+	rect.material = _fx_mat
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	layer.add_child(rect)
+	add_child(layer)
+
+func _spawn_afterimage() -> void:
+	var mesh := CapsuleMesh.new()
+	mesh.radius = 0.3
+	mesh.height = 0.8
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/outline.gdshader")
+	m.set_shader_parameter("tint", Color(1.0, 0.35, 0.1))
+	m.set_shader_parameter("alpha", 1.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = m
+	mi.top_level = true
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	get_parent().add_child(mi)
+	mi.global_position = global_position + Vector3.UP * 0.4
+	var tw := mi.create_tween()
+	tw.tween_method(func(a: float) -> void: m.set_shader_parameter("alpha", a), 1.0, 0.0, 0.6)
+	tw.tween_callback(mi.queue_free)
+
+## Render-rate camera: lerps between the last two physics positions; yaw and pitch apply
+## instantly so mouse look has no lag.
+func _process(delta: float) -> void:
+	if not is_local:
+		return
+	_lunge_fx = 1.0 if _lunge_time > 0.0 else maxf(_lunge_fx - delta * 5.0, 0.0)
+	_fx_mat.set_shader_parameter("intensity", _lunge_fx)
+	var pos := _curr_pos
+	if _prev_pos.distance_to(_curr_pos) < 2.0:
+		pos = _prev_pos.lerp(_curr_pos, Engine.get_physics_interpolation_fraction())
+	camera.global_transform = Transform3D(
+		Basis.from_euler(Vector3(_pitch, rotation.y, 0.0)), pos + Vector3.UP * _eye_height)
+
+func get_ear_position() -> Vector3:
+	return camera.global_position
+
+## Sensitivity of the ground sense right now (Spec D). Stillness is the amplifier.
+func get_k_ground() -> float:
+	if downed:
+		return T.k_ground_downed
+	if is_moving:
+		if carrying or current_mode == "run":
+			return T.k_ground_run
+		match current_mode:
+			"walk": return T.k_ground_walk
+			"crawl": return T.k_ground_crawl
+			_: return T.k_ground_creep
+	if still_time >= T.stillness_delay:
+		return T.k_ground_still
+	if crawling:
+		return T.k_ground_crawl
+	return T.k_ground_creep
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_local:
+		return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		rotation.y -= event.relative.x * T.mouse_sensitivity
+		_pitch = clampf(_pitch - event.relative.y * T.mouse_sensitivity, -1.4, 1.4)
+	elif event.is_action_pressed("ui_cancel"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()
+
+func _physics_process(delta: float) -> void:
+	_pounce_cd = maxf(_pounce_cd - delta, 0.0)
+	_dodge_cd = maxf(_dodge_cd - delta, 0.0)
+	if not is_local:
+		return
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var input_dir := Vector2.ZERO
+	if not downed and captured:
+		input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	_update_crawl(captured)
+	_update_interact(captured)
+	_update_mode(captured)
+	var forward := -global_transform.basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	var wish := global_transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)
+	wish.y = 0.0
+	wish = wish.normalized() * _mode_speed() * input_dir.length()
+
+	if captured and not downed:
+		_handle_actions(input_dir, wish, forward)
+
+	var lunging := _lunge_time > 0.0
+	var hv := Vector3(velocity.x, 0.0, velocity.z)
+	if _lunge_time > 0.0:
+		_lunge_time -= delta
+		hv = _lunge_dir * (T.pounce_distance / T.pounce_time)
+	elif _dash_time > 0.0:
+		_dash_time -= delta
+		hv = _dash_dir * (T.dodge_distance / T.dodge_time)
+	else:
+		hv = hv.move_toward(wish, T.accel * delta)
+	velocity.x = hv.x
+	velocity.z = hv.z
+	if is_on_floor():
+		velocity.y = -0.5
+	else:
+		velocity.y -= 9.8 * delta
+	move_and_slide()
+
+	if lunging:
+		_check_pounce_hit(_lunge_from)
+		_lunge_from = global_position
+		_trail_tick += 1
+		if _trail_tick % 2 == 0:
+			_spawn_afterimage()
+		for k in get_slide_collision_count():
+			var n := get_slide_collision(k).get_normal()
+			if absf(n.y) < 0.5 and n.dot(_lunge_dir) < -0.5:
+				_lunge_time = 0.0  # lunge stops early on hitting a wall (C1)
+
+	_prev_pos = _curr_pos
+	_curr_pos = global_position
+	if input_dir.length() < 0.1:
+		still_time += delta
+	else:
+		still_time = 0.0
+	is_moving = input_dir.length() >= 0.1 and Vector2(velocity.x, velocity.z).length() > 0.15
+
+func _handle_actions(input_dir: Vector2, wish: Vector3, forward: Vector3) -> void:
+	if Input.is_action_just_pressed("click"):
+		SensoryBus.request_action(entity_id, "click")
+	if Input.is_action_just_pressed("call"):
+		SensoryBus.request_action(entity_id, "call")
+	if Input.is_action_just_pressed("tribe_here"):
+		SensoryBus.request_action(entity_id, "tribe_here")
+	if Input.is_action_just_pressed("tribe_danger"):
+		SensoryBus.request_action(entity_id, "tribe_danger")
+	if Input.is_action_just_pressed("pounce") and _pounce_cd <= 0.0 and not crawling \
+			and not carrying and _lunge_time <= 0.0:
+		_lunge_dir = forward
+		_lunge_from = global_position
+		_lunge_time = T.pounce_time
+		_pounce_cd = T.pounce_cooldown
+		SensoryBus.request_action(entity_id, "pounce")
+	if Input.is_action_just_pressed("dodge") and _dodge_cd <= 0.0 and _dash_time <= 0.0:
+		_dash_dir = wish.normalized() if input_dir.length() > 0.1 else -forward
+		_dash_time = T.dodge_time
+		_dodge_cd = T.dodge_cooldown
+		SensoryBus.request_action(entity_id, "dodge")
+
+## Pounce hit: for the whole lunge your body is the weapon. Every physics frame the path
+## travelled since the last frame is swept, and any prey within pounce_hit_radius of that
+## path is hit (any direction, so no aiming cone). The lunge carries on through a hit.
+func _check_pounce_hit(from: Vector3) -> void:
+	var seg := Vector2(global_position.x - from.x, global_position.z - from.z)
+	var len2 := seg.length_squared()
+	for p in get_tree().get_nodes_in_group("prey"):
+		if not p.has_method("on_pounced"):
+			continue
+		var q := Vector2(p.global_position.x - from.x, p.global_position.z - from.z)
+		var t := clampf(q.dot(seg) / len2, 0.0, 1.0) if len2 > 0.0001 else 0.0
+		if (q - seg * t).length() <= T.pounce_hit_radius:
+			p.on_pounced(self)
+
+## Food (G, C5): E picks up / drops while standing; while crawling, hold E to push a carcass
+## that is within push range in front of you.
+func _update_interact(captured: bool) -> void:
+	if carrying and (downed or not is_instance_valid(held_food)):
+		release_food()
+	pushing = false
+	var foods := get_tree().get_nodes_in_group("food")
+	if not captured or downed:
+		for f in foods:
+			if f.pushed_by == self:
+				f.pushed_by = null
+		return
+	var fwd := -global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	if carrying:
+		if Input.is_action_just_pressed("interact"):
+			release_food()
+		return
+	var best: Node3D = null
+	var best_d := INF
+	var reach := T.push_range if crawling else 1.2
+	for f in foods:
+		var to: Vector3 = f.global_position - global_position
+		to.y = 0.0
+		var d := to.length()
+		if d > reach or d >= best_d:
+			continue
+		if crawling and d > 0.1 and fwd.dot(to / d) < 0.3:
+			continue
+		best = f
+		best_d = d
+	if crawling:
+		pushing = best != null and Input.is_action_pressed("interact")
+		for f in foods:
+			if f == best and pushing:
+				f.pushed_by = self
+			elif f.pushed_by == self:
+				f.pushed_by = null
+	elif best != null and Input.is_action_just_pressed("interact"):
+		held_food = best
+		best.carried_by = self
+		best.pushed_by = null
+		carrying = true
+
+## Drops the carried food in front of the player (also used on Downed and on deposit).
+func release_food() -> void:
+	if is_instance_valid(held_food):
+		held_food.carried_by = null
+		var fwd := -global_transform.basis.z
+		fwd.y = 0.0
+		held_food.global_position = global_position + fwd.normalized() * 0.5
+	held_food = null
+	carrying = false
+
+func _update_crawl(captured: bool) -> void:
+	if captured and Input.is_action_just_pressed("crawl_toggle") and not carrying:
+		if not crawling:
+			crawling = true
+		elif _can_stand():
+			crawling = false
+	if carrying and crawling and _can_stand():
+		crawling = false
+	var radius := T.crawl_capsule_radius if crawling else T.capsule_radius
+	var height := T.crawl_capsule_height if crawling else T.capsule_height
+	if not is_equal_approx(_capsule.height, height):
+		_capsule.radius = radius
+		_capsule.height = height
+		_col.position.y = height * 0.5
+	var eye := T.eye_height_crawl if crawling else T.eye_height_stand
+	_eye_height = move_toward(_eye_height, eye, 2.0 * get_physics_process_delta_time())
+
+func _can_stand() -> bool:
+	var q := PhysicsRayQueryParameters3D.create(
+		global_position + Vector3.UP * 0.05,
+		global_position + Vector3.UP * T.standup_clearance, 1)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+func _update_mode(captured: bool) -> void:
+	if crawling:
+		current_mode = "crawl"
+	elif captured and Input.is_action_pressed("sprint"):
+		current_mode = "run"
+	elif captured and Input.is_action_pressed("creep"):
+		current_mode = "creep"
+	else:
+		current_mode = "walk"
+
+func _mode_speed() -> float:
+	var s: float
+	match current_mode:
+		"creep": s = T.speed_creep
+		"run": s = T.carry_run_speed if carrying else T.speed_run
+		"crawl": s = T.speed_crawl
+		_: s = T.carry_walk_speed if carrying else T.speed_walk
+	if injured:
+		s *= T.injured_speed_mult
+	if pushing:
+		s = minf(s, T.push_speed)
+	return s
