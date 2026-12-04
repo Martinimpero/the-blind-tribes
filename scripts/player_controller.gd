@@ -221,6 +221,7 @@ func _physics_process(delta: float) -> void:
 		if multiplayer.is_server():
 			# Host side of a client's player: interaction and the pounce sweep are host logic.
 			_update_interact(true)
+			net_interact_pressed = false  # a press lasts one tick, so it cannot go stale
 			if net_lunging:
 				_check_pounce_hit(_lunge_from)
 			_lunge_from = global_position

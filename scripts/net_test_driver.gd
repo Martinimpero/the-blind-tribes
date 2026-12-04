@@ -16,6 +16,12 @@ var _pred0: Vector3
 var _click_sent_ms: int = 0
 var _echo_ms: int = -1
 var _clicks_seen: int = 0
+var _food_count0: int = 0
+var _carry_to_deposit: bool = false
+
+func _chamber_count() -> int:
+	var ch := get_tree().get_first_node_in_group("chamber")
+	return ch.count if ch != null else -1
 
 func _ready() -> void:
 	role = NetSession.mode
@@ -77,7 +83,31 @@ func _client() -> void:
 		check("prey exist on the client", get_tree().get_nodes_in_group("prey").size() == 3)
 	if _at(8.5):
 		check("host-decided injuries reach the client", _p.downed and _p.health.state == _p.health.State.DOWNED, _p.health.state_name())
-	if _at(9.5):
+	# Phase B: the client rescues the host's downed player (host downs itself at 11.0).
+	if _at(11.5):
+		_p.test_interact = true
+	if _at(17.0):
+		var p1: Node = SensoryBus.entities.get(1)
+		check("rescue reaches the client: teammate is Injured again", p1.health.state == p1.health.State.INJURED, p1.health.state_name())
+		_p.test_interact = false
+		_food_count0 = _chamber_count()
+	# Phase C: pick up the carcass the host drops next to us, carry it to the deposit.
+	if _at(18.0):
+		_p.test_interact = true
+	if _at(18.3):
+		_p.test_interact = false
+	if _at(20.0):
+		check("pickup: client sees itself carrying", _p.carrying)
+		_carry_to_deposit = true
+	if _carry_to_deposit:
+		var c: Vector3 = get_tree().get_first_node_in_group("cave").get_node("deposit").global_position
+		var d := Vector2(c.x - _p.global_position.x, c.z - _p.global_position.z)
+		_p.test_dir = d.normalized() if d.length() > 1.5 else Vector2.ZERO
+	if _at(27.0):
+		_carry_to_deposit = false
+		check("deposit counted on the client's HUD", _chamber_count() == _food_count0 + 1, "%d -> %d" % [_food_count0, _chamber_count()])
+		check("carcass is gone on the client", get_tree().get_nodes_in_group("food").is_empty())
+		check("client no longer carrying", not _p.carrying)
 		_finish()
 
 func _host() -> void:
@@ -97,7 +127,30 @@ func _host() -> void:
 		puppet.take_hit(null)
 	if _at(9.0):
 		check("host: puppet is downed", puppet.health.state == puppet.health.State.DOWNED)
-	if _at(10.5):
+	if _at(11.0):
+		# Phase B setup: reset the client's player, down the host's player right next to it.
+		puppet.health.reset()
+		var p1: Node = SensoryBus.entities.get(1)
+		p1.global_position = puppet.global_position + Vector3(0.6, 0, 0)
+		p1.take_hit(null)
+		p1.take_hit(null)
+	if _at(16.8):
+		var p1: Node = SensoryBus.entities.get(1)
+		check("host: 4 s of held interact revived the teammate", p1.health.state == p1.health.State.INJURED, p1.health.state_name())
+		_food_count0 = _chamber_count()
+	if _at(17.6):
+		# Phase C setup: a carcass right next to the client's player.
+		var f: Node3D = load("res://scripts/food.gd").new()
+		f.cave = get_tree().get_first_node_in_group("cave")
+		get_parent().add_child(f)
+		f.global_position = puppet.global_position + Vector3(0, 0, 0.5)
+		NetSync.food_added(f)
+	if _at(19.2):
+		check("host: client picked up the food", puppet.carrying and puppet.held_food != null)
+	if _at(27.0):
+		check("host: deposit counted once and food consumed", _chamber_count() == _food_count0 + 1 and get_tree().get_nodes_in_group("food").is_empty(), "%d -> %d" % [_food_count0, _chamber_count()])
+	if _at(28.0):
+		check("host: carry state cleared", not puppet.carrying)
 		_finish()
 
 func _finish() -> void:
