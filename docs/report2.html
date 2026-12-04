@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>THE BLIND TRIBES - Prototype status report</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.42; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 8mm 0 2mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+</style></head><body>
+
+<h1>THE BLIND TRIBES</h1>
+<div class="sub">Prototype status report no. 2 for the lead developer &middot; Godot 4.7.2 (GDScript, Forward+) &middot; Prototype Implementation Specification v0.1.1 &middot; report date 2026-12-04 &middot; follows report no. 1 and your review of it</div>
+
+<h2>1. Summary</h2>
+<div class="box">
+<b>Where we are.</b> Everything in your review's build order up to <b>two-player networking</b> is implemented, committed (14 commits, git was set up as you asked) and covered by automated tests: your section-5 decisions, <b>PredatorBrain</b>, <b>Health / downed / rescue</b>, and a host/join <b>two-peer session with a 100 ms latency simulation</b>. Two bots (one per peer) have played a full cooperative session to a <b>win (2 of 2 food in 396 s)</b> against the live predator, and the host and client agreed on every state throughout.<br><br>
+<b>What has not happened yet, stated plainly.</b> <b>No human has played a two-player session.</b> All multiplayer testing is automated, on one PC, over localhost with <i>simulated</i> latency. Nothing has run between two machines, and packet loss and jitter are not simulated. The owner has played the solo build and one hosted session against a bot; their feedback changed the predator and the click rule (section 7).<br><br>
+<b>What I need from you</b> (details in section 8): (1) a ruling on the <b>predator's character</b>: the owner wants a quiet ambusher, and says loud, heavy creatures belong to humanoid stronghold-dwellers; (2) confirm or reverse the <b>click change</b>, which contradicts Spec E and C2 (sonar clicks no longer alert any creature); (3) sign off the provisional <b>predator sensitivity values</b>; (4) the authority model I built, so it can be locked before outside playtests.
+</div>
+<table>
+<tr><th>Item</th><th>Status</th></tr>
+<tr><td>Review decisions (section 5 of your review), git, test runner</td><td class="ok">Done (commits <code>567d572</code>, <code>5c47737</code>)</td></tr>
+<tr><td>PredatorBrain (Spec I, J)</td><td class="ok">Done; behaviour tests pass; sensitivity lowered after hands-on play (provisional)</td></tr>
+<tr><td>Health, downed, rescue (Spec K)</td><td class="ok">Done; 24 checks pass</td></tr>
+<tr><td>Two-player networking (Spec L), latency simulation</td><td class="warn">Done and tested by automation only; no human or two-machine test yet</td></tr>
+<tr><td>Full cooperative session</td><td class="warn">Passed once with two bots (win); not yet played by humans</td></tr>
+<tr><td>Outside playtests, kill gate (spec test 9)</td><td class="bad">Not started; a playtest handout exists (<code>docs/PLAYTEST.md</code>)</td></tr>
+<tr><td>Automated tests</td><td class="ok">77 solo checks + 26 network checks (counted across both peers), run by <code>tests/run_tests.ps1</code> and <code>tests/run_net_test.ps1</code></td></tr>
+</table>
+
+<h2>2. What was built since report no. 1</h2>
+<table>
+<tr><th>Spec</th><th>Feature</th><th>Where</th><th>State</th></tr>
+<tr><td>I, J</td><td>PredatorBrain: Patrol, Investigate, Search, Hunt, Attack. Hears only tribe events, suspicion meter, hunts on suspicion or strength, 0.8 s telegraph before a lunge, cannot enter 0.5 m crawlspaces (clearance-aware grid with connected-region labels, so an unreachable goal ends at the nearest reachable point), A7 target rule (ignores a downed player while a standing one was heard in the last 6 s).</td><td><code>predator_brain.gd</code>, <code>cave.gd</code></td><td class="ok">Working</td></tr>
+<tr><td>K</td><td>Health: first hit injures (speed &times;0.75, noise up, drops food); second hit downs (distress call every 1 s, bleed-out 60 s); a hit on a downed player kills (C4); teammate within 1.2 m holding interact for 4 s revives to Injured; a hit on the rescuer cancels it; 10 s resting in the start chamber heals; both dead = session lost.</td><td><code>health.gd</code>, <code>player_controller.gd</code>, <code>start_chamber.gd</code></td><td class="ok">Working</td></tr>
+<tr><td>L</td><td>Networking: ENet host/join (command line), two players with fixed ids, client-predicted movement streamed at 20 Hz with host speed validation and snap-back, host world snapshot at 20 Hz (creatures, players, food, food count), reliable spawn/remove for carcasses and caught prey, host-owned interact (pickup, push, rescue) and pounce sweep, graceful drop to solo if the host leaves.</td><td><code>autoload/net_sync.gd</code>, <code>net_session.gd</code>, <code>sensory_bus.gd</code></td><td class="warn">Working; automated tests only</td></tr>
+<tr><td>L</td><td>Latency simulation: every outgoing message (events, actions, movement, snapshots) is delayed by half the configured round trip (<code>--latency=100</code>).</td><td><code>NetSession.later</code></td><td class="ok">Working; no loss or jitter</td></tr>
+<tr><td>(tools)</td><td>Launcher (<code>play_coop.ps1 host | join | bot</code>), bot player (<code>sim_bot.gd</code>) that plays a whole session using only human controls, simulated-session runner (<code>run_sim.ps1</code>), two-instance network test (<code>run_net_test.ps1</code>), playtest handout.</td><td><code>play_coop.ps1</code>, <code>scripts/sim_bot.gd</code>, <code>tests/</code>, <code>docs/PLAYTEST.md</code></td><td class="ok">Working</td></tr>
+</table>
+<p class="small">Code size: about 5,200 lines in 29 scripts and shaders plus tests and tools. The full Spec M cave is now the default map again (<code>SIMPLE_MAP = false</code>), with the predator in it.</p>
+
+<h3>2.1 Your review's section-5 decisions: what was done</h3>
+<table>
+<tr><th>Decision</th><th>What was done</th></tr>
+<tr><td>Git and a test runner before Week 3</td><td class="ok">Repository created with a baseline commit; headless runner <code>tests/run_tests.ps1</code> exits non-zero on a failed check or an engine error.</td></tr>
+<tr><td><code>mode</code> field on sensory events instead of guessing from radius</td><td class="ok">Done (<code>creep / walk / run / crawl / carry / push</code>); prey now classify by mode, and the injured-walker-read-as-runner bug is gone.</td></tr>
+<tr><td>Dev-only colours and true-source rings</td><td class="ok">Coloured outlines, labels and source rings follow the F3 dev toggle; normal play is neutral. (Provisional pulse values were kept, not reverted, as decided.)</td></tr>
+<tr><td>Multiplayer authority</td><td class="ok">Client predicts its own movement and the host validates it; AI, food and interaction are host authoritative; sensory events are host generated. Implemented as written (see 8.4 for what is still open).</td></tr>
+<tr><td>Full cave for Week 3, predator needs it</td><td class="ok">Full Spec M cave on by default; route lengths measured at start-up: A 35.1 m (spec ~35), B 47.1 m (spec ~45).</td></tr>
+</table>
+
+<h2 class="pb">3. Screenshots</h2>
+<p class="small">Captured from the running game (windowed, 1280&times;720) by <code>tests/shots2.gd</code>, which places the player and fires real actions. Dev mode (F3) is on: the top-left text is the debug overlay and the red label and outline are dev-only.</p>
+<div class="grid">
+<figure><img src="report_assets/10_full_cave_start.png"><figcaption><b>1. Full cave, start chamber.</b> The world is black; only the real fungus glow and the near-field edges within 1.5 m are visible. This is what a player sees at the start of a session.</figcaption></figure>
+<figure><img src="report_assets/11_predator_click_ignored.png"><figcaption><b>2. Predator, 3 m away, after a click.</b> The pulse revealed it (red outline, dev label), and the log line printed in the same run reads <i>state PATROL, suspicion 0.0</i>: the click did not alert it. Before the change, one click at this range sent it to Investigate.</figcaption></figure>
+<figure><img src="report_assets/12_injured_status.png"><figcaption><b>3. Injured.</b> Status line top-right shows the injury and the 10 s healing rest in the start chamber.</figcaption></figure>
+<figure><img src="report_assets/13_downed_status.png"><figcaption><b>4. Downed.</b> Bleed-out countdown (60 s) and the reminder that Z / X can still call for help. The view drops to crawl height.</figcaption></figure>
+</div>
+<figure><img src="report_assets/14_session_won.png" style="width:62%"><figcaption><b>5. Session won.</b> Banner after 2 of 2 food is deposited (state forced for the shot; the same banner appeared in the simulated co-op win).</figcaption></figure>
+<p class="small">Not captured: a two-player view. The second player is a headless bot or a second window; the project has no split-screen capture, and a screenshot of one peer's window adds little because teammates are only ever heard and sonar-revealed, never drawn.</p>
+
+<h2 class="pb">4. Numbers</h2>
+<h3>4.1 Measured in this phase (2026-12-04, this machine)</h3>
+<table>
+<tr><th>Measurement</th><th>Result</th><th>Note</th></tr>
+<tr><td>Solo test suite</td><td>77 checks, 0 failed</td><td>Propagation, event modes, prey, pounce, food and deposit, hide timer, predator (patrol, investigate, hunt, suspicion, big-creature route, attack, telegraph dodge, C4, click ignored), Health, pulses</td></tr>
+<tr><td>Two-instance network test</td><td>All checks pass at 100 ms and at 0 ms</td><td>Headless host and client on localhost, about 40 s</td></tr>
+<tr><td>Click echo to the client, simulated 100 ms round trip</td><td class="warn">118 &ndash; 125 ms</td><td>The client's own pulse is created by the host and comes back: this is what the player feels (8.5)</td></tr>
+<tr><td>Host snapshot rate</td><td>about 20 Hz</td><td>117 snapshots received in the first 6 s of a test session</td></tr>
+<tr><td>Movement validation</td><td>moves faster than 8 m/s &times; 1.6 + 0.4 m per packet are rejected</td><td>A 15 m teleport was rejected and the client snapped back to the host's position (exact, 0.0 m)</td></tr>
+<tr><td>Rescue across the network</td><td>4 s hold completes; revived player Injured on both peers</td><td>Release or a hit resets the 4 s while bleed-out keeps running</td></tr>
+<tr><td>Carry and deposit across the network</td><td>count +1 on both peers, carcass freed on both</td><td>Also checked for a client pounce kill that deposits</td></tr>
+<tr><td>Simulated full session, two bots, 100 ms</td><td class="ok">WON, 2 / 2 food in 396 s</td><td>Both ended healthy; 24 injury and heal transitions, identical on both peers; no deaths, no engine errors. Several earlier runs timed out (bot bugs, section 6)</td></tr>
+<tr><td>Frame time and pulse cost</td><td>unchanged since report no. 1</td><td>Pulse mask 3.8 ms (click, 10 m) and 9.8 ms (call, 26 m) on the CPU; not re-measured with two peers</td></tr>
+</table>
+
+<h3>4.2 Values changed after hands-on play (all in <code>resources/tuning.gd</code>, marked PROVISIONAL with the old value)</h3>
+<table>
+<tr><th>Value</th><th>Was</th><th>Now</th><th>Why</th></tr>
+<tr><td>Predator k_air / k_ground</td><td>1.0 / 1.2</td><td>0.8 / 0.9</td><td>It chased the owner everywhere</td></tr>
+<tr><td>Strength to leave Patrol and investigate</td><td>0.20</td><td>0.35</td><td>same</td></tr>
+<tr><td>Strength to re-target while Investigating or Searching</td><td>0.30</td><td>0.45</td><td>same</td></tr>
+<tr><td>Strength to hunt at once</td><td>0.66</td><td>0.85</td><td>same</td></tr>
+<tr><td>Suspicion needed to hunt</td><td>3</td><td>4</td><td>same</td></tr>
+<tr><td>Suspicion decay delay</td><td>10 s</td><td>6 s</td><td>recovers sooner</td></tr>
+<tr><td>Hunt: time to lose track</td><td>6 s</td><td>4 s</td><td>same</td></tr>
+<tr><td>Sonar click heard by creatures</td><td>yes (+1 suspicion; prey: alert or bolt)</td><td><b>no</b></td><td>Owner: a click is a tribe sense and should not alert NPCs. Contradicts Spec E and C2; calls (right mouse) still alert, +2 suspicion</td></tr>
+</table>
+
+<h2>5. Testing: what exists and what it proves</h2>
+<table>
+<tr><th>Test</th><th>Covers</th><th>Does <b>not</b> cover</th></tr>
+<tr><td><code>run_tests.ps1</code> (77 checks)</td><td>Rules and AI behaviour in one process, driven by scripted events and a fast internal clock</td><td>Feel, audio, two peers</td></tr>
+<tr><td><code>run_net_test.ps1</code></td><td>Two real processes over ENet on localhost with simulated 100 ms: movement, validation, pulse echo, replication of creatures and health, rescue, carry and deposit, client pounce, predator hit</td><td>A real network, loss and jitter, push-crawling food, more than two peers, long sessions</td></tr>
+<tr><td><code>run_sim.ps1</code></td><td>Whole sessions played by bots with human controls against the live AI</td><td>A bot never misjudges; session length is not a human session length. It finds stalls and regressions, not fun</td></tr>
+<tr><td>Human sessions</td><td class="bad">Solo build by the owner; one hosted session with a bot. <b>No two-human session.</b></td><td>Everything about feel</td></tr>
+</table>
+
+<h2 class="pb">6. Bugs found and fixed in this phase</h2>
+<table>
+<tr><th>Problem</th><th>Cause and fix</th></tr>
+<tr><td class="bad">A client's pickup was instantly undone by a stale interact press</td><td>The host kept a client's single press until something consumed it; a press from a rescue turned a later pickup into an immediate drop. Presses now last one tick. Found by the network test.</td></tr>
+<tr><td class="bad">Host-side bot could never pick up food</td><td>For a locally driven player the pickup read the real keyboard instead of the scripted input. Test-input path only; found by a 6-minute stall.</td></tr>
+<tr><td class="warn">Client threw an engine error every frame when the host quit</td><td>Multiplayer calls on a disconnected peer. The client now falls back to a solo session.</td></tr>
+<tr><td>Predator with an unreachable goal stood still</td><td>Empty path. Fixed with connected-region labels and nearest-reachable-cell fallback.</td></tr>
+<tr><td>Bot stalls (not game bugs)</td><td>Never crawled, got stuck behind a carcass in the tunnel, hovered in the chamber while the predator camped the exit. Fixed; these are why several simulated sessions timed out.</td></tr>
+<tr><td>Silent no-op edits to scripts (found twice)</td><td>Edit tooling reported success when the text had not matched. Edit scripts now assert the match.</td></tr>
+</table>
+
+<h2>7. Findings from hands-on play and simulated sessions</h2>
+<ol>
+<li><b>The predator was far too sensitive.</b> In the owner's first hosted session it chased them everywhere. Two causes: the sonar click added suspicion (a player sounding all the time gets hunted in three clicks), and the strength thresholds were low. Both addressed (4.2). No hands-on re-test yet.</li>
+<li><b>Predator character.</b> The owner finds the predator "loud and obnoxious" for a stealth game: heavy audible steps (10 m air / 25 m ground), a growl on Hunt and a plant telegraph. They want an ambusher that stalks quietly. See 8.1.</li>
+<li><b>The start chamber is a safe room.</b> The predator cannot enter the crawl tunnel, so a player who stays silent inside is untouchable; while it hears noise it camps at the mouth. The healing rule (rest in the chamber) reinforces this. Is that intended?</li>
+<li><b>The predator patrols the junction at the tunnel mouth,</b> so every trip out passes it. Bots only reached a win after being taught to wait for the predator to patrol away.</li>
+<li><b>A prey killed in a crawl-only crevice leaves a carcass that is hard to push out:</b> the pusher cannot get behind a carcass in a dead end. The bots avoid hiding prey; humans may not.</li>
+<li><b>Own actions feel delayed for the joining player (118 ms at 100 ms).</b> The host creates the pulse and sends it back. Not judged by a human yet.</li>
+</ol>
+
+<h2 class="pb">8. Needs direction or correction</h2>
+<p>Ordered by how much each affects the design. "Recommend" is my suggestion, not a decision.</p>
+<ol>
+<li><b>Predator character (design call).</b> The owner's request, which I recorded in <code>docs/NOTES_FOR_LEAD.md</code> and did <b>not</b> implement: the stalking predator should be a quiet <b>ambusher</b>; creatures that are loud and heavy fit <b>humanoid beings that live in structures or strongholds</b> (territorial, announced by noise, avoided by routing), as a separate enemy type. Recommend: decide the predator's sound budget first (patrol footstep radius, one clear tell before a lunge), since it determines how the whole sound design works.</li>
+<li><b>Clicks and Spec E / C2.</b> Clicks no longer alert creatures; only players hear them. That removes the cost of the main information tool (a click was +1 suspicion). Calls still cost +2. Recommend: keep, and make the click's cost something else (a longer recovery, or hearing it from a teammate's click), or accept that pulses are free.</li>
+<li><b>Provisional predator sensitivity (4.2).</b> Chosen by feel after one session. Recommend: one hosted session with two humans, then lock.</li>
+<li><b>Authority model, as built (confirm).</b> Client-authoritative movement with a speed gate only: it does not check walls, so a modified client could walk through rock slowly. Own-action feedback (click, call) round-trips to the host. Recommend: accept for the playtest, add wall validation and local prediction of own feedback afterwards.</li>
+<li><b>Own-action latency (6, point 6).</b> Predicting the player's own click and call locally would remove the delay without changing authority. Recommend: do it if humans notice.</li>
+<li><b>Safe room and campers (7, point 3).</b> Decide whether the chamber should be safe, and whether the predator should lose interest or probe it.</li>
+<li><b>Carcass in a crevice (7, point 5).</b> Decide: allow pulling, drop the carcass at the mouth when the prey dies, or accept the loss.</li>
+<li><b>Never run with testers.</b> The Week 1 kill gate (a first-time tester reaches the marked exit in under 3 minutes) and the placeholder-sound recognition test (spec test 5) are still open. The handout is ready; audio is still procedural placeholder.</li>
+<li><b>Pulse cost with two peers.</b> 3.8 ms / 9.8 ms per pulse on the CPU, now doubled by two players' pulses; not re-measured. Recommend profiling in the first two-human session before moving it to the GPU.</li>
+<li><b>Not built, by choice or for lack of time:</b> spectator mode for dead players, a lobby (IP on the command line), reconnection, loss and jitter simulation, sound captions, a release export (testers need Godot and the project folder).</li>
+</ol>
+
+<h2>9. Plan</h2>
+<table>
+<tr><th>#</th><th>Task</th><th>Acceptance</th><th>Est.</th></tr>
+<tr><td>1</td><td>First two-human session on two machines (or one human plus the bot as an interim)</td><td>A session started with <code>play_coop.ps1</code>, notes on the three questions in the handout (own-action lag, snap-backs, rescue feel), timings, anything broken</td><td>0.5 d</td></tr>
+<tr><td>2</td><td>Fix what that finds; decide 8.1 to 8.3 with you</td><td>Provisional values locked or revised; click rule confirmed</td><td>1 d</td></tr>
+<tr><td>3</td><td>Windows export for testers</td><td>A single folder a tester runs without Godot installed</td><td>0.5 d</td></tr>
+<tr><td>4</td><td>Outside pair playtests (kill gate, spec test 5, success criteria)</td><td>At least 3 pairs; results against spec section 1</td><td>2 d</td></tr>
+<tr><td>5</td><td>Week 4 tuning: pulse mask, sound assets, predator character per 8.1, wall validation, own-action prediction, spectator mode</td><td>Per decisions</td><td>per scope</td></tr>
+</table>
+<h3>Risks</h3>
+<ul>
+<li>Real-network behaviour is unproven: only localhost with simulated latency has been run. Port forwarding and firewalls will matter for outside testers.</li>
+<li>The predator's design (8.1) could invalidate the sensitivity tuning done so far; tune again after the decision.</li>
+<li>Bots are a tool for finding stalls and regressions, not a measure of difficulty or fun; one bot win does not show the game is balanced.</li>
+</ul>
+
+</body></html>
