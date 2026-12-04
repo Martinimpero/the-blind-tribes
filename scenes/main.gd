@@ -78,6 +78,10 @@ func _ready() -> void:
 	chamber.cave = cave
 	add_child(chamber)
 
+	if NetSession.sim_mode:
+		var bot := Node.new()
+		bot.set_script(load("res://scripts/sim_bot.gd"))
+		add_child(bot)
 	if NetSession.test_mode:
 		var drv := Node.new()
 		drv.set_script(load("res://scripts/net_test_driver.gd"))

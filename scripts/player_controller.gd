@@ -48,6 +48,8 @@ var test_drive: bool = false
 var test_dir: Vector2 = Vector2.ZERO
 var test_interact: bool = false
 var test_pounce: bool = false
+var test_mode: String = "walk"
+var test_crawl: bool = false
 var _was_held: bool = false
 
 ## Cannot move, pounce or interact: downed or dead.
@@ -434,7 +436,12 @@ func release_food() -> void:
 	carrying = false
 
 func _update_crawl(captured: bool) -> void:
-	if captured and Input.is_action_just_pressed("crawl_toggle") and not carrying:
+	if test_drive:
+		if test_crawl and not crawling and not carrying:
+			crawling = true
+		elif not test_crawl and crawling and _can_stand():
+			crawling = false
+	elif captured and Input.is_action_just_pressed("crawl_toggle") and not carrying:
 		if not crawling:
 			crawling = true
 		elif _can_stand():
@@ -470,6 +477,9 @@ func _can_stand() -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 func _update_mode(captured: bool) -> void:
+	if test_drive:
+		current_mode = "crawl" if crawling else test_mode
+		return
 	if crawling:
 		current_mode = "crawl"
 	elif captured and Input.is_action_pressed("sprint"):

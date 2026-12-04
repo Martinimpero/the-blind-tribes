@@ -14,6 +14,7 @@ signal peer_joined(id: int)  # host: a client connected
 var mode: String = "solo"     # solo | host | client
 var connected: bool = false
 var test_mode: bool = false
+var sim_mode: bool = false   # bots play a whole session (scripts/sim_bot.gd)
 
 ## Simulated round-trip latency in ms. Every outgoing message waits half of it (see `later`).
 var simulated_latency_ms: int = 0
@@ -22,6 +23,11 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(func() -> void:
 		connected = true
 		joined.emit())
+	multiplayer.server_disconnected.connect(func() -> void:
+		print("NET: host disconnected")
+		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+		mode = "solo"
+		connected = false)
 	multiplayer.connection_failed.connect(func() -> void:
 		push_error("could not connect to the host")
 		get_tree().quit(1))
@@ -40,6 +46,8 @@ func _ready() -> void:
 			simulated_latency_ms = int(a.trim_prefix("--latency="))
 		elif a.begins_with("--port="):
 			port = int(a.trim_prefix("--port="))
+		elif a == "--sim":
+			sim_mode = true
 		elif a == "--net-test":
 			test_mode = true
 	if host:
