@@ -108,7 +108,7 @@ func _hint_text() -> String:
 	for f in get_tree().get_nodes_in_group("food"):
 		var d: float = f.global_position.distance_to(player.global_position)
 		if player.crawling and d <= T.push_range + 0.3:
-			return "Hold E: push food (crawl)"
+			return "Hold E: push food   |   hold E and S: pull it back"
 		if not player.crawling and d <= 1.2:
 			return "E: pick up"
 	return ""

@@ -6,7 +6,11 @@ Two players, one cave, no light. You find things by sound. Please play **without
 
 Catch prey, bring **2 food** back to the start chamber, and keep both players alive. Lose if both die.
 
-## Setup (about 5 minutes)
+## Setup, tester package (no Godot needed)
+
+Unzip `BlindTribes-Playtest.zip`. One player runs `Host.bat`; the other runs `Join.bat` and types the host's IP address (`127.0.0.1` if on the same PC). The host's PC must accept UDP port 24680 (allow it in the Windows firewall prompt; over the internet the host also needs that port forwarded). `Solo.bat` plays alone. This build has no dev labels, so skip the F3 step below.
+
+## Setup, from the project folder (developers)
 
 You need Godot 4.7 and the project folder. One player hosts, the other joins:
 

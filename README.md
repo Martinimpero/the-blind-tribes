@@ -91,6 +91,17 @@ F1 full-bright (debug builds) - F2 hide debug overlay.
 - Clicks (left mouse sonar) are no longer heard by predator or prey; only other players hear them. Calls still alert creatures. This overrides Spec E and C2 for clicks.
 - Predator sensitivity lowered (see `resources/tuning.gd`, values marked PROVISIONAL with the old value). Design notes on the predator's character (ambusher, not loud pursuer; loud humanoids elsewhere) are in `docs/NOTES_FOR_LEAD.md`, for the lead to decide.
 
+## Lead decisions on status report no. 2 (applied 2026-12-04)
+
+1. **Predator = quiet stalking ambusher.** Footstep radii cut (walk 10/25 to 4/10, run 10/25 to 7/16), breath 6 to 2.5, sniff 8 to 3.5, the Hunt growl and the hit growl removed. The 0.8 s plant + inhale telegraph before a lunge stays as the one clear tell. Loud, heavy territorial creatures are a possible separate archetype later (not built).
+2. **Clicks:** a single click never alerts creatures; the existing 2.5 s click recovery is the modest cost (calls: 6 s recovery, 40 m, +2 suspicion, still alert). Provisional until human tests; no new resource system.
+3. **Predator sensitivity** stays provisional (values in `tuning.gd`); re-tune after the quieter predator has been played.
+4. **Authority** unchanged (client-predicted movement, host validated). New: the host also rejects a client step that crosses solid cave geometry (ray against the cave layer), tested in the network test.
+5. **Own-action latency:** a client shows its own click and call immediately; the host's echo of that pulse is dropped (reconciled), so there is no duplicate. Host still creates the authoritative event. The echo is matched by pulse type within 3 s.
+6. **Start chamber = refuge.** The predator cannot enter and never hits a player inside it. If it stays stuck at the mouth for 8 s with a target inside the chamber it gives up (Search, then Patrol) and ignores noise from inside the chamber for 25 s. Healing and rescue unchanged.
+7. **Carcass pulling:** crawl up to a carcass, hold E and move backward (S): it follows 0.6 m in front of you, so it can be dragged out of a dead end. HUD hint updated; covered by a test.
+8. **Human validation next.** A tester package is built by `tools/make_tester_build.ps1` (output `build/BlindTribes-Playtest.zip`: one exe with the project embedded, `Host.bat`, `Join.bat`, `Solo.bat`, handout; `build/` is git-ignored). The exported exe was only checked to start; a two-peer session on the exported build has not been run. Not done: two-human session, Windows build for testers (see below), three external pairs, pulse profiling with two players (do it in the first human session).
+
 ## Tests
 
 `./tests/run_tests.ps1` runs the headless suite (`tests/test_runner.gd`) and exits non-zero on any

@@ -48,6 +48,8 @@ var _attack_phase: int = 0           # 0 telegraph, 1 recover
 var _attack_dir: Vector3 = Vector3.FORWARD
 var _attack_pause: float = 0.0
 var _lunge_ready_at: float = 0.0
+var _blocked_t: float = 0.0           # time stuck outside a chamber target it cannot enter
+var _chamber_ignore_until: float = -1.0
 
 func _ready() -> void:
 	entity_id = SensoryBus.register_entity(self)
@@ -70,6 +72,8 @@ func _on_event(ev) -> void:
 		return
 	if ev.type == SE.Type.CLICK:
 		return  # the sonar click is a tribe-only sense: creatures never hear it
+	if _t < _chamber_ignore_until and cave.in_start_chamber(ev.origin):
+		return  # it gave up on the refuge: noise from inside no longer draws it
 	var r: Dictionary = Propagation.evaluate(ev, global_position + Vector3.UP * 0.6,
 		global_position, T.predator_k_air, T.predator_k_ground)
 	var sa: float = r["s_air"]
@@ -145,7 +149,7 @@ func _enter(next: int) -> void:
 	_has_search_goal = false
 	match next:
 		S.HUNT:
-			SensoryBus.emit_preset("predator_growl", global_position, entity_id)
+			pass  # quiet ambusher: no growl announcing the hunt
 		S.ATTACK:
 			_attack_phase = 0
 			_state_t = 0.0
@@ -162,6 +166,16 @@ func _physics_process(delta: float) -> void:
 	# Suspicion decays 1 per period, starting decay_delay after the last gain.
 	if suspicion > 0.0 and _t - _last_gain >= T.suspicion_decay_delay:
 		suspicion = maxf(0.0, suspicion - delta / T.suspicion_decay_period)
+	# Refuge rule: stuck at the mouth of the chamber it cannot enter, it gives up.
+	if (state == S.INVESTIGATE or state == S.HUNT) and has_target and cave.in_start_chamber(target) and not cave.in_start_chamber(global_position):
+		_blocked_t += delta
+		if _blocked_t >= T.predator_chamber_giveup:
+			_blocked_t = 0.0
+			_chamber_ignore_until = _t + T.predator_chamber_ignore
+			target = global_position
+			_enter(S.SEARCH)
+	else:
+		_blocked_t = 0.0
 	match state:
 		S.PATROL: _patrol(delta)
 		S.INVESTIGATE: _investigate(delta)
@@ -233,8 +247,8 @@ func _lunge() -> void:
 	_attack_pause = 0.0
 	var half := deg_to_rad(T.predator_attack_cone_deg) * 0.5
 	for p in get_tree().get_nodes_in_group("players"):
-		if p.get("dead") == true:
-			continue
+		if p.get("dead") == true or cave.in_start_chamber(p.global_position):
+			continue  # the start chamber is a refuge
 		var to: Vector3 = p.global_position - global_position
 		to.y = 0.0
 		if to.length() > T.predator_attack_range:
@@ -246,7 +260,6 @@ func _lunge() -> void:
 		if p.has_method("take_hit"):
 			p.take_hit(self)
 			_attack_pause = T.predator_hit_pause
-			SensoryBus.emit_preset("predator_growl", global_position, entity_id)
 
 ## A player within attack range to start a telegraph on (A7: standing players first).
 func _attack_candidate() -> Node3D:
@@ -254,7 +267,7 @@ func _attack_candidate() -> Node3D:
 	var best_d := T.predator_attack_range
 	var standing_recent := _t - _last_standing <= T.predator_standing_memory
 	for p in get_tree().get_nodes_in_group("players"):
-		if p.get("dead") == true:
+		if p.get("dead") == true or cave.in_start_chamber(p.global_position):
 			continue
 		var d: float = Vector2(p.global_position.x - global_position.x,
 			p.global_position.z - global_position.z).length()

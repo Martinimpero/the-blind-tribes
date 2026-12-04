@@ -72,11 +72,16 @@ func _client() -> void:
 		_click_sent_ms = Time.get_ticks_msec()
 		SensoryBus.request_action(2, "click")
 	if _at(3.0):
-		var lo := 80 if NetSession.simulated_latency_ms >= 100 else 0
-		check("click echo returns with the simulated round trip", _echo_ms >= lo and _echo_ms < 600, "%d ms (sim %d ms)" % [_echo_ms, NetSession.simulated_latency_ms])
+		check("own click shows at once (predicted), not a round trip later", _echo_ms >= 0 and _echo_ms < 60, "%d ms (sim round trip %d ms)" % [_echo_ms, NetSession.simulated_latency_ms])
+		check("... and the host echo is reconciled, not shown twice", _clicks_seen == 1, str(_clicks_seen))
 		_p.global_position += Vector3(15, 0, 0)   # speed hack: should be rejected
 	if _at(5.0):
 		check("host rejects the teleport and snaps us back", _p.global_position.distance_to(_pos_strafed) < 2.0, str(_p.global_position.distance_to(_pos_strafed)))
+	if _at(5.2):
+		_pos_strafed = _p.global_position
+		_p.global_position += Vector3(0.9, 0, 0)  # a small step that crosses the chamber wall
+	if _at(5.9):
+		check("host rejects a step through a wall and snaps us back", _p.global_position.distance_to(_pos_strafed) < 0.5, str(_p.global_position.distance_to(_pos_strafed)))
 	if _at(6.0):
 		var pred := get_tree().get_first_node_in_group("predator")
 		check("predator position replicates", pred != null and pred.global_position.distance_to(_pred0) > 0.5)
@@ -116,7 +121,7 @@ func _client() -> void:
 		check("client's HUD counts the pounced prey's carcass", _chamber_count() == _food_count0 + 2, str(_chamber_count()))
 	# Phase E: the host's predator lunges at the client's player.
 	if _at(35.8):
-		check("predator hit reaches the client (Injured)", _p.injured and _p.hits == 1, _p.health.state_name())
+		check("client in the chamber was not hurt by the adjacent predator (refuge)", not _p.injured and _p.hits == 0, _p.health.state_name())
 		_finish()
 
 func _host() -> void:
@@ -131,6 +136,8 @@ func _host() -> void:
 	if _at(5.5):
 		check("host rejected the speed hack", NetSync.corrections >= 1, str(NetSync.corrections))
 		check("... and kept the puppet where it was", puppet.global_position.distance_to(_pos_strafed) < 2.0)
+	if _at(6.2):
+		check("host: the wall step was rejected as a wall violation", NetSync.wall_rejections >= 1, str(NetSync.wall_rejections))
 	if _at(6.5):
 		puppet.take_hit(null)
 		puppet.take_hit(null)
@@ -181,7 +188,7 @@ func _host() -> void:
 		pred.has_target = true
 		pred._enter(pred.S.HUNT)
 	if _at(35.0):
-		check("host: predator hit the client's player", puppet.health.state == puppet.health.State.INJURED, puppet.health.state_name())
+		check("host: the predator at the chamber mouth cannot hurt the player inside", puppet.health.state == puppet.health.State.HEALTHY, puppet.health.state_name())
 		var pred: Node3D = get_tree().get_first_node_in_group("predator")
 		pred._enter(pred.S.PATROL)
 	if _at(36.5):

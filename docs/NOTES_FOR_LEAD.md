@@ -17,3 +17,7 @@ Something that loud and heavy fits a **humanoid, structure- or stronghold-dwelli
 - The sonar **click is now tribe-only**: neither predator nor prey react to it. Only the louder **call** alerts creatures.
 - Predator sensitivity lowered: k_air 1.0 to 0.8, k_ground 1.2 to 0.9; investigate threshold s 0.2 to 0.35, retarget 0.3 to 0.45, hunt-now 0.66 to 0.85; Hunt suspicion threshold 3 to 4; suspicion decay delay 10 s to 6 s; lose track 6 s to 4 s.
 - This contradicts Spec E (click +1 suspicion) and C2 (three clicks reach Hunt). The numbers are provisional until a human playtest.
+
+## 4. Decisions received on report no. 2 (applied; see README)
+
+Predator is a quiet ambusher; click does not alert creatures (2.5 s recovery as the cost); sensitivity stays provisional; wall validation, own-action prediction, chamber-refuge give-up rule and carcass pulling are implemented. Open: human validation, Windows build, external playtests.

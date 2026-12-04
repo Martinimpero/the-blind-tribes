@@ -13,6 +13,7 @@ const SEND_HZ := 20.0
 
 var T := Tuning.get_default() as Tuning
 var corrections: int = 0          # host: how many client moves were rejected
+var wall_rejections: int = 0      # host: ... of which because the step crossed a wall
 var snapshots_received: int = 0   # client
 
 var _acc: float = 0.0
@@ -94,6 +95,13 @@ func _c_state(pos: Vector3, yaw: float, pitch: float, flags: int) -> void:
 	var flat := Vector2(pos.x - from.x, pos.z - from.z).length()
 	if flat > 8.0 * dt * 1.6 + 0.4 or absf(pos.y - from.y) > 3.0:
 		corrections += 1
+		_send_correction(from)
+		return
+	# Walls: the step may not cross solid cave geometry (layer 1).
+	var q := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 0.3, pos + Vector3.UP * 0.3, 1)
+	if not puppet.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		corrections += 1
+		wall_rejections += 1
 		_send_correction(from)
 		return
 	puppet.global_position = pos

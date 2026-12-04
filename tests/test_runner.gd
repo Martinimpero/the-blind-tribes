@@ -3,6 +3,7 @@ extends Node
 ## Each test builds its own creatures and places them in the start chamber (open floor
 ## in both maps); nothing depends on the live AI of the main scene.
 
+const Tuning = preload("res://resources/tuning.gd")
 const SE = preload("res://scripts/sensory_event.gd")
 const Propagation = preload("res://scripts/propagation.gd")
 const PreyBrain = preload("res://scripts/prey_brain.gd")
@@ -87,6 +88,8 @@ func _ready() -> void:
 	await test_hide_exit()
 	await test_predator()
 	await test_health()
+	await test_pull()
+	await test_refuge()
 	await test_pulse_clear_and_colours()
 
 	print("\n%d passed, %d failed" % [passed, failures.size()])
@@ -548,3 +551,76 @@ func test_health() -> void:
 	mate.health.reset()
 	mate.queue_free()
 	await frames(2)
+
+# ---- pulling a carcass out of a dead end ---------------------------------------------------
+
+func test_pull() -> void:
+	print("Carcass pulling")
+	reset_player()
+	await place_player(Vector3(6, 0.05, -9), 0.0)   # open junction floor, facing -z
+	var f: Node3D = FoodScript.new()
+	f.cave = cave
+	main.add_child(f)
+	f.global_position = Vector3(6, 0.0, -9.5)        # 0.5 m in front
+	pl.test_drive = true
+	pl.test_crawl = true
+	pl.test_interact = true
+	pl.test_dir = Vector2(0, 1)                      # backward while holding interact
+	for i in 90:
+		await get_tree().physics_frame
+	var z_player: float = pl.global_position.z
+	check("crawling backward while holding interact drags the carcass along", f.global_position.z > -9.3 and absf(f.global_position.z - (z_player - 0.6)) < 0.25,
+		"player z %.2f food z %.2f" % [z_player, f.global_position.z])
+	pl.test_drive = false
+	pl.test_crawl = false
+	pl.test_interact = false
+	pl.test_dir = Vector2.ZERO
+	pl.crawling = false
+	f.queue_free()
+	await frames(2)
+
+# ---- predator character and the start-chamber refuge --------------------------------------
+
+func test_refuge() -> void:
+	print("Quiet predator and chamber refuge")
+	var T := Tuning.get_default() as Tuning
+	check("predator footsteps are quiet (walk air <= 5 m, run air <= 8 m)", T.radii["predator_walk"].x <= 5.0 and T.radii["predator_run"].x <= 8.0)
+	var growls := [0]
+	var cb := func(ev): if ev.type == SE.Type.GROWL: growls[0] += 1
+	SensoryBus.event_received.connect(cb)
+	var p := make_predator(Vector3(6, 0, -10.5))
+	p._enter(p.S.HUNT)
+	check("entering Hunt makes no growl", growls[0] == 0)
+	# Target inside the chamber, predator stuck outside: it gives up after 8 s.
+	p.target = Vector3(6, 0, -22)
+	p.has_target = true
+	var gave_up := false
+	for i in 12:
+		p._last_perceived = p._t
+		SensoryBus.event_received.emit(call_at(Vector3(6, 0, -22)))
+		sim(p, 1.0)
+		if p.state == p.S.SEARCH or p.state == p.S.PATROL:
+			gave_up = true
+			break
+	check("stuck at the refuge, it gives up (Search/Patrol) instead of camping", gave_up, str(p.state))
+	SensoryBus.event_received.emit(call_at(Vector3(6, 0, -22)))
+	check("... and ignores noise from inside the chamber for a while", p.state != p.S.HUNT and p.state != p.S.INVESTIGATE, str(p.state))
+	sim(p, 26.0)
+	p.global_position = Vector3(6, 0, -10.5)
+	SensoryBus.event_received.emit(call_at(Vector3(6, 0, -22)))
+	check("... then reacts to it again", p.state == p.S.INVESTIGATE or p.state == p.S.HUNT, str(p.state))
+	# A player inside the chamber cannot be hit, even next to the predator.
+	reset_player()
+	await place_player(Vector3(6, 0.05, -18.6), 0.0)
+	p.global_position = Vector3(6, 0, -17.5)
+	p._attack_dir = Vector3(0, 0, -1)
+	p._lunge()
+	check("a lunge never hits a player inside the chamber", pl.hits == 0, str(pl.hits))
+	await place_player(Vector3(6, 0.05, -17.8), 0.0)
+	p.global_position = Vector3(6, 0, -16.8)
+	p._attack_dir = Vector3(0, 0, -1)
+	p._lunge()
+	check("... but does hit one just outside it", pl.hits == 1, str(pl.hits))
+	SensoryBus.event_received.disconnect(cb)
+	p.queue_free()
+	reset_player()

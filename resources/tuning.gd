@@ -131,6 +131,10 @@ static func get_default() -> Resource:
 @export var predator_s_hunt_update: float = 0.1
 ## C4: distress from downed players counts only if no standing-player event was heard this long.
 @export var predator_standing_memory: float = 6.0
+## The start chamber is a refuge: after this long stuck at its mouth the predator gives up, and
+## ignores noise coming from inside the chamber for the next while.
+@export var predator_chamber_giveup: float = 8.0
+@export var predator_chamber_ignore: float = 25.0
 
 @export_group("Health (Spec K)")
 @export var max_hits: int = 2
@@ -162,10 +166,12 @@ static func get_default() -> Resource:
 	"prey_chirp": Vector2(6, 0),
 	"prey_breath": Vector2(2, 0),
 	"prey_hide_breath": Vector2(1.5, 0),
-	"predator_walk": Vector2(10, 25),
-	"predator_run": Vector2(10, 25),
-	"predator_breath": Vector2(6, 0),
-	"predator_sniff": Vector2(8, 0),
+	# Quiet ambusher (lead decision, report 2 review): subtle but present. Was walk/run 10/25,
+	# breath 6, sniff 8. The telegraph below is the one clear tell.
+	"predator_walk": Vector2(4, 10),
+	"predator_run": Vector2(7, 16),
+	"predator_breath": Vector2(2.5, 0),
+	"predator_sniff": Vector2(3.5, 0),
 	"predator_growl": Vector2(15, 0),
 	"predator_plant": Vector2(6, 10),
 	"ambient_drip": Vector2(5, 0),

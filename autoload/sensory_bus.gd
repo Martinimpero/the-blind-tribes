@@ -66,6 +66,8 @@ func request_action(entity_id: int, action: String) -> void:
 	if multiplayer.is_server():
 		_host_action(entity_id, action)
 	else:
+		if action == "click" or action == "call":
+			_predict_pulse(entity_id, action == "click")
 		NetSession.later(func() -> void:
 			if NetSession.has_remote_peer():
 				_rpc_action.rpc_id(1, entity_id, action))
@@ -101,7 +103,29 @@ func _host_action(entity_id: int, action: String) -> void:
 			_ready_at[key] = t + T.dodge_cooldown
 			emit_preset("dodge", ent.global_position, entity_id)
 
+## Client: show the player's own click or call at once instead of waiting a round trip. The
+## host stays authoritative; its echo of this pulse is dropped in _rx_event (reconciled).
+var _predicted: Array = []   # [{click: bool, t: float}]
+
+func _predict_pulse(id: int, click: bool) -> void:
+	var ent: Node3D = entities.get(id)
+	if ent == null or not is_instance_valid(ent) or ent.get("is_local") != true:
+		return
+	var T := Tuning.get_default() as Tuning
+	var t := now()
+	var key := "%d:%s" % [id, "click" if click else "call"]
+	if t < float(_ready_at.get(key, 0.0)):
+		return
+	_ready_at[key] = t + (T.click_recovery if click else T.call_recovery)
+	var ev = _build_pulse(ent, id, click)
+	ev.time = t
+	_predicted.append({"click": click, "t": t})
+	event_received.emit(ev)
+
 func _emit_pulse(ent: Node3D, id: int, click: bool) -> void:
+	_publish(_build_pulse(ent, id, click))
+
+func _build_pulse(ent: Node3D, id: int, click: bool) -> RefCounted:
 	var T := Tuning.get_default() as Tuning
 	var ev = SE.new()
 	var preset := "click" if click else "call"
@@ -141,7 +165,7 @@ func _emit_pulse(ent: Node3D, id: int, click: bool) -> void:
 				"sig": e.get("signature"),
 			})
 	ev.reveal_receivers.append(id)
-	_publish(ev)
+	return ev
 
 func _publish(ev) -> void:
 	ev.id = _next_event_id
@@ -158,4 +182,13 @@ func _publish(ev) -> void:
 func _rx_event(d: Dictionary) -> void:
 	var ev = SE.new()
 	ev.fill(d)
+	if ev.is_pulse():
+		var own = entities.get(ev.source_id)
+		if own != null and is_instance_valid(own) and own.get("is_local") == true:
+			var now_t := now()
+			_predicted = _predicted.filter(func(p: Dictionary) -> bool: return now_t - float(p["t"]) < 3.0)
+			for i in _predicted.size():
+				if _predicted[i]["click"] == (ev.type == SE.Type.CLICK):
+					_predicted.remove_at(i)
+					return  # the host's echo of a pulse we already showed
 	event_received.emit(ev)
