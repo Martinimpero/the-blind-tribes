@@ -9,17 +9,19 @@ var player: Node3D
 var cave: Node3D
 var count: int = 0
 var won: bool = false
+var lost: bool = false
 
 const DEPOSIT_RADIUS := 3.5
 
 var _counter := Label.new()
 var _hint := Label.new()
 var _banner := Label.new()
+var _status := Label.new()
 var _center: Vector3
 
 func _ready() -> void:
 	_center = (cave.get_node("deposit") as Node3D).global_position
-	for l in [_counter, _hint, _banner]:
+	for l in [_counter, _hint, _banner, _status]:
 		l.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
 		add_child(l)
 	for l in [_counter, _hint]:
@@ -29,6 +31,11 @@ func _ready() -> void:
 	_counter.offset_top = -64
 	_hint.offset_top = -36
 	_hint.add_theme_font_size_override("font_size", 14)
+	_status.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_status.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_status.offset_right = -16
+	_status.offset_top = 12
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_banner.add_theme_font_size_override("font_size", 40)
 	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -38,10 +45,22 @@ func _refresh() -> void:
 	_counter.text = "Food  %d / %d" % [count, T.session_goal_food]
 	if won:
 		_banner.text = "SESSION WON"
+	elif lost:
+		_banner.text = "SESSION LOST
+both players are dead"
 
 func _physics_process(_delta: float) -> void:
 	if player == null:
 		return
+	_status.text = _status_text()
+	if not won and not lost:
+		var alive := false
+		for p in get_tree().get_nodes_in_group("players"):
+			if not p.dead:
+				alive = true
+		if not alive:
+			lost = true  # the session ends when both players are dead (Spec K)
+			_refresh()
 	for f in get_tree().get_nodes_in_group("food"):
 		var d := Vector2(f.global_position.x - _center.x, f.global_position.z - _center.z).length()
 		if d <= DEPOSIT_RADIUS and not f.is_queued_for_deletion():
@@ -64,7 +83,24 @@ func _physics_process(_delta: float) -> void:
 	_hint.text = "
 ".join(lines)
 
+func _status_text() -> String:
+	var h = player.health
+	match h.state:
+		h.State.INJURED:
+			var rest := "  (rest in the start chamber: %d s)" % int(ceil(T.heal_rest_s - h.rest_progress))
+			return "INJURED" + rest
+		h.State.DOWNED:
+			return "DOWNED  bleed-out %d s   (Z / X to call for help)" % int(ceil(h.bleed_left))
+		h.State.DEAD:
+			return "DEAD"
+	return ""
+
 func _hint_text() -> String:
+	if player.rescuing != null:
+		return "Reviving... %.1f / %d s (a hit on you cancels it)" % [player.rescuing.health.revive_progress, int(T.revive_s)]
+	for p in get_tree().get_nodes_in_group("players"):
+		if p != player and p.downed and not p.dead 				and p.global_position.distance_to(player.global_position) <= T.interact_range + 0.3:
+			return "Hold E: revive teammate (%d s)" % int(T.revive_s)
 	if player.carrying:
 		return "E: drop    (carrying: slower and loud, no crawling)"
 	for f in get_tree().get_nodes_in_group("food"):

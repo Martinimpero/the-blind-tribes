@@ -73,8 +73,8 @@ F1 full-bright (debug builds) - F2 hide debug overlay.
 
 1. Secure the project (done: git, tests).
 2. Full cave on, prey verified after the sound-propagation fix (done).
-3. PredatorBrain (Spec I): **done** (`scripts/predator_brain.gd`), tested with scripted noise events. It paths on a clearance-aware grid in `cave.gd` (cells under 1.2 m are closed to it) and, when the goal is unreachable, goes to the nearest reachable point. `PlayerController.take_hit` is a minimal damage stub (injure, down, kill) until Health lands.
-4. Health and rescue (Spec K).
+3. PredatorBrain (Spec I): **done** (`scripts/predator_brain.gd`), tested with scripted noise events. It paths on a clearance-aware grid in `cave.gd` (cells under 1.2 m are closed to it) and, when the goal is unreachable, goes to the nearest reachable point. `PlayerController.take_hit` delegates to Health.
+4. Health and rescue (Spec K): **done** (`scripts/health.gd`). Two hits down a player (first hit injures: food dropped, x0.75 speed; 10 s in the start chamber heals). Downed: distress call every 1 s, 60 s bleed-out, a hit kills. A teammate within 1.2 m holding interact for 4 s revives to Injured; releasing or taking a hit resets it. Session lost when both are dead. Spectator mode for dead players is deferred to multiplayer. Covered by `tests/test_runner.gd` (76 checks).
 5. Two-player networking with a 100 ms latency simulation.
 6. One full cooperative session, then outside playtests.
 

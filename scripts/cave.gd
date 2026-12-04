@@ -9,6 +9,8 @@ const Propagation = preload("res://scripts/propagation.gd")
 const Tuning = preload("res://resources/tuning.gd")
 
 const CELL := 0.5
+## The start chamber (deposit and healing point), x and z in metres.
+const START_RECT := Rect2(2.0, -26.0, 8.0, 8.0)
 ## Ceiling height a large creature needs. The 0.5 m crawlspaces are below it.
 const BIG_MIN_CEILING := 1.2
 const X0 := -25.0
@@ -321,6 +323,9 @@ func _label_big_regions() -> void:
 						_big_region[n.y * GW + n.x] = next_label
 						stack.append(n)
 			next_label += 1
+
+func in_start_chamber(p: Vector3) -> bool:
+	return START_RECT.has_point(Vector2(p.x, p.z))
 
 func is_open_big(i: int, j: int) -> bool:
 	return i >= 0 and j >= 0 and i < GW and j < GH and _ceil[j * GW + i] >= BIG_MIN_CEILING

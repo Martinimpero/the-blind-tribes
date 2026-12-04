@@ -86,6 +86,7 @@ func _ready() -> void:
 	await test_hide_timer()
 	await test_hide_exit()
 	await test_predator()
+	await test_health()
 	await test_pulse_clear_and_colours()
 
 	print("\n%d passed, %d failed" % [passed, failures.size()])
@@ -258,10 +259,7 @@ func click_at(origin: Vector3):
 	return tribe_event(SE.Type.CLICK, origin, 15.0)
 
 func reset_player() -> void:
-	pl.hits = 0
-	pl.injured = false
-	pl.downed = false
-	pl.dead = false
+	pl.health.reset()
 
 func test_predator() -> void:
 	print("PredatorBrain (scripted noise)")
@@ -416,4 +414,129 @@ func test_predator() -> void:
 	check("... and used after 6 s without one", pj.target.distance_to(Vector3(13, 0, -6)) < 4.5, str(pj.target))
 	pj.queue_free()
 	reset_player()
+	await frames(2)
+
+# ---- health ------------------------------------------------------------------
+
+func hsim(h: Node, seconds: float, hold_from: Node3D = null) -> void:
+	for i in int(seconds * 60.0):
+		if hold_from != null:
+			h.rescue_hold(hold_from, 1.0 / 60.0)
+		h._physics_process(1.0 / 60.0)
+
+func test_health() -> void:
+	print("Health (injury, downed, rescue)")
+	reset_player()
+	var h: Node = pl.health
+	check("starts healthy", h.state == h.State.HEALTHY)
+
+	# First hit: injured, food dropped, slower and noisier.
+	var speed_before: float = pl._mode_speed()
+	var f: Node3D = FoodScript.new()
+	f.cave = cave
+	main.add_child(f)
+	f.global_position = pl.global_position
+	pl.held_food = f
+	f.carried_by = pl
+	pl.carrying = true
+	pl.take_hit(null)
+	check("1st hit: Injured", h.state == h.State.INJURED and pl.injured)
+	check("... food is dropped", not pl.carrying and f.carried_by == null)
+	check("... speed x0.75", is_equal_approx(pl._mode_speed(), speed_before * 0.75), str(pl._mode_speed()))
+	f.queue_free()
+
+	# Healing needs 10 uninterrupted seconds inside the start chamber.
+	await place_player(Vector3(30, 0.05, 6), 0.0)   # den, far from the chamber
+	hsim(h, 12.0)
+	check("resting outside the chamber does not heal", h.state == h.State.INJURED)
+	await place_player(Vector3(6, 0.05, -22), 0.0)
+	hsim(h, 9.0)
+	check("9 s in the chamber is not enough", h.state == h.State.INJURED, str(h.rest_progress))
+	hsim(h, 1.5)
+	check("10 s in the chamber heals to Healthy", h.state == h.State.HEALTHY and not pl.injured and pl.hits == 0, h.state_name())
+	pl.take_hit(null)
+	hsim(h, 6.0)
+	await place_player(Vector3(30, 0.05, 6), 0.0)
+	hsim(h, 1.0)
+	await place_player(Vector3(6, 0.05, -22), 0.0)
+	check("leaving the chamber resets the rest timer", h.rest_progress < 1.0, str(h.rest_progress))
+	reset_player()
+
+	# Second hit: downed, distress every 1 s (air 20), bleed-out 60 s, then dead.
+	var distress := [0]
+	var cb := func(ev): if ev.type == SE.Type.DISTRESS: distress[0] += 1
+	SensoryBus.event_received.connect(cb)
+	pl.take_hit(null)
+	pl.take_hit(null)
+	check("2nd hit: Downed and cannot act", h.state == h.State.DOWNED and pl.downed and pl.incapacitated)
+	hsim(h, 5.0)
+	check("distress call about every 1 s while downed", distress[0] >= 5 and distress[0] <= 6, str(distress[0]))
+	check("bleed-out counts down from 60 s", absf(h.bleed_left - 55.0) < 0.3, str(h.bleed_left))
+	SensoryBus.event_received.disconnect(cb)
+	hsim(h, 56.0)
+	check("bleed-out ends in Dead", h.state == h.State.DEAD and pl.dead)
+	reset_player()
+
+	# A hit on a downed player kills instantly (C4).
+	pl.take_hit(null)
+	pl.take_hit(null)
+	pl.take_hit(null)
+	check("a hit on a downed player kills", h.state == h.State.DEAD)
+	reset_player()
+
+	# Rescue by a teammate (a second player instance).
+	var mate: CharacterBody3D = load("res://scripts/player_controller.gd").new()
+	mate.is_local = false
+	main.add_child(mate)
+	mate.global_position = Vector3(6, 0.05, -20)
+	await place_player(Vector3(6.5, 0.05, -22), 0.0)
+	pl.take_hit(null)
+	pl.take_hit(null)
+	hsim(h, 10.0)
+	var bleed_before: float = h.bleed_left
+	var revive_events := [0]
+	var rcb := func(ev): if ev.type == SE.Type.REVIVE: revive_events[0] += 1
+	SensoryBus.event_received.connect(rcb)
+	mate.global_position = Vector3(6.5, 0.05, -20.5)  # 1.5 m: out of the 1.2 m reach
+	hsim(h, 2.0, mate)
+	check("no revive progress beyond 1.2 m", h.revive_progress == 0.0, str(h.revive_progress))
+	mate.global_position = Vector3(6.5, 0.05, -21.2)  # 0.8 m
+	hsim(h, 2.0, mate)
+	check("holding interact within 1.2 m builds progress", absf(h.revive_progress - 2.0) < 0.1, str(h.revive_progress))
+	hsim(h, 0.5)  # let go
+	check("letting go resets the 4 s", h.revive_progress == 0.0)
+	check("... and the bleed-out keeps running", h.bleed_left < bleed_before - 4.0, "%f vs %f" % [h.bleed_left, bleed_before])
+	revive_events[0] = 0
+	hsim(h, 3.8, mate)
+	check("still Downed just under 4 s", h.state == h.State.DOWNED)
+	hsim(h, 0.5, mate)
+	check("4 s of holding revives to Injured", h.state == h.State.INJURED and not pl.downed and pl.hits == 1, h.state_name())
+	check("... with revive sounds about every 0.5 s", revive_events[0] >= 6 and revive_events[0] <= 9, str(revive_events[0]))
+	SensoryBus.event_received.disconnect(rcb)
+	reset_player()
+
+	# A hit on the rescuer cancels the rescue.
+	pl.take_hit(null)
+	pl.take_hit(null)
+	hsim(h, 5.0)
+	hsim(h, 2.0, mate)
+	mate.rescuing = pl
+	check("rescue in progress", h.revive_progress > 1.5)
+	mate.take_hit(null)
+	check("a hit on the rescuer cancels it", h.revive_progress == 0.0 and h.state == h.State.DOWNED and mate.rescuing == null)
+	reset_player()
+	mate.health.reset()
+
+	# Session lost when both players are dead.
+	chamber.won = false
+	pl.health._die()
+	await frames(2)
+	check("one dead player does not end the session", not chamber.lost)
+	mate.health._die()
+	await frames(2)
+	check("both dead: session lost", chamber.lost)
+	chamber.lost = false
+	reset_player()
+	mate.health.reset()
+	mate.queue_free()
 	await frames(2)

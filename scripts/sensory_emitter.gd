@@ -13,7 +13,7 @@ func _physics_process(delta: float) -> void:
 	if player == null or not multiplayer.is_server():
 		return
 	var T := Tuning.get_default() as Tuning
-	if player.downed:
+	if player.downed or player.dead:
 		return  # Health emits distress while downed
 	var mult := T.injured_radius_mult if player.injured else 1.0
 	if player.is_moving:

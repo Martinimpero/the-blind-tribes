@@ -9,6 +9,7 @@ extends CharacterBody3D
 const Tuning = preload("res://resources/tuning.gd")
 const SE = preload("res://scripts/sensory_event.gd")
 const SensoryEmitter = preload("res://scripts/sensory_emitter.gd")
+const HealthScript = preload("res://scripts/health.gd")
 
 var T := Tuning.get_default() as Tuning
 
@@ -32,6 +33,12 @@ var pushing: bool = false
 var held_food: Node3D = null
 var hits: int = 0
 var dead: bool = false
+var health: Node
+var rescuing: Node3D = null  # the downed teammate being revived right now
+
+## Cannot move, pounce or interact: downed or dead.
+var incapacitated: bool:
+	get: return downed or dead
 
 var _pitch: float = 0.0
 var _prev_pos: Vector3 = Vector3.ZERO
@@ -101,6 +108,9 @@ func _ready() -> void:
 	var emitter := SensoryEmitter.new()
 	emitter.player = self
 	add_child(emitter)
+	health = HealthScript.new()
+	health.player = self
+	add_child(health)
 	entity_id = SensoryBus.register_entity(self)
 	add_to_group("players")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -193,7 +203,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var input_dir := Vector2.ZERO
-	if not downed and captured:
+	if not incapacitated and captured:
 		input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	_update_crawl(captured)
 	_update_interact(captured)
@@ -205,8 +215,10 @@ func _physics_process(delta: float) -> void:
 	wish.y = 0.0
 	wish = wish.normalized() * _mode_speed() * input_dir.length()
 
-	if captured and not downed:
+	if captured and not incapacitated:
 		_handle_actions(input_dir, wish, forward)
+	elif captured and downed:
+		_handle_tribe_calls()  # a downed player can still warn teammates
 
 	var lunging := _lunge_time > 0.0
 	var hv := Vector3(velocity.x, 0.0, velocity.z)
@@ -245,6 +257,16 @@ func _physics_process(delta: float) -> void:
 		still_time = 0.0
 	is_moving = input_dir.length() >= 0.1 and Vector2(velocity.x, velocity.z).length() > 0.15
 
+func _handle_tribe_calls() -> void:
+	if Input.is_action_just_pressed("tribe_here"):
+		SensoryBus.request_action(entity_id, "tribe_here")
+	if Input.is_action_just_pressed("tribe_danger"):
+		SensoryBus.request_action(entity_id, "tribe_danger")
+
+func cancel_lunge() -> void:
+	_lunge_time = 0.0
+	_dash_time = 0.0
+
 func _handle_actions(input_dir: Vector2, wish: Vector3, forward: Vector3) -> void:
 	if Input.is_action_just_pressed("click"):
 		SensoryBus.request_action(entity_id, "click")
@@ -281,32 +303,29 @@ func _check_pounce_hit(from: Vector3) -> void:
 		if (q - seg * t).length() <= T.pounce_hit_radius:
 			p.on_pounced(self)
 
-## Damage entry point used by the predator (Spec K). Minimal for now: 1st hit injures and
-## drops food, the 2nd puts you down, any hit on a downed player kills. Bleed-out, revive and
-## healing are the Health task.
-func take_hit(_source: Node) -> void:
-	if dead:
-		return
-	if downed:
-		dead = true
-		return
-	hits += 1
-	injured = true
-	release_food()
-	if hits >= T.max_hits:
-		downed = true
+## Damage entry point used by the predator; the rules live in Health.
+func take_hit(source: Node) -> void:
+	health.take_hit(source)
 
 ## Food (G, C5): E picks up / drops while standing; while crawling, hold E to push a carcass
 ## that is within push range in front of you.
 func _update_interact(captured: bool) -> void:
-	if carrying and (downed or not is_instance_valid(held_food)):
+	if carrying and (incapacitated or not is_instance_valid(held_food)):
 		release_food()
 	pushing = false
+	rescuing = null
 	var foods := get_tree().get_nodes_in_group("food")
-	if not captured or downed:
+	if not captured or incapacitated:
 		for f in foods:
 			if f.pushed_by == self:
 				f.pushed_by = null
+		return
+	# Rescue (Spec K): hold interact within 1.2 m of a downed teammate.
+	var mate := _nearest_downed_teammate()
+	if mate != null:
+		if Input.is_action_pressed("interact") and not carrying:
+			rescuing = mate
+			mate.health.rescue_hold(self, get_physics_process_delta_time())
 		return
 	var fwd := -global_transform.basis.z
 	fwd.y = 0.0
@@ -365,8 +384,21 @@ func _update_crawl(captured: bool) -> void:
 		_capsule.radius = radius
 		_capsule.height = height
 		_col.position.y = height * 0.5
-	var eye := T.eye_height_crawl if crawling else T.eye_height_stand
+	var eye := T.eye_height_crawl if (crawling or downed) else T.eye_height_stand
 	_eye_height = move_toward(_eye_height, eye, 2.0 * get_physics_process_delta_time())
+
+func _nearest_downed_teammate() -> Node3D:
+	var best: Node3D = null
+	var best_d := T.interact_range
+	for p in get_tree().get_nodes_in_group("players"):
+		if p == self or not p.downed or p.dead:
+			continue
+		var d: float = Vector2(p.global_position.x - global_position.x,
+			p.global_position.z - global_position.z).length()
+		if d <= best_d:
+			best = p
+			best_d = d
+	return best
 
 func _can_stand() -> bool:
 	var q := PhysicsRayQueryParameters3D.create(
