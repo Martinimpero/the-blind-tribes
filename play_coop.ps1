@@ -1,7 +1,7 @@
 # Starts one side of a co-op session (a window, not headless).
 #   ./play_coop.ps1 host [-Latency 100]
 #   ./play_coop.ps1 join 192.168.1.20 [-Latency 100]     (use 127.0.0.1 on the same PC)
-#   ./play_coop.ps1 bot [127.0.0.1] [-Latency 100]       a bot plays the second player (no window; log in %TEMP%lindtribes_bot.txt)
+#   ./play_coop.ps1 bot [127.0.0.1] [-Latency 100]       a bot plays the second player (no window; log in the TEMP folder, blindtribes_bot.txt)
 param([Parameter(Mandatory)][ValidateSet("host", "join", "bot")][string]$Role, [string]$Ip = "127.0.0.1", [int]$Latency = 0)
 $godot = $env:GODOT
 if (-not $godot) {
