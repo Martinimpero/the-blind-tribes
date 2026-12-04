@@ -16,6 +16,7 @@ var _pred0: Vector3
 var _click_sent_ms: int = 0
 var _echo_ms: int = -1
 var _clicks_seen: int = 0
+var _test_prey: Node3D = null
 var _food_count0: int = 0
 var _carry_to_deposit: bool = false
 
@@ -108,6 +109,14 @@ func _client() -> void:
 		check("deposit counted on the client's HUD", _chamber_count() == _food_count0 + 1, "%d -> %d" % [_food_count0, _chamber_count()])
 		check("carcass is gone on the client", get_tree().get_nodes_in_group("food").is_empty())
 		check("client no longer carrying", not _p.carrying)
+	# Phase D: the client pounces on a prey the host placed 1.5 m ahead.
+	if _at(28.6):
+		_p.test_pounce = true
+	if _at(31.8):
+		check("client's HUD counts the pounced prey's carcass", _chamber_count() == _food_count0 + 2, str(_chamber_count()))
+	# Phase E: the host's predator lunges at the client's player.
+	if _at(35.8):
+		check("predator hit reaches the client (Injured)", _p.injured and _p.hits == 1, _p.health.state_name())
 		_finish()
 
 func _host() -> void:
@@ -151,6 +160,31 @@ func _host() -> void:
 		check("host: deposit counted once and food consumed", _chamber_count() == _food_count0 + 1 and get_tree().get_nodes_in_group("food").is_empty(), "%d -> %d" % [_food_count0, _chamber_count()])
 	if _at(28.0):
 		check("host: carry state cleared", not puppet.carrying)
+	if _at(28.2):
+		var prey: Node3D = load("res://scripts/prey_brain.gd").new()
+		prey.cave = get_tree().get_first_node_in_group("cave")
+		prey.static_test = true
+		prey.static_pos = puppet.global_position + Vector3(0, 0, -1.5)
+		get_parent().add_child(prey)
+		_test_prey = prey
+	if _at(31.5):
+		check("host: client's pounce killed the prey", _test_prey == null or not is_instance_valid(_test_prey) or _test_prey.is_queued_for_deletion())
+		check("host: ... the carcass it left was deposited (chamber is next to it)", _chamber_count() == _food_count0 + 2, str(_chamber_count()))
+	if _at(32.0):
+		for f in get_tree().get_nodes_in_group("food"):
+			f.remove_from_group("food")
+			f.queue_free()
+		var pred: Node3D = get_tree().get_first_node_in_group("predator")
+		pred.global_position = puppet.global_position + Vector3(0, 0, -1.0)
+		pred._last_perceived = pred._t
+		pred.target = puppet.global_position
+		pred.has_target = true
+		pred._enter(pred.S.HUNT)
+	if _at(35.0):
+		check("host: predator hit the client's player", puppet.health.state == puppet.health.State.INJURED, puppet.health.state_name())
+		var pred: Node3D = get_tree().get_first_node_in_group("predator")
+		pred._enter(pred.S.PATROL)
+	if _at(36.5):
 		_finish()
 
 func _finish() -> void:

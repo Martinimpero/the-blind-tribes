@@ -47,6 +47,7 @@ var net_interact_pressed: bool = false
 var test_drive: bool = false
 var test_dir: Vector2 = Vector2.ZERO
 var test_interact: bool = false
+var test_pounce: bool = false
 var _was_held: bool = false
 
 ## Cannot move, pounce or interact: downed or dead.
@@ -326,7 +327,9 @@ func _handle_actions(input_dir: Vector2, wish: Vector3, forward: Vector3) -> voi
 		SensoryBus.request_action(entity_id, "tribe_here")
 	if Input.is_action_just_pressed("tribe_danger"):
 		SensoryBus.request_action(entity_id, "tribe_danger")
-	if Input.is_action_just_pressed("pounce") and _pounce_cd <= 0.0 and not crawling \
+	var want_pounce := Input.is_action_just_pressed("pounce") or test_pounce
+	test_pounce = false
+	if want_pounce and _pounce_cd <= 0.0 and not crawling \
 			and not carrying and _lunge_time <= 0.0:
 		_lunge_dir = forward
 		_lunge_from = global_position
