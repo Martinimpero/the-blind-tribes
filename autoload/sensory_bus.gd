@@ -43,6 +43,12 @@ func emit_preset(preset: String, origin: Vector3, source_id: int, radius_mult: f
 	ev.signature = p[2]
 	ev.size_class = p[3]
 	ev.variant = p[4]
+	if preset.begins_with("player_"):
+		ev.mode = preset.trim_prefix("player_")
+	elif preset == "carry_drag":
+		ev.mode = "carry"
+	elif preset == "push_drag":
+		ev.mode = "push"
 	ev.origin = origin
 	ev.source_id = source_id
 	ev.air_radius = r.x * radius_mult

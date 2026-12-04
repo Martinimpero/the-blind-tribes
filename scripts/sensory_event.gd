@@ -48,6 +48,9 @@ var faction: int = Faction.WORLD
 var signature: int = Signature.TRIBE_RHYTHM
 var size_class: int = Size.M
 var variant: int = 0
+## Movement mode of a footstep source: creep, walk, run, crawl, carry or push ("" otherwise).
+## Listeners read this instead of guessing it from the radius (injury scales radii).
+var mode: String = ""
 var air_radius: float = 0.0
 var ground_radius: float = 0.0
 var reveal_radius: float = 0.0
@@ -66,7 +69,7 @@ func to_dict() -> Dictionary:
 	return {
 		"id": id, "type": type, "origin": origin, "source_id": source_id,
 		"faction": faction, "signature": signature, "size_class": size_class,
-		"variant": variant, "air_radius": air_radius, "ground_radius": ground_radius,
+		"variant": variant, "mode": mode, "air_radius": air_radius, "ground_radius": ground_radius,
 		"reveal_radius": reveal_radius, "exact_position": exact_position,
 		"revealed": revealed, "reveal_receivers": reveal_receivers,
 		"pulse_fade": pulse_fade, "time": time,
@@ -81,6 +84,7 @@ func fill(d: Dictionary) -> void:
 	signature = d["signature"]
 	size_class = d["size_class"]
 	variant = d["variant"]
+	mode = d["mode"]
 	air_radius = d["air_radius"]
 	ground_radius = d["ground_radius"]
 	reveal_radius = d["reveal_radius"]

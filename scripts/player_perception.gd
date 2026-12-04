@@ -105,6 +105,8 @@ func _own_feedback(ev) -> void:
 ## Dev label for a ping. These rings are DIRECTION HINTS drawn 2.5 m from you toward the
 ## sound (the source itself is only marked for exact-position clicks and calls).
 func _src_color(ev) -> Color:
+	if not DevLabels.on:
+		return Color(0.55, 0.85, 1.0)  # neutral ring colour; source colours are dev-only
 	var e = SensoryBus.entities.get(ev.source_id)
 	if e != null and is_instance_valid(e) and e.get("marker_color") != null:
 		return e.get("marker_color")

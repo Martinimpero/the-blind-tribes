@@ -73,14 +73,13 @@ func _reaction(ev, band: int) -> int:
 	var table: Array
 	match ev.type:
 		SE.Type.STEP:
-			if ev.air_radius <= 3.0:
-				table = [0, 0, 1]   # creep, crawl
-			elif ev.air_radius <= 7.0:
-				table = [0, 1, 2]   # walk
-			else:
-				table = [1, 2, 2]   # run
+			match ev.mode:
+				"creep", "crawl": table = [0, 0, 1]
+				"walk": table = [0, 1, 2]
+				"run": table = [1, 2, 2]
+				_: return 0  # creature steps (prey, predator) are not tribe stimuli
 		SE.Type.CARRY_DRAG:
-			table = [1, 2, 2] if ev.air_radius > 5.0 else [0, 1, 2]
+			table = [1, 2, 2] if ev.mode == "carry" else [0, 1, 2]  # pushing is quieter
 		SE.Type.CLICK, SE.Type.TRIBE_CALL:
 			table = [0, 1, 2]
 		SE.Type.CALL, SE.Type.POUNCE, SE.Type.DODGE:

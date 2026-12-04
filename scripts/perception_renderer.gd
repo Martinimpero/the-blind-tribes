@@ -152,6 +152,19 @@ func _tag_text(e, faction: int) -> String:
 		return e.dev_label()
 	return ["TRIBE", "PREY", "HOSTILE", "WORLD"][faction]
 
+## Outlines are one neutral colour in normal play; faction colours are a development aid
+## (dev mode, F3), so players learn to tell creatures by sound, not by colour.
+const NEUTRAL := Color(0.85, 0.92, 1.0)
+
+func _marker_color(faction: int, tint) -> Color:
+	if not DevLabels.on:
+		return NEUTRAL
+	return tint if tint != null else _faction_color(faction)
+
+func _retint(mi: MeshInstance3D) -> void:
+	(mi.material_override as ShaderMaterial).set_shader_parameter("tint",
+		_marker_color(mi.get_meta("faction"), mi.get_meta("tint") if mi.has_meta("tint") else null))
+
 func _faction_color(faction: int) -> Color:
 	match faction:
 		SE.Faction.PREY: return Color(0.2, 1.0, 0.3)
@@ -160,7 +173,7 @@ func _faction_color(faction: int) -> Color:
 
 ## Creature marker: glowing outline, tinted by faction (prey green, hostile red).
 func _make_silhouette(size_class: int, alpha: float, faction: int, tint = null) -> MeshInstance3D:
-	var col: Color = tint if tint != null else _faction_color(faction)
+	var col: Color = _marker_color(faction, tint)
 	var mesh := CapsuleMesh.new()
 	var scale_by: float = [0.2, 0.3, 0.6][size_class]
 	mesh.radius = scale_by
@@ -172,6 +185,8 @@ func _make_silhouette(size_class: int, alpha: float, faction: int, tint = null) 
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = m
+	mi.set_meta("faction", faction)
+	mi.set_meta("tint", tint)
 	mi.top_level = true
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -202,6 +217,7 @@ func _process(_delta: float) -> void:
 		var age: float = now - entry["start"]
 		var mi: MeshInstance3D = entry["node"]
 		var alpha := 1.0
+		_retint(mi)
 		if age <= entry["fade"]:
 			_follow(entry, mi)
 		else:
@@ -241,6 +257,7 @@ func _update_contacts() -> void:
 			_contacts[id] = _make_silhouette(e.get("size_class"), 0.7, e.get("faction"), e.get("marker_color"))
 		var mi: MeshInstance3D = _contacts[id]
 		mi.global_position = e.global_position + Vector3.UP * (mi.mesh as CapsuleMesh).radius * 1.5
+		_retint(mi)
 		(mi.get_node("Tag") as Label3D).text = "CONTACT: " + _tag_text(e, e.get("faction"))
 	for id in _contacts.keys():
 		if not seen.has(id):

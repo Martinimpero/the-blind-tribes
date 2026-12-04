@@ -46,6 +46,45 @@ F1 full-bright (debug builds) - F2 hide debug overlay.
 - Layout deviation: the cave footprint is ~46 x 40 m, not 70 x 45. Walk distances
   (printed on startup) land near the spec's ~35 m (route A) and ~45 m (route B).
 
+## Decisions from the status-report review (2026-12-04)
+
+| Topic | Decision | Where |
+|---|---|---|
+| Creature outlines | Neutral colour in normal play. Faction colours (prey green, hostile red, tribe pale blue) and "rings on the true source" are dev-only (F3). | `perception_renderer.gd`, `player_perception.gd` |
+| Pulse values (click 10 m / 8 s, call 26 m / 12 s, ghost 50% for 14 s, wave 20 m/s) | Kept, marked **provisional** in `tuning.gd`. Compare with the spec values with fresh players before accepting. | `resources/tuning.gd` |
+| Live-following markers, replace-on-click | Kept; test carefully (possibly too much information). | `perception_renderer.gd` |
+| Pounce (whole-body sweep, 0.8 m, any speed) | Kept until tested against the predator. | `player_controller.gd` |
+| Prey hide timer | Only close sounds reset it (provisional). | `prey_brain.gd` |
+| Map | Full cave is on (`SIMPLE_MAP = false`), 3 live prey. The static yellow dummy exists only in the simple map. | `cave.gd`, `scenes/main.gd` |
+| Pathing | `AStarGrid2D` accepted provisionally; the predator needs a clearance-aware layer for crawlspaces. | `cave.gd` |
+| Prey hearing | Reads an explicit `mode` field on events (creep / walk / run / crawl / carry / push), not the radius. | `sensory_event.gd`, `prey_brain.gd` |
+| Pulse mask cost | Do not optimise yet. Measure with two players and the predator first. | - |
+| Git | Repository initialised, baseline commit made. | - |
+
+### Multiplayer architecture (implementation plan for Week 3)
+
+- Player movement: the client predicts its own movement, the host validates it.
+- Prey and predator AI: host authoritative.
+- Food and carcass state: host authoritative.
+- Sensory events: host generates and distributes them (already implemented).
+- Interactions (pick up, drop, pounce, revive): clients request, the host validates and confirms.
+
+### Order of work
+
+1. Secure the project (done: git, tests).
+2. Full cave on, prey verified after the sound-propagation fix (done).
+3. PredatorBrain (Spec I), tested first with a scripted noise emitter.
+4. Health and rescue (Spec K).
+5. Two-player networking with a 100 ms latency simulation.
+6. One full cooperative session, then outside playtests.
+
+## Tests
+
+`./tests/run_tests.ps1` runs the headless suite (`tests/test_runner.gd`) and exits non-zero on any
+failed assertion or engine error. It covers propagation (including the floor-level LOS bug), event
+mode, prey reactions, pounce rules and the swept hit, food and deposit, the hide timer, leaving
+hiding, and pulse clearing and marker colours. Add a test with every bug fixed.
+
 ## First things to check in the editor
 1. Output panel: parse errors (all scripts were written without running them).
 2. Startup prints tremor-graph size and route lengths.

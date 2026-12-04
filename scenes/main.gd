@@ -75,18 +75,20 @@ func _ready() -> void:
 func _spawn_test_emitters(cave: Node3D) -> void:
 	if not cave.SIMPLE_MAP:
 		_spawn_predator_standin()
-	# Prey: two live individuals plus one static (yellow) dummy for testing.
-	for i in 2:
+	# Prey: three live individuals (Spec H). The static yellow dummy exists only in the
+	# simple test map, where it makes room for a live hunt plus a guaranteed target.
+	for i in (2 if cave.SIMPLE_MAP else 3):
 		var prey: Node3D = PreyBrain.new()
 		prey.cave = cave
 		prey.start_spot = i
 		add_child(prey)
-	var dummy: Node3D = PreyBrain.new()
-	dummy.cave = cave
-	dummy.static_test = true
-	dummy.static_pos = Vector3(6.0, 0.0, -4.0)
-	dummy.marker_color = Color(1.0, 0.9, 0.1)
-	add_child(dummy)
+	if cave.SIMPLE_MAP:
+		var dummy: Node3D = PreyBrain.new()
+		dummy.cave = cave
+		dummy.static_test = true
+		dummy.static_pos = Vector3(6.0, 0.0, -4.0)
+		dummy.marker_color = Color(1.0, 0.9, 0.1)
+		add_child(dummy)
 	_spawn_ambient(cave)
 
 func _spawn_predator_standin() -> void:

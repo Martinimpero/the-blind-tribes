@@ -30,6 +30,9 @@ static func get_default() -> Resource:
 @export var k_ground_downed: float = 1.0
 @export var stillness_delay: float = 1.5
 
+## PROVISIONAL: reveal radii, contour and ghost durations and wave speed below were raised
+## above the spec after solo hand-testing. Compare against the spec values (click 6 m / 3 s,
+## call 15 m / 4 s, ghost 25% for 5 s, wave 30 m/s) with fresh players before accepting.
 @export_group("Pulses (Spec E)")
 @export var click_reveal_radius: float = 10.0
 @export var click_recovery: float = 2.5

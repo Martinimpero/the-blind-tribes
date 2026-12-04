@@ -16,7 +16,7 @@ const GH := 96
 
 ## Test layout: just the start chamber, a wide tunnel and one big room. Flip to false for
 ## the full Spec M cave (stone gallery, soil tunnels, grotto, predator den).
-const SIMPLE_MAP := true
+const SIMPLE_MAP := false
 
 const ZONES_SIMPLE := [
 	["start_chamber", 2.0, -26.0, 10.0, -18.0, 3.0, "stone"],
