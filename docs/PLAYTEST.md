@@ -38,6 +38,10 @@ Add `-Latency 100` to both to simulate a slow connection. The host's port is 246
 | E | Pick up or drop food. Hold to push food (while crawling) or to revive a teammate |
 | Esc | Release the mouse |
 
+## Bringing food home
+
+The tunnel to the start chamber is a crawlspace, and you cannot crawl while carrying. So: carry the carcass to the tunnel mouth (E picks up and drops), drop it there, press C to crawl, get behind it facing the tunnel, then **hold E and crawl forward** to push it through. Holding E and pressing S pulls it back toward you. A teammate can do the pushing while you watch for the predator.
+
 ## What to know
 
 - Everything makes sound, and the predator hears you. Running and calling are loud; creeping is quiet.

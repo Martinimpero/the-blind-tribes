@@ -104,13 +104,25 @@ func _hint_text() -> String:
 		if p != player and p.downed and not p.dead 				and p.global_position.distance_to(player.global_position) <= T.interact_range + 0.3:
 			return "Hold E: revive teammate (%d s)" % int(T.revive_s)
 	if player.carrying:
-		return "E: drop    (carrying: slower and loud, no crawling)"
+		var t := "E: drop    (carrying: slower and loud; you cannot crawl while carrying)"
+		var mouth := Vector3(6.0, 0.0, -12.0)  # the crawl tunnel home
+		if Vector2(player.global_position.x - mouth.x, player.global_position.z - mouth.z).length() < 9.0:
+			t += "
+The way home is a crawlspace: drop it at the tunnel mouth, crawl (C), then hold E to push it through"
+		return t
+	var fwd: Vector3 = -player.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
 	for f in get_tree().get_nodes_in_group("food"):
-		var d: float = f.global_position.distance_to(player.global_position)
+		var to: Vector3 = f.global_position - player.global_position
+		to.y = 0.0
+		var d: float = to.length()
 		if player.crawling and d <= T.push_range + 0.3:
-			return "Hold E: push food   |   hold E and S: pull it back"
+			if d > 0.1 and fwd.dot(to / d) < 0.3:
+				return "Turn to face the carcass, then hold E to push it (hold E and S to pull it back)"
+			return "Hold E: push food (keep crawling forward)   |   hold E and S: pull it back"
 		if not player.crawling and d <= 1.2:
-			return "E: pick up"
+			return "E: pick up    (or crawl with C and hold E to push it)"
 	return ""
 
 ## Why a pounce would or would not land right now (the lunge is 3 m and only hits within
