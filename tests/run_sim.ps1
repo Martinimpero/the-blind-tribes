@@ -16,7 +16,7 @@ $cliArgs  = @("--headless", "--path", "`"$proj`"", "--", "--join=127.0.0.1", "--
 $h = Start-Process $godot -ArgumentList $hostArgs -PassThru -NoNewWindow -RedirectStandardOutput "$tmp\host.txt" -RedirectStandardError "$tmp\host.err"
 Start-Sleep -Seconds 3
 $c = Start-Process $godot -ArgumentList $cliArgs -PassThru -NoNewWindow -RedirectStandardOutput "$tmp\client.txt" -RedirectStandardError "$tmp\client.err"
-$null = $h.WaitForExit(420000); $null = $c.WaitForExit(30000)
+$null = $h.WaitForExit(500000); $null = $c.WaitForExit(30000)
 if (-not $h.HasExited) { $h.Kill() }
 if (-not $c.HasExited) { $c.Kill() }
 $out = (Get-Content "$tmp\host.txt", "$tmp\host.err", "$tmp\client.txt", "$tmp\client.err" -ErrorAction SilentlyContinue)

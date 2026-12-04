@@ -51,6 +51,7 @@ var test_pounce: bool = false
 var test_mode: String = "walk"
 var test_crawl: bool = false
 var _was_held: bool = false
+var _test_prev: bool = false
 
 ## Cannot move, pounce or interact: downed or dead.
 var incapacitated: bool:
@@ -311,6 +312,10 @@ func _i_held() -> bool:
 
 func _i_pressed() -> bool:
 	if is_local:
+		if test_drive:  # the bot's press edge
+			var edge := test_interact and not _test_prev
+			_test_prev = test_interact
+			return edge
 		return Input.is_action_just_pressed("interact")
 	var p := net_interact_pressed
 	net_interact_pressed = false

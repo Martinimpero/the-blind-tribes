@@ -5,7 +5,7 @@ extends Node
 ## rescue a downed teammate > flee the predator > heal in the start chamber > carry food home >
 ## fetch a carcass > stalk and pounce prey. Logs a transcript; the host prints the result.
 
-const TIMEOUT := 180.0
+const TIMEOUT := 420.0
 
 var p: Node
 var cave: Node3D
@@ -143,6 +143,12 @@ func _think(delta: float, ch: Node) -> void:
 		else:
 			_go(deposit, "walk")
 		return
+	# 4b. Leaving the chamber: wait until the predator is on patrol and far from the tunnel mouth.
+	if cave.in_start_chamber(p.global_position) and pred != null and not p.carrying:
+		var mouth := Vector3(6.0, 0.0, -12.0)
+		if pred.state != pred.S.PATROL or pred.global_position.distance_to(mouth) < 22.0:
+			_stop()
+			return
 	# 5. carcass: carry it while the way home is walkable, push it (crawling) where it is not.
 	var best_food: Node3D = null
 	for f in get_tree().get_nodes_in_group("food"):
