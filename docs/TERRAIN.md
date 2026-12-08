@@ -38,3 +38,18 @@ late join gets earlier edits, valid client dig round-trips, 4 kinds of abusive r
 volume checksums are identical after every edit and at the end.
 Not done: client-side prediction of its own dig (it appears after one round trip), the reach check is not wired to a player (no players in this scene),
 terrain is not yet in the playable game, creatures do not path over it, and no packet loss test (ENet reliable channel only).
+
+## Navigation on terrain (`terrain/terrain_nav.gd`, `terrain_creature.gd`)
+Built from the volume data, not from meshes or the cave grid. A node is a standing spot: an empty sample with solid ground right below and
+head room above (small creature 0.5 m, big creature 1.5 m; same split as the cave's crawlspace rule). Moves: 8 lateral neighbours, +-1 sample
+(0.5 m) up or down, no corner cutting. `path_points(a, b, big)` has the same contract as `Cave.path_points` (a sealed goal ends at the nearest
+reachable point), so a brain can use either. It subscribes to `terrain_changed` and re-evaluates only the samples around the dig.
+Measured: full build 350 ms for a 40x16x40 m world; update after a dig 8-11 ms (GDScript). Incremental update gives the same node counts as a full rebuild.
+Shown by tests: a creature stuck at a wall re-plans by itself the moment a crawl tunnel is dug and walks through; a big creature still cannot
+use that tunnel and can after it is widened; seeds 42/1/2/3: small creatures reach every generated room.
+The generator was changed so this is possible (rooms on near-level floors, tunnels meeting the floors): the first version made steep tunnels
+that nothing could walk. About 30% of tunnels are crawl-size, so the big creature reaches only 2-4 of 6 rooms. That is a design question (the
+predator should probably be able to reach most of the cave).
+Found on the way: surface nets had a winding bug when a sample's density is exactly 0 (flat floors); fixed and covered by the floor-ray test.
+Not done: the real PredatorBrain/PreyBrain still use `Cave.path_points` (swapping them is the integration step); no line-of-sight/steering over
+the volume; no climbing, falling or swimming; the nav is host-only in the net test (clients do not need it).

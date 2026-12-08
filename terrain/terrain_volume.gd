@@ -110,6 +110,24 @@ func _carve(lo: Vector3, hi: Vector3, power: int, sdf: Callable) -> Dictionary:
 		return {"changed": 0, "aabb": AABB()}
 	return {"changed": changed, "aabb": AABB(Vector3(mn) * voxel, Vector3(mx - mn) * voxel)}
 
+## Makes the ground below `level` (metres) solid again inside a horizontal disc: used by the
+## generator to give rooms a flat, walkable floor. Generation only, never player digging.
+func fill_below(center_xz: Vector2, radius: float, level: float) -> void:
+	var x0 := maxi(floori((center_xz.x - radius) / voxel), 0)
+	var x1 := mini(ceili((center_xz.x + radius) / voxel), nx)
+	var z0 := maxi(floori((center_xz.y - radius) / voxel), 0)
+	var z1 := mini(ceili((center_xz.y + radius) / voxel), nz)
+	for z in range(z0, z1 + 1):
+		for x in range(x0, x1 + 1):
+			if Vector2(x * voxel, z * voxel).distance_to(center_xz) > radius:
+				continue
+			for y in range(0, ny + 1):
+				var wy := y * voxel
+				if wy >= level + voxel:
+					break
+				var i := idx(x, y, z)
+				density[i] = maxf(density[i], level - wy)
+
 ## Flood fill over empty samples (6-neighbourhood). Navigation reads the world through this:
 ## "can a creature get from A to B" is a question about the data, not about any mesh.
 func reachable(from: Vector3, to: Vector3) -> bool:

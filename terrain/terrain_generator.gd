@@ -20,13 +20,15 @@ func generate(vol: TerrainVolume, seed: int, room_count: int = 7) -> void:
 	while rooms.size() < room_count and tries < 400:
 		tries += 1
 		var r := rng.randf_range(2.2, 4.0)
-		var p := Vector3(rng.randf_range(margin, size.x - margin), rng.randf_range(r + 1.0, size.y - r - 1.0), rng.randf_range(margin, size.z - margin))
+		# Rooms sit on near-level floors (0.5 m apart at most) so creatures can walk between them.
+		var floor_y := 2.0 + 0.5 * float(rng.randi() % 2)
+		var p := Vector3(rng.randf_range(margin, size.x - margin), floor_y + 0.55 * r, rng.randf_range(margin, size.z - margin))
 		var ok := true
 		for o in rooms:
 			if p.distance_to(o["pos"]) < r + o["r"] + 3.0:
 				ok = false
 		if ok:
-			rooms.append({"pos": p, "r": r, "kind": "start" if rooms.is_empty() else ["chamber", "chamber", "den", "dead_end"][rng.randi() % 4]})
+			rooms.append({"pos": p, "r": r, "floor": floor_y, "kind": "start" if rooms.is_empty() else ["chamber", "chamber", "den", "dead_end"][rng.randi() % 4]})
 	# minimum spanning tree over room centres, plus one loop edge, gives connected routes
 	var linked := [0]
 	while linked.size() < rooms.size():
@@ -49,11 +51,13 @@ func generate(vol: TerrainVolume, seed: int, room_count: int = 7) -> void:
 		var p: Vector3 = rm["pos"]
 		var r: float = rm["r"]
 		vol.carve_sphere(p, r, 99)
-		vol.carve_sphere(p + Vector3(rng.randf_range(-1, 1), -0.4 * r, rng.randf_range(-1, 1)), r * 0.85, 99)
+		vol.carve_sphere(p + Vector3(rng.randf_range(-0.5, 0.5) * r, 0.0, rng.randf_range(-0.5, 0.5) * r), r * 0.85, 99)
+		vol.fill_below(Vector2(p.x, p.z), r * 1.6, rm["floor"])
 	for t in tunnels:
-		var a: Vector3 = rooms[t["a"]]["pos"]
-		var b: Vector3 = rooms[t["b"]]["pos"]
-		var mid := (a + b) * 0.5 + Vector3(rng.randf_range(-2, 2), rng.randf_range(-1, 1), rng.randf_range(-2, 2))
+		# tunnel axis at floor + radius, so its floor meets the room floors
+		var a: Vector3 = Vector3(rooms[t["a"]]["pos"].x, rooms[t["a"]]["floor"] + t["r"], rooms[t["a"]]["pos"].z)
+		var b: Vector3 = Vector3(rooms[t["b"]]["pos"].x, rooms[t["b"]]["floor"] + t["r"], rooms[t["b"]]["pos"].z)
+		var mid := (a + b) * 0.5 + Vector3(rng.randf_range(-2, 2), 0.0, rng.randf_range(-2, 2))
 		vol.carve_capsule(a, mid, t["r"], 99)
 		vol.carve_capsule(mid, b, t["r"], 99)
 

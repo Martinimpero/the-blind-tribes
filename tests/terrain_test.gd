@@ -154,3 +154,90 @@ func _run() -> void:
 	check("digging empty space changes nothing and fires no event", open == 0 and changes.size() == n_before, str(changes.size()))
 	print("  query by an AI/navigation system: is_empty_at(tunnel middle) = ", tv.is_empty_at((pa + pb) * 0.5))
 	check("navigation query sees the new passage", tv.is_empty_at((pa + pb) * 0.5))
+
+	await _nav_tests()
+
+func _nav_tests() -> void:
+	print("-- navigation on terrain")
+	var tv := TerrainVolume.new(Vector3i(60, 24, 40), 0.5)
+	# a floor-level pocket on each side of a 3 m earth wall; floor at y = 2 m (samples y<4 solid)
+	var floor_y := 2.0
+	tv.carve_capsule(Vector3(4, floor_y + 1.0, 10), Vector3(9, floor_y + 1.0, 10), 1.4, 99)
+	tv.carve_capsule(Vector3(15, floor_y + 1.0, 10), Vector3(20, floor_y + 1.0, 10), 1.4, 99)
+	for i in tv.material.size():
+		tv.material[i] = TerrainVolume.Mat.EARTH
+	var w := TerrainWorld.new()
+	add_child(w)
+	w.setup(tv)
+	var nav := TerrainNav.new()
+	add_child(nav)
+	var t0 := Time.get_ticks_msec()
+	nav.setup(w)
+	print("  nav build: %d ms, %d small nodes, %d big nodes" % [Time.get_ticks_msec() - t0, nav.node_count(false), nav.node_count(true)])
+	var a := Vector3(5, floor_y + 0.5, 10)
+	var b := Vector3(19, floor_y + 0.5, 10)
+	check("nav has standing nodes", nav.node_count(false) > 100, str(nav.node_count(false)))
+	check("pockets are not connected for small creatures", not nav.reachable(a, b, false))
+	check("... nor for big ones", not nav.reachable(a, b, true))
+	var open_route := nav.path_points(a, Vector3(8, floor_y + 0.5, 10), false)
+	check("a route inside one pocket exists", open_route.size() > 3, str(open_route.size()))
+	var blocked := nav.path_points(a, b, false)
+	check("route to a sealed goal ends at the nearest reachable point (same contract as the cave)", blocked.size() > 1 and (blocked[blocked.size() - 1] as Vector3).x < 11.0 and (blocked[blocked.size() - 1] as Vector3).x > 8.0, str(blocked.back() if blocked.size() > 0 else "none"))
+	# a creature is stuck at the wall
+	var cr := TerrainCreature.new()
+	add_child(cr)
+	cr.setup(nav, a, false)
+	cr.set_goal(b)
+	for i in 400:
+		cr.advance(0.05)
+	check("creature walks to the wall and waits there", cr.position.x > 8.0 and cr.position.x < 11.0 and not cr.at_goal(), str(cr.position))
+	# dig a CRAWL tunnel (radius 0.45 m: 0.9 m high) through the wall
+	var replans_before := cr.replans
+	w.dig_capsule(Vector3(9, floor_y + 0.5, 10), Vector3(15, floor_y + 0.5, 10), 0.45, 2)
+	print("  nav update after dig: %.1f ms" % nav.last_update_ms)
+	check("creature re-planned by itself when the terrain changed", cr.replans > replans_before)
+	check("small creature can now reach the other pocket", nav.reachable(a, b, false))
+	check("a big creature still cannot (crawlspace, not enough head room)", not nav.reachable(a, b, true))
+	for i in 600:
+		cr.advance(0.05)
+	check("the small creature walked through the dug tunnel to its goal", cr.at_goal(), str(cr.position))
+	# widen to a walking tunnel
+	w.dig_capsule(Vector3(9, floor_y + 1.0, 10), Vector3(15, floor_y + 1.0, 10), 1.3, 2)
+	check("after widening, the big creature can reach it too", nav.reachable(a, b, true))
+	# a collapse stand-in: refill is not a feature, so test closing by carving nothing; instead verify route length is sensible
+	var len := TerrainNav.route_length(nav.path_points(a, b, true))
+	check("route length is close to the straight line (14 m)", len > 13.5 and len < 20.0, str(len))
+	# digging through an incremental update gives the same answer as a full rebuild
+	var fresh := TerrainNav.new()
+	add_child(fresh)
+	fresh.setup(w)
+	check("incremental update matches a full rebuild (node counts)", fresh.node_count(false) == nav.node_count(false) and fresh.node_count(true) == nav.node_count(true), "%d/%d vs %d/%d" % [nav.node_count(false), nav.node_count(true), fresh.node_count(false), fresh.node_count(true)])
+	print("  nav tests done")
+	await _nav_generated()
+
+func _nav_generated() -> void:
+	print("-- navigation on generated caves")
+	for s in [42, 1, 2, 3]:
+		var g := _gen(s)
+		var w := TerrainWorld.new()
+		add_child(w)
+		w.setup(g[0])
+		var nav := TerrainNav.new()
+		add_child(nav)
+		var t0 := Time.get_ticks_msec()
+		nav.setup(w)
+		var ms := Time.get_ticks_msec() - t0
+		var small_ok := 0
+		var big_ok := 0
+		var n: int = g[1].rooms.size() - 1
+		var r0: Vector3 = g[1].rooms[0]["pos"]
+		var f0 := Vector3(r0.x, g[1].rooms[0]["floor"] + 0.5, r0.z)
+		for i in range(1, g[1].rooms.size()):
+			var ri: Vector3 = g[1].rooms[i]["pos"]
+			var fi := Vector3(ri.x, g[1].rooms[i]["floor"] + 0.5, ri.z)
+			if nav.reachable(f0, fi, false):
+				small_ok += 1
+			if nav.reachable(f0, fi, true):
+				big_ok += 1
+		print("  seed %d: build %d ms, %d nodes, rooms reachable from start: small %d/%d, big %d/%d" % [s, ms, nav.node_count(false), small_ok, n, big_ok, n])
+		check("seed %d: small creatures reach every room by walking" % s, small_ok == n)

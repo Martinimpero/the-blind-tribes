@@ -44,6 +44,10 @@ func room(i: int) -> Vector3:
 	return sync.generator.rooms[i]["pos"]
 
 func _host() -> void:
+	var nav := TerrainNav.new()
+	add_child(nav)
+	nav.setup(sync.world)
+	nav.nav_updated.connect(func(_b: AABB) -> void: nav_updates += 1)
 	# edits BEFORE the client exists: the client must receive them in its init message
 	sync.request_dig("sphere", room(0) + Vector3(2.5, 0, 0), Vector3.ZERO, 1.2, 2)
 	sync.request_dig("capsule", room(1), room(1) + Vector3(3, 0, 1), 0.8, 2)
@@ -55,11 +59,13 @@ func _host() -> void:
 	await get_tree().create_timer(2.0).timeout
 	# host edits after the join
 	sync.request_dig("sphere", room(3) + Vector3(2, 0, 0), Vector3.ZERO, 1.5, 2)
+	var nav_before_client := nav_updates
 	# a client edit arrives (client does it by itself)
 	await wait_until(func() -> bool: return sync.edit_log.size() >= 5, 10.0)
 	check("host accepted the client's valid dig (log 5)", sync.edit_log.size() == 5, str(sync.edit_log.size()))
 	# let the client fire its abusive requests
 	await wait_until(func() -> bool: return sync.rejected >= 4, 15.0)
+	check("host navigation updated after the client's dig (%d -> %d)" % [nav_before_client, nav_updates], nav_updates > nav_before_client)
 	check("host rejected hard-rock tool, huge radius, out-of-world and NaN requests", sync.rejected >= 4, "rejected %d" % sync.rejected)
 	check("... and applied none of them", sync.edit_log.size() == 5, str(sync.edit_log.size()))
 	# flood: client sends 40 digs at once, rate limit must cap the accepted ones
@@ -76,6 +82,7 @@ func _host() -> void:
 	await wait_until(func() -> bool: return _client_done, 15.0)
 	check("client confirmed identical terrain after everything", _client_ok)
 
+var nav_updates := 0
 var _client_done := false
 var _client_ok := false
 var _final_seen := false
@@ -104,7 +111,7 @@ func _client() -> void:
 	await wait_until(func() -> bool: return sync.edit_log.size() >= 4, 10.0)
 	check("received the host's post-join edit", sync.edit_log.size() >= 4)
 	# a valid client dig
-	sync.request_dig("sphere", room(4) + Vector3(2, 0, 0), Vector3.ZERO, 1.2, 2)
+	sync.request_dig("sphere", room(4) + Vector3(sync.generator.rooms[4]["r"], 0, 0), Vector3.ZERO, 1.2, 2)   # on the wall: really removes rock
 	await wait_until(func() -> bool: return sync.edit_log.size() >= 5, 10.0)
 	check("own valid dig comes back from the host as edit 5", sync.edit_log.size() == 5)
 	# abusive requests

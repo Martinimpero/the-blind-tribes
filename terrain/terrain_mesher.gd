@@ -48,7 +48,7 @@ static func surface_nets(vol: TerrainVolume, chunk: Vector3i, cs: int) -> Packed
 					var p3: Vector3 = _cell_vertex(vol, base - u, cache)
 					# (p0,p1,p2) is counter-clockwise seen from +axis; Godot fronts are clockwise.
 					# Face the empty side: solid at the start sample means empty at +axis.
-					var toward_plus := d0 > 0.0
+					var toward_plus := d0 >= 0.0     # d0 == 0 counts as solid, like the crossing test
 					if toward_plus:
 						out.append_array([p0, p2, p1, p0, p3, p2])
 					else:
