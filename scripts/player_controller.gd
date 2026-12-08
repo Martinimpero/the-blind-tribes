@@ -58,6 +58,7 @@ var incapacitated: bool:
 	get: return downed or dead
 
 var _pitch: float = 0.0
+var _cam_y: float = 0.0
 var _prev_pos: Vector3 = Vector3.ZERO
 var _curr_pos: Vector3 = Vector3.ZERO
 var _capsule := CapsuleShape3D.new()
@@ -102,6 +103,10 @@ func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
 	floor_max_angle = deg_to_rad(T.max_slope_deg)
+	# Terrain floors are bumpy trimesh: a short snap lets the body leave the ground for a tick,
+	# which toggles is_on_floor() and makes the camera bob. Snap further and stay glued.
+	floor_snap_length = 0.4
+	floor_constant_speed = true
 	_capsule.radius = T.capsule_radius
 	_capsule.height = T.capsule_height
 	_col.shape = _capsule
@@ -183,6 +188,12 @@ func _process(delta: float) -> void:
 	var pos := _curr_pos
 	if _prev_pos.distance_to(_curr_pos) < 2.0:
 		pos = _prev_pos.lerp(_curr_pos, Engine.get_physics_interpolation_fraction())
+	# Bumpy floors move the body up and down in small steps; the eye follows that with a short
+	# damping so the picture glides instead of ticking. Big changes (teleport, snap) pass through.
+	if absf(pos.y - _cam_y) > 0.6:
+		_cam_y = pos.y
+	_cam_y = lerpf(_cam_y, pos.y, 1.0 - exp(-delta / 0.07))
+	pos.y = _cam_y
 	camera.global_transform = Transform3D(
 		Basis.from_euler(Vector3(_pitch, rotation.y, 0.0)), pos + Vector3.UP * _eye_height)
 
