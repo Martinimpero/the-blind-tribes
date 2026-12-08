@@ -40,7 +40,7 @@ static func evaluate(ev, ear: Vector3, feet: Vector3, k_air: float, k_ground: fl
 			out["dir_air"] = dir
 	if ev.ground_radius > 0.0 and k_ground > 0.0:
 		var reach_g: float = ev.ground_radius * k_ground
-		var d_g := TremorGraph.ground_d_eff(ev.origin, feet)
+		var d_g: float = cave.ground_d_eff(ev.origin, feet) if cave != null and cave.has_method("ground_d_eff") else TremorGraph.ground_d_eff(ev.origin, feet)
 		if d_g < reach_g:
 			var s_g := clampf(1.0 - d_g / reach_g, 0.0, 1.0)
 			var flat := Vector3(ev.origin.x - feet.x, 0.0, ev.origin.z - feet.z)

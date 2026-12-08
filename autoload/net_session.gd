@@ -15,6 +15,7 @@ var mode: String = "solo"     # solo | host | client
 var connected: bool = false
 var test_mode: bool = false
 var bot_mode: bool = false   # a bot plays this peer's player, open-ended (play_coop.ps1 bot)
+var terrain_seed: int = -1   # >= 0: play in a generated terrain cave (--terrain[=SEED]); both peers must match
 var sim_mode: bool = false   # bots play a whole session (scripts/sim_bot.gd)
 
 ## Simulated round-trip latency in ms. Every outgoing message waits half of it (see `later`).
@@ -52,6 +53,10 @@ func _ready() -> void:
 			sim_mode = true
 		elif a == "--sim":
 			sim_mode = true
+		elif a == "--terrain":
+			terrain_seed = 1
+		elif a.begins_with("--terrain="):
+			terrain_seed = int(a.trim_prefix("--terrain="))
 		elif a == "--net-test":
 			test_mode = true
 	if host:

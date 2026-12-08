@@ -68,3 +68,15 @@ Same formula and result shape as `Propagation.evaluate` (`s = clamp(1 - d_eff / 
 Not done / differences from the cave: the random tremor direction blur is not applied here; tremor goes only along walkable ground (not through rock,
 not up walls); the cave's hand-placed zones and their materials are replaced by the per-sample material; SensoryBus and the creature brains still
 use `Propagation` + `Cave`, so none of this is audible in the game yet. Wiring both brains and the bus to a terrain provider is the next integration step.
+
+## The game on generated terrain (`terrain/terrain_cave.gd`, `--terrain[=SEED]`)
+`TerrainCave` exposes the same interface as `scripts/cave.gd`, so the predator and prey brains, Propagation, Food, StartChamber, the pulse renderer
+and the bots run on it unchanged. The generated flat floor is shifted onto y = 0; the 2D grid the renderer and AI read is a projection of the volume
+(a column is open when TerrainNav has a standing node there, big or small). Game-mode generator: 8 rooms on one floor level, the 3.8 m start chamber
+is a leaf joined by ONE 0.6 m crawl tunnel (big creatures cannot enter: the refuge), all other tunnels 2 m, three crawl-only niches for hiding prey,
+den = farthest room, test exit = next farthest. `Propagation` asks the cave for `ground_d_eff` when it has one. Both peers must pass the same seed.
+Off by default; the handcrafted cave and its 85 tests are untouched (85/85, 53 terrain checks, terrain net test and the original net test all still pass).
+Status: it starts and runs with two peers over the 100 ms link, the predator hunts and injures players there, and bots catch prey; **no bot session has
+been won on a generated cave yet** (two 420 s runs, seed 1: 0/2 food). The stalls seen so far are in bot logic written for the handcrafted map (it drops and
+re-picks the carcass in a loop, or fails to start crawling for a push, close to the start tunnel). Nobody has looked at the generated cave on screen or played it.
+Also: this world is only 50 x 50 m, so the predator patrols close to the start tunnel at all times (a design/scale question, not a bug).

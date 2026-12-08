@@ -150,7 +150,9 @@ func _think(delta: float, ch: Node) -> void:
 	# 4b. Leaving the chamber: wait until the predator is on patrol and far from the tunnel mouth.
 	if cave.in_start_chamber(p.global_position) and pred != null and not p.carrying:
 		var mouth := Vector3(6.0, 0.0, -12.0)
-		if pred.state != pred.S.PATROL or pred.global_position.distance_to(mouth) < 22.0:
+		if cave.get("mouth") != null:
+			mouth = cave.get("mouth")
+		if pred.state != pred.S.PATROL or pred.global_position.distance_to(mouth) < (10.0 if cave.has_method("is_terrain") else 22.0):
 			_stop()
 			return
 	# 5. carcass: carry it while the way home is walkable, push it (crawling) where it is not.
@@ -168,6 +170,13 @@ func _think(delta: float, ch: Node) -> void:
 		if t - _dbg_t > 5.0:
 			_dbg_t = t
 			print("SIM DBG %s food (%.1f,%.1f) low=%s pathlen=%d must_push=%s crawling=%s carrying=%s" % [_label(p), fp.x, fp.z, _is_low(fp), fpath.size(), must_push, p.crawling, p.carrying])
+		# Pushing needs room behind the carcass; against a wall (or in rock) carry it instead.
+		if must_push and not _is_low(fp) and not p.crawling and fpath.size() > 0:
+			var w2: Vector3 = fpath[mini(fpath.size() - 1, 2)]
+			var d2 := Vector3(w2.x - fp.x, 0.0, w2.z - fp.z).normalized()
+			var bc: Vector2i = cave.world_to_cell(fp - d2 * 0.8)
+			if not cave.is_open(bc.x, bc.y):
+				must_push = false
 		if must_push and fpath.size() > 0:
 			_push(best_food, fpath)
 		elif _dist(fp) < 0.9:

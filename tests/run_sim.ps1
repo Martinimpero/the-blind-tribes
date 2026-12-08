@@ -1,7 +1,7 @@
 # Simulated co-op session: two headless instances, a bot on each side plays a whole session on localhost with a
 # simulated 100 ms round trip. Prints a transcript and the outcome.
-#   ./tests/run_net_test.ps1 [-Latency 100]
-param([int]$Latency = 100, [int]$Port = 24681)
+#   ./tests/run_sim.ps1 [-Latency 100] [-Terrain SEED]   (-Terrain plays in a generated terrain cave)
+param([int]$Latency = 100, [int]$Port = 24681, [int]$Terrain = -1)
 $godot = $env:GODOT
 if (-not $godot) {
     $godot = (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter "*console.exe" -ErrorAction SilentlyContinue |
@@ -11,8 +11,8 @@ if (-not $godot) { Write-Error "Godot not found. Set `$env:GODOT."; exit 2 }
 $proj = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $tmp = Join-Path $env:TEMP "blindtribes_net"
 New-Item -ItemType Directory -Force $tmp | Out-Null
-$hostArgs = @("--headless", "--path", "`"$proj`"", "--", "--host", "--sim", "--latency=$Latency", "--port=$Port")
-$cliArgs  = @("--headless", "--path", "`"$proj`"", "--", "--join=127.0.0.1", "--sim", "--latency=$Latency", "--port=$Port")
+$hostArgs = @("--headless", "--path", "`"$proj`"", "--", "--host", "--sim", "--latency=$Latency", "--port=$Port") + $(if ($Terrain -ge 0) { @("--terrain=$Terrain") } else { @() })
+$cliArgs  = @("--headless", "--path", "`"$proj`"", "--", "--join=127.0.0.1", "--sim", "--latency=$Latency", "--port=$Port") + $(if ($Terrain -ge 0) { @("--terrain=$Terrain") } else { @() })
 $h = Start-Process $godot -ArgumentList $hostArgs -PassThru -NoNewWindow -RedirectStandardOutput "$tmp\host.txt" -RedirectStandardError "$tmp\host.err"
 Start-Sleep -Seconds 3
 $c = Start-Process $godot -ArgumentList $cliArgs -PassThru -NoNewWindow -RedirectStandardOutput "$tmp\client.txt" -RedirectStandardError "$tmp\client.err"

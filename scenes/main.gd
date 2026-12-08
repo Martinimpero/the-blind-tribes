@@ -6,6 +6,7 @@ extends Node3D
 ## Run solo (a host with no client). To test two peers later: NetSession.host_game()/join_game().
 
 const CaveScript = preload("res://scripts/cave.gd")
+const TerrainCaveScript = preload("res://terrain/terrain_cave.gd")
 const PlayerScript = preload("res://scripts/player_controller.gd")
 const PerceptionScript = preload("res://scripts/player_perception.gd")
 const RendererScript = preload("res://scripts/perception_renderer.gd")
@@ -36,10 +37,17 @@ func _ready() -> void:
 	we.environment = env
 	add_child(we)
 
-	var cave: Node3D = CaveScript.new()
-	cave.name = "Cave"
-	add_child(cave)  # builds geometry, tremor data, markers in _ready
-	TremorGraph.load_from_cave(cave)
+	var cave: Node3D
+	if NetSession.terrain_seed >= 0:
+		cave = TerrainCaveScript.new()
+		cave.world_seed = NetSession.terrain_seed
+		cave.name = "Cave"
+		add_child(cave)
+	else:
+		cave = CaveScript.new()
+		cave.name = "Cave"
+		add_child(cave)  # builds geometry, tremor data, markers in _ready
+		TremorGraph.load_from_cave(cave)
 
 	_cave = cave
 	# Player 1 is the host's, player 2 the client's. Solo play has only player 1; a client
@@ -162,6 +170,8 @@ func _label_landmarks(cave: Node3D) -> void:
 		l.global_position = (cave.get_node(n) as Node3D).global_position + Vector3.UP * 0.8
 
 func _print_route_lengths(cave: Node3D) -> void:
+	if cave.has_method("is_terrain"):
+		return
 	if cave.SIMPLE_MAP:
 		print("Simple test map (cave.gd SIMPLE_MAP)")
 		return

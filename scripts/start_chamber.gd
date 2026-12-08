@@ -106,6 +106,8 @@ func _hint_text() -> String:
 	if player.carrying:
 		var t := "E: drop    (carrying: slower and loud; you cannot crawl while carrying)"
 		var mouth := Vector3(6.0, 0.0, -12.0)  # the crawl tunnel home
+		if cave.get("mouth") != null:
+			mouth = cave.get("mouth")
 		if Vector2(player.global_position.x - mouth.x, player.global_position.z - mouth.z).length() < 9.0:
 			t += "
 The way home is a crawlspace: drop it at the tunnel mouth, crawl (C), then hold E to push it through"
