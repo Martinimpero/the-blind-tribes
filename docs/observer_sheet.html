@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>THE BLIND TRIBES - Validation session observer sheet</title>
+<style>
+@page { size: A4; margin: 12mm 14mm 12mm 14mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 9.2pt; line-height: 1.42; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 8mm 0 2mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+.w { height: 9mm; } .line { border-bottom: 1px solid #999; height: 6mm; } td.n { height: 11mm; } .ck { font-size: 11pt; }
+</style>
+<body>
+<h1>Validation session: observer sheet</h1>
+<div class="sub">THE BLIND TRIBES &middot; build <b>alpha-demo-0.2.0</b> &middot; two humans, two machines &middot; observe what they do; do not coach them, do not explain the cave, do not ask them to evaluate technical details</div>
+
+<table>
+<tr><th style="width:23%">Date / observer</th><td></td><th style="width:18%">Players</th><td></td></tr>
+<tr><th>Host machine</th><td></td><th>Joining machine</th><td></td></tr>
+<tr><th>Connection (same network / internet)</th><td></td><th>Monitor refresh rate (60/144 Hz)</th><td></td></tr>
+</table>
+
+<h2>Before you start</h2>
+<ul>
+<li>Unzip <code>BlindTribes-Playtest.zip</code> on both PCs. The host runs the launcher, the other player joins with the host's IP (<code>127.0.0.1</code> if one PC). Allow the firewall prompt; over the internet the host forwards UDP 24680.</li>
+<li><b>Round 1 &mdash; handcrafted cave:</b> host <code>Host.bat</code>, guest <code>Join.bat</code>. <b>Round 2 &mdash; generated cave (seed 1):</b> host <code>Host-Terrain.bat</code>, guest <code>Join-Terrain.bat</code>.</li>
+<li>Give the players only the handout (<code>README-PLAYTEST.txt</code>: goal and controls). Tell them to talk only the way their tribe would (in-game calls) if they can, and to describe what they sense aloud.</li>
+<li>Press <b>F2</b> to show the HUD with FPS and <b>worst frame (last 5 s)</b>; keep it visible on the player who might get the jitter.</li>
+</ul>
+
+<h2>Round 1: handcrafted cave (baseline) &nbsp; result: WON &#9744; LOST &#9744; STOPPED &#9744; &nbsp; time ______ min</h2>
+<table>
+<tr><th style="width:15%">Seen? (never / some / clearly)</th><th>What to look for</th><th style="width:38%">What they did / said (time)</th></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td>Understood the <b>shape</b> of the cave from pulses and contours (where walls, tunnels, rooms are)</td><td class="n"></td></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td>Told <b>prey</b>, <b>predator</b> and <b>teammate</b> apart without help</td><td class="n"></td></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td>Used the <b>crawl tunnel</b> and the carcass pushing without being told how</td><td class="n"></td></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td>Found, hunted and caught prey; brought food to the start chamber</td><td class="n"></td></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td><b>Cooperated</b> on their own (calls, warning, rescue, sharing the route)</td><td class="n"></td></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td>Got <b>lost</b>: interesting (searching, listening) or frustrating (stuck, no idea)?</td><td class="n"></td></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td>Heard the predator coming and reacted to it (hid, crawled, ran, ignored)</td><td class="n"></td></tr>
+</table>
+
+<h2>Round 2: generated cave, seed 1 &nbsp; result: WON &#9744; LOST &#9744; STOPPED &#9744; &nbsp; time ______ min</h2>
+<table>
+<tr><th style="width:15%">Seen? (never / some / clearly)</th><th>What to look for</th><th style="width:38%">What they did / said (time)</th></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td>Understood the <b>shape</b> of the cave from pulses and contours (where walls, tunnels, rooms are)</td><td class="n"></td></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td>Told <b>prey</b>, <b>predator</b> and <b>teammate</b> apart without help</td><td class="n"></td></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td>Used the <b>crawl tunnel</b> and the carcass pushing without being told how</td><td class="n"></td></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td>Found, hunted and caught prey; brought food to the start chamber</td><td class="n"></td></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td><b>Cooperated</b> on their own (calls, warning, rescue, sharing the route)</td><td class="n"></td></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td>Got <b>lost</b>: interesting (searching, listening) or frustrating (stuck, no idea)?</td><td class="n"></td></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td>Heard the predator coming and reacted to it (hid, crawled, ran, ignored)</td><td class="n"></td></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td>Perception in <b>narrow passages</b> and in <b>large chambers</b>: readable?</td><td class="n"></td></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td>Contour rings: helpful, noisy, confusing, ignored? (generated cave)</td><td class="n"></td></tr>
+<tr><td class="ck">&#9744; &#9744; &#9744;</td><td>Prey moved naturally (no freezing, no walking into rock)</td><td class="n"></td></tr>
+</table>
+
+<h2>Problems to record exactly (both rounds)</h2>
+<table>
+<tr><th style="width:24%">Problem</th><th>Yes / no</th><th>Details: cave, when, machine, what the F2 worst-frame figure said</th></tr>
+<tr><td><b>Camera jitter</b> when panning</td><td></td><td class="n"></td></tr>
+<tr><td>Own click / call feels late</td><td></td><td class="n"></td></tr>
+<tr><td>Snapped or pulled back while moving</td><td></td><td class="n"></td></tr>
+<tr><td>NPC stuck or acting oddly</td><td></td><td class="n"></td></tr>
+<tr><td>Player stuck in the rock or a tunnel</td><td></td><td class="n"></td></tr>
+<tr><td>Crash, freeze, disconnect</td><td></td><td class="n"></td></tr>
+</table>
+
+<h2>Questions to ask afterwards (open, one at a time, write their words)</h2>
+<ol>
+<li>Describe the cave to me: what shape was it, how did you find your way?</li>
+<li>When did you feel most afraid or most clever?</li>
+<li>What was confusing or annoying? What made you want to stop?</li>
+<li>Which cave did you prefer, and why? Which was easier to understand?</li>
+<li>Would you play again? What would you change first?</li>
+</ol>
+<div class="line"></div><div class="line"></div><div class="line"></div>
+
+<h2>Verdict (observer)</h2>
+<table>
+<tr><th style="width:34%">Generated cave as readable as the handcrafted one?</th><td>&#9744; yes &nbsp; &#9744; mostly &nbsp; &#9744; no</td></tr>
+<tr><th>Ready for the digging milestone?</th><td>&#9744; yes &nbsp; &#9744; after fixes: _______________________________</td></tr>
+</table>
+<p class="small">Return this sheet (photo or scan) with the F2 figures and any crash text. Automated tests and bot sessions do not replace this session.</p>
+</body></html>
