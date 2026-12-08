@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>THE BLIND TRIBES - Observer sheet, automated pre-session results</title>
+<style>
+@page { size: A4; margin: 12mm 14mm 12mm 14mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 9.2pt; line-height: 1.42; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 8mm 0 2mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+.w { height: 9mm; } .line { border-bottom: 1px solid #999; height: 6mm; } td.n { height: 11mm; } .ck { font-size: 11pt; }
+</style>
+<body>
+<h1>Observer sheet: automated pre-session results</h1>
+<div class="box" style="border-color:#b3261e"><b>No human played for this sheet.</b> It was filled by Claude from two-bot sessions (100 ms simulated latency), automated tests, measurements on one PC and static screenshots. Bots do not judge readability, fear, fun or cooperation, so every human-judgement row is marked <b>NOT OBSERVED</b>. The blank sheet (Validation Observer Sheet.pdf) is still needed for the real two-human session.</div>
+<div class="sub">THE BLIND TRIBES &middot; build <b>alpha-demo-0.2.0</b> &middot; two humans, two machines &middot; observe what they do; do not coach them, do not explain the cave, do not ask them to evaluate technical details</div>
+
+<table>
+<tr><th style="width:23%">Date / observer</th><td>2026-12-08 / Claude (automated)</td><th style="width:18%">Players</th><td>2 bots (headless), 100 ms simulated latency</td></tr>
+<tr><th>Host machine</th><td>Dev PC (Windows 11), localhost</td><th>Joining machine</th><td>Same PC, second process</td></tr>
+<tr><th>Connection</th><td>localhost, simulated</td><th>Monitor refresh rate</th><td>Windowed probes at 60 Hz vsync, and 144 / 45 / 30 FPS caps</td></tr>
+</table>
+
+<h2>How these results were produced</h2><ul><li>Bot sessions: <code>tests/run_sim.ps1</code> (handcrafted cave) and <code>-Terrain 1</code>, build alpha-demo-0.2.0 sources. Baseline: the alpha-demo-0.1.1 tag, same bot, handcrafted cave.</li><li>Other evidence: prey route test, spawn-position probe, jitter probe, network tests, screenshots.</li></ul>
+
+<h2>Round 1: handcrafted cave (baseline) &nbsp; bots: run A TIMEOUT 420 s &middot; run B WON 344 s</h2>
+<table>
+<tr><th style="width:9%">Source</th><th style="width:34%">What to look for</th><th>Result (automated) / note</th></tr>
+<tr><td>&mdash;</td><td>Understood the <b>shape</b> of the cave from pulses and contours</td><td class="n"><b>NOT OBSERVED</b> (needs humans)</td></tr>
+<tr><td>&mdash;</td><td>Told <b>prey</b>, <b>predator</b> and <b>teammate</b> apart without help</td><td class="n"><b>NOT OBSERVED</b>. Screenshots (alpha report) show neutral outlines; dev colours only with F3</td></tr>
+<tr><td>bots</td><td>Used the <b>crawl tunnel</b> and the carcass pushing without being told how</td><td class="n">Bots used both. Run A: <b>deadlock</b>, both bots pushed one carcass at the tunnel mouth (6.7,&minus;12.0) from t&asymp;190 s to the 420 s limit. Run B: pushed it through</td></tr>
+<tr><td>bots</td><td>Found, hunted and caught prey; brought food to the start chamber</td><td class="n">Run A: <b>TIMEOUT 420 s, food 0/2</b>. Run B: <b>WON 344 s, 2/2</b>. Baseline alpha-demo-0.1.1: WON 279 s</td></tr>
+<tr><td>&mdash;</td><td><b>Cooperated</b> on their own (calls, warning, rescue, sharing)</td><td class="n"><b>NOT OBSERVED</b> (bots do not cooperate by choice)</td></tr>
+<tr><td>&mdash;</td><td>Got <b>lost</b>: interesting or frustrating?</td><td class="n"><b>NOT OBSERVED</b></td></tr>
+<tr><td>bots</td><td>Heard the predator coming and reacted to it</td><td class="n">Bots wait for the predator to patrol away. Hits taken: 0 in both runs, both players Healthy at the end. Not a human reaction</td></tr>
+</table>
+
+<h2>Round 2: generated cave, seed 1 &nbsp; bots: WON 316 s (and 121 s earlier)</h2>
+<table>
+<tr><th style="width:9%">Source</th><th style="width:34%">What to look for</th><th>Result (automated) / note</th></tr>
+<tr><td>&mdash;</td><td>Understood the <b>shape</b> of the cave from pulses and contours</td><td class="n"><b>NOT OBSERVED</b>. Static screenshots only: a call in the start chamber shows the room outline and the crawl tunnel mouth (report 4/5)</td></tr>
+<tr><td>&mdash;</td><td>Told <b>prey</b>, <b>predator</b> and <b>teammate</b> apart without help</td><td class="n"><b>NOT OBSERVED</b></td></tr>
+<tr><td>bots</td><td>Used the <b>crawl tunnel</b> and the carcass pushing without being told how</td><td class="n">Bots completed it on seed 1: tunnel is 0.7 m radius; no deadlock in the runs on seed 1</td></tr>
+<tr><td>bots</td><td>Found, hunted and caught prey; brought food to the start chamber</td><td class="n">Seed 1: <b>WON 316 s</b> today; earlier runs WON 121 s and 144 s (seeds 1&ndash;3: 58 / 76 / 112 s). Hits: 0</td></tr>
+<tr><td>&mdash;</td><td><b>Cooperated</b> on their own</td><td class="n"><b>NOT OBSERVED</b></td></tr>
+<tr><td>&mdash;</td><td>Got <b>lost</b>: interesting or frustrating?</td><td class="n"><b>NOT OBSERVED</b>. Navigation graph reaches every room for small creatures on seeds 1, 2, 3, 42 (6/6)</td></tr>
+<tr><td>bots</td><td>Heard the predator coming and reacted to it</td><td class="n">Hits 0; same bot behaviour as above. Not a human reaction</td></tr>
+<tr><td>&mdash;</td><td>Perception in <b>narrow passages</b> and <b>large chambers</b>: readable?</td><td class="n"><b>NOT OBSERVED</b>. Screenshots: tunnel (t4) and chamber (t3) both show contour lines; readability in motion unknown</td></tr>
+<tr><td>&mdash;</td><td>Contour rings: helpful, noisy, confusing, ignored?</td><td class="n"><b>NOT OBSERVED</b>. Static screenshots: lines are slightly jagged on smooth rock</td></tr>
+<tr><td>test</td><td>Prey moved naturally (no freezing, no walking into rock)</td><td class="n">Prey route test: <b>0 of 264</b> trips failed on seeds 1, 2, 3 (was 216 / 203 / 214). Every spawn, waypoint, feeding and flee position was on an open cell (seeds 1, 2). Natural-looking movement: NOT OBSERVED</td></tr>
+</table>
+
+<h2>Problems to record exactly (both rounds)</h2>
+<table>
+<tr><th style="width:24%">Problem</th><th style="width:12%">Yes / no</th><th>Details</th></tr>
+<tr><td><b>Camera jitter</b> when panning</td><td><b>Not reproduced</b></td><td class="n">Reported by the owner earlier, still unresolved. Probe, both caves: handcrafted 144 FPS 0 spikes in 1154 frames (worst 7.1 ms); generated 144 FPS 0 in 1154 (worst 7.7 ms); generated vsync 60 Hz 0 in 480 (worst 22.9 ms). Pan speed sd 0.06&ndash;0.14 rad/s on 1.5. One PC, no human feel</td></tr>
+<tr><td>Own click / call feels late</td><td>No (measured)</td><td class="n">Network test: own click shown in 12&ndash;16 ms with a 100 ms simulated round trip (prediction). Feel: NOT OBSERVED</td></tr>
+<tr><td>Snapped or pulled back while moving</td><td>Not seen</td><td class="n">Network test: normal movement predicted and not corrected; teleports and wall steps are rejected and snapped back by design. Human feel: NOT OBSERVED</td></tr>
+<tr><td>NPC stuck or acting oddly</td><td><b>Bot deadlock</b></td><td class="n">Prey: fixed and tested (0/264). Handcrafted bot run A: two bots deadlocked pushing one carcass for 230 s. Run B did not. Possibly the bot, possibly a game issue; not yet diagnosed</td></tr>
+<tr><td>Player stuck in the rock or a tunnel</td><td>Not seen</td><td class="n">NOT OBSERVED by humans. Bots never stuck in rock in the runs above</td></tr>
+<tr><td>Crash, freeze, disconnect</td><td>No</td><td class="n">None in any run; no script errors; all network tests pass (host and client failed=0; terrain sync 8 + 7 checks)</td></tr>
+</table>
+
+<h2>Questions to ask afterwards</h2><p><b>NOT ASKED.</b> There were no human players. The five questions in the blank sheet remain for the real session.</p>
+
+<h2>Verdict</h2>
+<table>
+<tr><th style="width:34%">Generated cave as readable as the handcrafted one?</th><td><b>Cannot be answered without humans.</b> Technically, bots finish both caves and the systems pass their tests</td></tr>
+<tr><th>Ready for the digging milestone?</th><td>Not decided: the lead gated it on the two-human session. One open item for the bot: handcrafted run A deadlock</td></tr>
+</table>
+<p class="small">Bot and test evidence is not a substitute for human validation, as the lead stated.</p>
+</body></html>
