@@ -39,13 +39,13 @@ ol li, ul li { margin-bottom: 1.2mm; }
 
 <h2>How these results were produced</h2><ul><li>Bot sessions: <code>tests/run_sim.ps1</code> (handcrafted cave) and <code>-Terrain 1</code>, build alpha-demo-0.2.0 sources. Baseline: the alpha-demo-0.1.1 tag, same bot, handcrafted cave.</li><li>Other evidence: prey route test, spawn-position probe, jitter probe, network tests, screenshots.</li></ul>
 
-<h2>Round 1: handcrafted cave (baseline) &nbsp; bots: run A TIMEOUT 420 s &middot; run B WON 344 s</h2>
+<h2>Round 1: handcrafted cave (baseline) &nbsp; bots: before fix TIMEOUT 420 s / WON 344 s; after fix WON 215 s and 261 s</h2>
 <table>
 <tr><th style="width:9%">Source</th><th style="width:34%">What to look for</th><th>Result (automated) / note</th></tr>
 <tr><td>&mdash;</td><td>Understood the <b>shape</b> of the cave from pulses and contours</td><td class="n"><b>NOT OBSERVED</b> (needs humans)</td></tr>
 <tr><td>&mdash;</td><td>Told <b>prey</b>, <b>predator</b> and <b>teammate</b> apart without help</td><td class="n"><b>NOT OBSERVED</b>. Screenshots (alpha report) show neutral outlines; dev colours only with F3</td></tr>
-<tr><td>bots</td><td>Used the <b>crawl tunnel</b> and the carcass pushing without being told how</td><td class="n">Bots used both. Run A: <b>deadlock</b>, both bots pushed one carcass at the tunnel mouth (6.7,&minus;12.0) from t&asymp;190 s to the 420 s limit. Run B: pushed it through</td></tr>
-<tr><td>bots</td><td>Found, hunted and caught prey; brought food to the start chamber</td><td class="n">Run A: <b>TIMEOUT 420 s, food 0/2</b>. Run B: <b>WON 344 s, 2/2</b>. Baseline alpha-demo-0.1.1: WON 279 s</td></tr>
+<tr><td>bots</td><td>Used the <b>crawl tunnel</b> and the carcass pushing without being told how</td><td class="n">Bots used both. Before the fix: <b>deadlock</b> in one of two runs, the bot pushed a carcass into the tunnel mouth corner (6.7,&minus;12.0) for 230 s. Cause found and fixed in the bot (see problem log); after the fix the carcass was pushed through in all 6 test positions and 2 of 2 full sessions</td></tr>
+<tr><td>bots</td><td>Found, hunted and caught prey; brought food to the start chamber</td><td class="n">Before the fix: <b>TIMEOUT 420 s, food 0/2</b> and <b>WON 344 s</b>. After the fix: <b>WON 215 s</b> and <b>WON 261 s</b> (in the second, one bot took 2 hits and went down; the session was still won). Baseline alpha-demo-0.1.1: WON 279 s</td></tr>
 <tr><td>&mdash;</td><td><b>Cooperated</b> on their own (calls, warning, rescue, sharing)</td><td class="n"><b>NOT OBSERVED</b> (bots do not cooperate by choice)</td></tr>
 <tr><td>&mdash;</td><td>Got <b>lost</b>: interesting or frustrating?</td><td class="n"><b>NOT OBSERVED</b></td></tr>
 <tr><td>bots</td><td>Heard the predator coming and reacted to it</td><td class="n">Bots wait for the predator to patrol away. Hits taken: 0 in both runs, both players Healthy at the end. Not a human reaction</td></tr>
@@ -57,7 +57,7 @@ ol li, ul li { margin-bottom: 1.2mm; }
 <tr><td>&mdash;</td><td>Understood the <b>shape</b> of the cave from pulses and contours</td><td class="n"><b>NOT OBSERVED</b>. Static screenshots only: a call in the start chamber shows the room outline and the crawl tunnel mouth (report 4/5)</td></tr>
 <tr><td>&mdash;</td><td>Told <b>prey</b>, <b>predator</b> and <b>teammate</b> apart without help</td><td class="n"><b>NOT OBSERVED</b></td></tr>
 <tr><td>bots</td><td>Used the <b>crawl tunnel</b> and the carcass pushing without being told how</td><td class="n">Bots completed it on seed 1: tunnel is 0.7 m radius; no deadlock in the runs on seed 1</td></tr>
-<tr><td>bots</td><td>Found, hunted and caught prey; brought food to the start chamber</td><td class="n">Seed 1: <b>WON 316 s</b> today; earlier runs WON 121 s and 144 s (seeds 1&ndash;3: 58 / 76 / 112 s). Hits: 0</td></tr>
+<tr><td>bots</td><td>Found, hunted and caught prey; brought food to the start chamber</td><td class="n">Seed 1: <b>WON 316 s</b> and <b>216 s</b> today (after the bot fix); earlier runs WON 121 s and 144 s (seeds 1&ndash;3: 58 / 76 / 112 s). Hits: 0</td></tr>
 <tr><td>&mdash;</td><td><b>Cooperated</b> on their own</td><td class="n"><b>NOT OBSERVED</b></td></tr>
 <tr><td>&mdash;</td><td>Got <b>lost</b>: interesting or frustrating?</td><td class="n"><b>NOT OBSERVED</b>. Navigation graph reaches every room for small creatures on seeds 1, 2, 3, 42 (6/6)</td></tr>
 <tr><td>bots</td><td>Heard the predator coming and reacted to it</td><td class="n">Hits 0; same bot behaviour as above. Not a human reaction</td></tr>
@@ -72,7 +72,7 @@ ol li, ul li { margin-bottom: 1.2mm; }
 <tr><td><b>Camera jitter</b> when panning</td><td><b>Not reproduced</b></td><td class="n">Reported by the owner earlier, still unresolved. Probe, both caves: handcrafted 144 FPS 0 spikes in 1154 frames (worst 7.1 ms); generated 144 FPS 0 in 1154 (worst 7.7 ms); generated vsync 60 Hz 0 in 480 (worst 22.9 ms). Pan speed sd 0.06&ndash;0.14 rad/s on 1.5. One PC, no human feel</td></tr>
 <tr><td>Own click / call feels late</td><td>No (measured)</td><td class="n">Network test: own click shown in 12&ndash;16 ms with a 100 ms simulated round trip (prediction). Feel: NOT OBSERVED</td></tr>
 <tr><td>Snapped or pulled back while moving</td><td>Not seen</td><td class="n">Network test: normal movement predicted and not corrected; teleports and wall steps are rejected and snapped back by design. Human feel: NOT OBSERVED</td></tr>
-<tr><td>NPC stuck or acting oddly</td><td><b>Bot deadlock</b></td><td class="n">Prey: fixed and tested (0/264). Handcrafted bot run A: two bots deadlocked pushing one carcass for 230 s. Run B did not. Possibly the bot, possibly a game issue; not yet diagnosed</td></tr>
+<tr><td>NPC stuck or acting oddly</td><td>Bot deadlock: <b>fixed</b></td><td class="n">Prey: fixed and tested (0/264). Handcrafted bot deadlock: diagnosed. The carcass follows where the pusher faces, and the handcrafted crawl tunnel is only 1.5 m wide; the bot pushed the carcass diagonally into the corner of the tunnel mouth and both jammed. A reproduction (carcass dropped at 6 spots in the junction) went from 1 of 6 arriving to 6 of 6 after the bot first centres the carcass on the tunnel axis. <b>Game side:</b> there is no assist, so a human can jam a carcass the same way and must shuffle it sideways. Worth watching in the human session</td></tr>
 <tr><td>Player stuck in the rock or a tunnel</td><td>Not seen</td><td class="n">NOT OBSERVED by humans. Bots never stuck in rock in the runs above</td></tr>
 <tr><td>Crash, freeze, disconnect</td><td>No</td><td class="n">None in any run; no script errors; all network tests pass (host and client failed=0; terrain sync 8 + 7 checks)</td></tr>
 </table>
@@ -82,7 +82,7 @@ ol li, ul li { margin-bottom: 1.2mm; }
 <h2>Verdict</h2>
 <table>
 <tr><th style="width:34%">Generated cave as readable as the handcrafted one?</th><td><b>Cannot be answered without humans.</b> Technically, bots finish both caves and the systems pass their tests</td></tr>
-<tr><th>Ready for the digging milestone?</th><td>Not decided: the lead gated it on the two-human session. One open item for the bot: handcrafted run A deadlock</td></tr>
+<tr><th>Ready for the digging milestone?</th><td>Not decided: the lead gated it on the two-human session. The bot deadlock is fixed; the same carcass jam may happen to humans at the handcrafted tunnel mouth, to be watched</td></tr>
 </table>
 <p class="small">Bot and test evidence is not a substitute for human validation, as the lead stated.</p>
 </body></html>

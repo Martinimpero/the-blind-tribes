@@ -241,15 +241,26 @@ func _low_ahead(goal: Vector3, metres: float) -> bool:
 	return false
 
 ## Pushing a carcass: crawl behind it, face along the route, hold interact and move forward.
+const PUSH_LOOKAHEAD := 2.5
+
 func _push(food: Node3D, fpath: Array) -> void:
 	p.test_crawl = true
 	p.test_mode = "crawl"
 	var fp: Vector3 = food.global_position
 	var w: Vector3 = fp
+	# Aim at a point a few metres down the route, not at the next cell: the carcass follows
+	# where the pusher faces, so a short, diagonal aim jams it against the tunnel mouth corner.
 	for q in fpath:
-		if Vector2(q.x - fp.x, q.z - fp.z).length() > 0.7:
-			w = q
+		w = q
+		if Vector2(q.x - fp.x, q.z - fp.z).length() > PUSH_LOOKAHEAD:
 			break
+	# Handcrafted cave: the crawl tunnel is 1.5 m wide and the carcass follows the pusher's
+	# facing, so first slide it sideways onto the tunnel axis, then push it straight in.
+	if not cave.has_method("is_terrain") and fp.z > -12.1 and fp.z < -6.0 and Vector2(fp.x - 6.0, fp.z + 12.0).length() < 8.0:
+		if absf(fp.x - 6.0) > 0.25:
+			w = Vector3(6.0, 0.0, fp.z) if fp.z < -11.3 else Vector3(6.0, 0.0, -11.4)
+		else:
+			w = Vector3(6.0, 0.0, -15.0)
 	var dir := Vector3(w.x - fp.x, 0.0, w.z - fp.z).normalized()
 	var behind: Vector3 = fp - dir * 0.6
 	if not p.crawling:
