@@ -53,3 +53,18 @@ predator should probably be able to reach most of the cave).
 Found on the way: surface nets had a winding bug when a sample's density is exactly 0 (flat floors); fixed and covered by the floor-ray test.
 Not done: the real PredatorBrain/PreyBrain still use `Cave.path_points` (swapping them is the integration step); no line-of-sight/steering over
 the volume; no climbing, falling or swimming; the nav is host-only in the net test (clients do not need it).
+
+## Sound and tremor on terrain (`terrain/terrain_acoustics.gd`)
+Same formula and result shape as `Propagation.evaluate` (`s = clamp(1 - d_eff / (R * k), 0, 1)`), so a SensoryBus could use either provider.
+- **Air**: line of sight is a ray marched through the density data (agrees with the physics ray on 320 of 321 random pairs in a generated cave).
+  If blocked, the route is an A* over empty samples, string-pulled, so the length is the real detour; d_eff = length x 1.3 (the existing
+  `occluded_path_mult`), direction = the opening the sound comes through. A sealed pocket gets silence, not a leak through rock.
+- **Ground**: tremor follows ground that physically connects (the walkable graph of `TerrainNav`), each step weighted by the material under the
+  feet: stone 1.0, soft rock 1.25, earth 1.5, soil/sediment 2.5 (the cave's multipliers). Soil vs stone over the same corridor measured x2.50.
+  No ground connection = INF = no tremor.
+- **Reacts to digging**: on `terrain_changed` the route cache is dropped and the ground graph re-synced around the dig. Test: two sealed pockets are
+  silent; dig an L-shaped corridor and the sound arrives from the corridor's direction, with strength from the new route length (27.8 m vs 21.2 m straight).
+- Measured (GDScript, 40x16x40 m world): air route query about 17-21 ms (cached per cell pair), ground query small. Not optimised.
+Not done / differences from the cave: the random tremor direction blur is not applied here; tremor goes only along walkable ground (not through rock,
+not up walls); the cave's hand-placed zones and their materials are replaced by the per-sample material; SensoryBus and the creature brains still
+use `Propagation` + `Cave`, so none of this is audible in the game yet. Wiring both brains and the bus to a terrain provider is the next integration step.

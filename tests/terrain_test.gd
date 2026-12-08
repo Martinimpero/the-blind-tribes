@@ -214,6 +214,7 @@ func _nav_tests() -> void:
 	check("incremental update matches a full rebuild (node counts)", fresh.node_count(false) == nav.node_count(false) and fresh.node_count(true) == nav.node_count(true), "%d/%d vs %d/%d" % [nav.node_count(false), nav.node_count(true), fresh.node_count(false), fresh.node_count(true)])
 	print("  nav tests done")
 	await _nav_generated()
+	await _acoustic_tests()
 
 func _nav_generated() -> void:
 	print("-- navigation on generated caves")
@@ -241,3 +242,123 @@ func _nav_generated() -> void:
 				big_ok += 1
 		print("  seed %d: build %d ms, %d nodes, rooms reachable from start: small %d/%d, big %d/%d" % [s, ms, nav.node_count(false), small_ok, n, big_ok, n])
 		check("seed %d: small creatures reach every room by walking" % s, small_ok == n)
+
+class StubEv:
+	var origin: Vector3
+	var air_radius: float
+	var ground_radius: float
+	func _init(o: Vector3, a: float, g: float) -> void:
+		origin = o
+		air_radius = a
+		ground_radius = g
+
+## Pockets A and B at floor level. mat sets the ground material everywhere.
+func _pockets(mat: int, corridor: bool) -> Array:
+	var tv := TerrainVolume.new(Vector3i(60, 24, 70), 0.5)
+	for i in tv.material.size():
+		tv.material[i] = mat
+	tv.carve_sphere(Vector3(5, 3, 10), 1.6, 99)
+	tv.carve_sphere(Vector3(20, 3, 25), 1.6, 99)
+	if corridor:
+		tv.carve_capsule(Vector3(5, 3, 10), Vector3(5, 3, 25), 1.3, 99)
+		tv.carve_capsule(Vector3(5, 3, 25), Vector3(20, 3, 25), 1.3, 99)
+	var w := TerrainWorld.new()
+	add_child(w)
+	w.setup(tv)
+	var nav := TerrainNav.new()
+	add_child(nav)
+	nav.setup(w)
+	var ac := TerrainAcoustics.new()
+	add_child(ac)
+	ac.setup(w, nav)
+	return [w, nav, ac]
+
+func _acoustic_tests() -> void:
+	print("-- sound and tremor on terrain")
+	var ear := Vector3(5, 2.6, 10)
+	var src := Vector3(20, 2.6, 25)
+	var sealed := _pockets(TerrainVolume.Mat.EARTH, false)
+	var w: TerrainWorld = sealed[0]
+	var ac: TerrainAcoustics = sealed[2]
+	await frames(2)
+	var ev := StubEv.new(src, 45.0, 60.0)
+	var r0 := ac.evaluate(ev, ear, ear, 1.0, 1.0)
+	check("sealed pockets: no line of sight, occluded", not ac.has_los(ear, src) and r0["occluded"])
+	check("sealed pockets: no air path (silence, not a leak through rock)", r0["s_air"] == 0.0 and is_inf(ac.air_path(ear, src, 40.0)["length"]))
+	check("sealed pockets: no ground connection, no tremor", r0["s_ground"] == 0.0 and is_inf(ac.ground_d_eff(src, ear)))
+	# the same pair in the open (straight): strength is the plain formula
+	var near := ac.evaluate(StubEv.new(Vector3(5, 2.6, 11), 10.0, 0.0), ear, ear, 1.0, 1.0)
+	check("same room, line of sight: s = 1 - d/R = 0.9", absf(near["s_air"] - 0.9) < 0.02, str(near["s_air"]))
+	# dig the L-shaped corridor with the dig API: acoustics must notice by itself
+	w.dig_capsule(Vector3(5, 3, 10), Vector3(5, 3, 25), 1.3, 2)
+	w.dig_capsule(Vector3(5, 3, 25), Vector3(20, 3, 25), 1.3, 2)
+	var r1 := ac.evaluate(ev, ear, ear, 1.0, 1.0)
+	var path := ac.air_path(ear, src, 40.0)
+	print("  after digging: air path %.1f m (straight 21.2), %.1f ms, s_air %.2f, s_ground %.2f" % [path["length"], ac.last_air_ms, r1["s_air"], r1["s_ground"]])
+	check("after digging, the cached silence is gone and the sound arrives", r1["s_air"] > 0.05, str(r1["s_air"]))
+	check("route is a real detour (longer than straight 21.2 m, shorter than the 30 m grid corners)", path["length"] > 22.0 and path["length"] < 30.0, str(path["length"]))
+	check("strength follows the formula: 1 - length x 1.3 / reach", absf(r1["s_air"] - clampf(1.0 - path["length"] * 1.3 / 45.0, 0.0, 1.0)) < 0.001)
+	var to_corner := (Vector3(5, 2.6, 25) - ear).normalized()
+	var to_src := (src - ear).normalized()
+	check("direction points at the opening (the corridor), not through the rock at the source", r1["dir_air"].dot(to_corner) > r1["dir_air"].dot(to_src) and r1["dir_air"].dot(to_corner) > 0.8, str(r1["dir_air"]))
+	check("tremor now travels the dug floor", r1["s_ground"] > 0.05 and not is_inf(ac.ground_d_eff(src, ear)), str(r1["s_ground"]))
+	# ground material: same corridor in soil vs stone
+	var soil := _pockets(TerrainVolume.Mat.SEDIMENT, true)
+	var stone := _pockets(TerrainVolume.Mat.HARD_ROCK, true)
+	var d_soil: float = soil[2].ground_d_eff(src, ear)
+	var d_stone: float = stone[2].ground_d_eff(src, ear)
+	print("  ground distance A-B: stone %.1f, soil %.1f (ratio %.2f)" % [d_stone, d_soil, d_soil / d_stone])
+	check("soil carries tremor worse than stone (about x2.5)", d_soil / d_stone > 2.2 and d_soil / d_stone < 2.8)
+	# data line of sight agrees with the physics rays the cave uses (earlier test worlds would
+	# pollute the physics ray, so remove them first)
+	for c in get_children():
+		if c is TerrainWorld:
+			c.queue_free()
+	await frames(3)
+	var g := _gen(42)
+	var gw := TerrainWorld.new()
+	add_child(gw)
+	gw.setup(g[0])
+	var gn := TerrainNav.new()
+	add_child(gn)
+	gn.setup(gw)
+	var gac := TerrainAcoustics.new()
+	add_child(gac)
+	gac.setup(gw, gn)
+	await frames(3)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var vol: TerrainVolume = g[0]
+	var agree := 0
+	var total := 0
+	var pts: Array[Vector3] = []
+	while pts.size() < 40:
+		var q := Vector3i(rng.randi() % vol.nx, rng.randi() % vol.ny, rng.randi() % vol.nz)
+		if vol.get_d(q.x, q.y, q.z) < -0.4:
+			pts.append(Vector3(q) * vol.voxel)
+	for i in pts.size():
+		for j in range(i + 1, pts.size()):
+			if pts[i].distance_to(pts[j]) > 14.0:
+				continue
+			total += 1
+			if gac.has_los(pts[i], pts[j]) == (not ray_hits(pts[i], pts[j])):
+				agree += 1
+	print("  data LOS vs physics ray: %d of %d agree" % [agree, total])
+	check("data line of sight agrees with the physics ray on >= 95%% of %d pairs" % total, total > 20 and agree >= int(total * 0.95), "%d/%d" % [agree, total])
+	# generated cave: tremor reaches every room, air queries are cheap
+	var rooms: Array = g[1].rooms
+	var ground_ok := 0
+	var t_air := 0.0
+	var air_n := 0
+	var f0 := Vector3(rooms[0]["pos"].x, rooms[0]["floor"] + 0.6, rooms[0]["pos"].z)
+	for i in range(1, rooms.size()):
+		var fi := Vector3(rooms[i]["pos"].x, rooms[i]["floor"] + 0.6, rooms[i]["pos"].z)
+		if not is_inf(gac.ground_d_eff(fi, f0)):
+			ground_ok += 1
+		var t := Time.get_ticks_usec()
+		var ap := gac.air_path(f0, fi, 45.0)
+		t_air += (Time.get_ticks_usec() - t) / 1000.0
+		air_n += 1
+	print("  generated cave: tremor reaches %d of %d rooms, %d air queries avg %.1f ms" % [ground_ok, rooms.size() - 1, air_n, t_air / air_n])
+	check("generated cave: tremor reaches every room", ground_ok == rooms.size() - 1)
+	check("air path queries average under 60 ms", t_air / air_n < 60.0, "%.1f" % (t_air / air_n))

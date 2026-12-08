@@ -106,6 +106,10 @@ func _refresh(lo: Vector3i, hi: Vector3i) -> void:
 	last_update_nodes = _grids[0].get_point_count() + _grids[1].get_point_count()
 	last_update_ms = (Time.get_ticks_usec() - t0) / 1000.0
 
+## The walkable graph for small creatures (read-only use: the tremor model rides on it).
+func small_grid() -> AStar3D:
+	return _grids[0]
+
 func node_count(big: bool = false) -> int:
 	return _grids[1 if big else 0].get_point_count()
 
