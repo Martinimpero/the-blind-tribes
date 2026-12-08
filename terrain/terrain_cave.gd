@@ -33,6 +33,7 @@ var acoustics: TerrainAcoustics
 var tremor_edges: Array = []        # the handcrafted cave's tremor graph does not exist here
 var mouth: Vector3 = Vector3.ZERO   # world position of the crawl tunnel out of the start chamber
 var den_room: int = 1
+var stats := {"air_calls": 0, "air_ms": 0.0, "path_calls": 0, "path_ms": 0.0, "ground_calls": 0, "ground_ms": 0.0}
 var _material := StandardMaterial3D.new()
 var _offset := Vector3(0.0, FLOOR, 0.0)   # world -> volume
 
@@ -60,6 +61,12 @@ func _ready() -> void:
 	acoustics.setup(terrain, nav)
 	_build_markers()
 	Propagation.cave = self
+	if NetSession.sim_mode:
+		var tm := Timer.new()
+		tm.wait_time = 30.0
+		tm.autostart = true
+		tm.timeout.connect(func() -> void: print("TERRAIN STATS t=%.0fs %s" % [Time.get_ticks_msec() / 1000.0, str(stats)]))
+		add_child(tm)
 	print("Terrain cave: seed %d, %d rooms, %d tunnels, built in %d ms (%d nodes)" % [
 		world_seed, generator.rooms.size(), generator.tunnels.size(), Time.get_ticks_msec() - t0, nav.node_count(false)])
 
@@ -114,14 +121,24 @@ func set_fullbright(on: bool) -> void:
 # ---- routes (same contract as Cave) ---------------------------------------------------------
 
 func path_points(a: Vector3, b: Vector3, big: bool = false) -> Array:
+	var t0 := Time.get_ticks_usec()
+	stats["path_calls"] += 1
 	var out: Array = []
 	for p in nav.path_points(_local(a), _local(b), big):
 		out.append(Vector3(p.x, 0.0, p.z))
+	stats["path_ms"] += (Time.get_ticks_usec() - t0) / 1000.0
 	return out
 
 ## {length, first}: shortest walkable route for sound, and the farthest route point the listener
 ## can still see (the opening the sound comes through). Same rule as Cave.air_path.
 func air_path(a: Vector3, b: Vector3) -> Dictionary:
+	var t0 := Time.get_ticks_usec()
+	stats["air_calls"] += 1
+	var res := _air_path(a, b)
+	stats["air_ms"] += (Time.get_ticks_usec() - t0) / 1000.0
+	return res
+
+func _air_path(a: Vector3, b: Vector3) -> Dictionary:
 	var la := _local(a)
 	var lb := _local(b)
 	if not nav.reachable(la, lb, false):
@@ -150,7 +167,14 @@ func air_path(a: Vector3, b: Vector3) -> Dictionary:
 
 ## Tremor distance for Propagation (replaces the cave's hand-placed tremor graph).
 func ground_d_eff(origin: Vector3, listener: Vector3) -> float:
-	return acoustics.ground_d_eff(_local(origin) + Vector3.UP * 0.5, _local(listener) + Vector3.UP * 0.5)
+	var t0 := Time.get_ticks_usec()
+	stats["ground_calls"] += 1
+	var d := acoustics.ground_d_eff(_local(origin) + Vector3.UP * 0.5, _local(listener) + Vector3.UP * 0.5)
+	stats["ground_ms"] += (Time.get_ticks_usec() - t0) / 1000.0
+	return d
+
+func _exit_tree() -> void:
+	print("TERRAIN STATS %s" % str(stats))
 
 # ---- markers derived from the generated layout ----------------------------------------------
 

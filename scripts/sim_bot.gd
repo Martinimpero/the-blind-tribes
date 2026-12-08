@@ -67,7 +67,7 @@ func _physics_process(delta: float) -> void:
 		_status(ch)
 
 func _result(what: String, ch: Node) -> void:
-	print("SIM RESULT %s after %.0f s, food %d/%d" % [what, t, ch.count if ch != null else -1, 2])
+	print("SIM RESULT %s after %.0f s (wall %.0f s), food %d/%d" % [what, t, Time.get_ticks_msec() / 1000.0, ch.count if ch != null else -1, 2])
 	for q in get_tree().get_nodes_in_group("players"):
 		print("SIM FINAL %s %s hits=%d" % [_label(q), q.health.state_name(), q.hits])
 

@@ -114,22 +114,33 @@ func node_count(big: bool = false) -> int:
 	return _grids[1 if big else 0].get_point_count()
 
 func _nearest_node(grid: AStar3D, p: Vector3, max_cells: int = 8) -> int:
-	var c := Vector3i((p / volume.voxel).round())
-	var best := -1
-	var best_d := INF
-	for dz in range(-max_cells, max_cells + 1):
-		for dy in range(-max_cells, max_cells + 1):
-			for dx in range(-max_cells, max_cells + 1):
-				var q := c + Vector3i(dx, dy, dz)
-				if not volume.in_range(q.x, q.y, q.z):
-					continue
-				var id := volume.idx(q.x, q.y, q.z)
-				if grid.has_point(id):
-					var d := float(dx * dx + dy * dy + dz * dz)
-					if d < best_d:
-						best_d = d
-						best = id
-	return best
+	return nearest_point(grid, volume, p, max_cells)
+
+## Nearest graph point to p, searching outward in cube shells (most queries hit within a cell or two,
+## so this costs tens of lookups, not the thousands of a full cube scan).
+static func nearest_point(grid: AStar3D, vol: TerrainVolume, p: Vector3, max_cells: int) -> int:
+	var c := Vector3i((p / vol.voxel).round())
+	for r in range(0, max_cells + 1):
+		var best := -1
+		var best_d := INF
+		for dz in range(-r, r + 1):
+			for dy in range(-r, r + 1):
+				var edge_yz := absi(dz) == r or absi(dy) == r
+				var step := 1 if edge_yz else maxi(2 * r, 1)
+				var dx := -r
+				while dx <= r:
+					var q := c + Vector3i(dx, dy, dz)
+					if vol.in_range(q.x, q.y, q.z):
+						var id := vol.idx(q.x, q.y, q.z)
+						if grid.has_point(id):
+							var d := float(dx * dx + dy * dy + dz * dz)
+							if d < best_d:
+								best_d = d
+								best = id
+					dx += step
+		if best >= 0:
+			return best
+	return -1
 
 ## Route as world-space points. If the goal cannot be reached for that size, the route ends at
 ## the nearest reachable point to it (empty if the start has no ground). Same contract as

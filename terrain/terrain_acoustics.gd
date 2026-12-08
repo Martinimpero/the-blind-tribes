@@ -229,22 +229,7 @@ func _smooth(a: Vector3, b: Vector3, pts: Array) -> Dictionary:
 # ---- ground ----------------------------------------------------------------------------------
 
 func _tremor_node(p: Vector3) -> int:
-	var c := Vector3i((p / volume.voxel).round())
-	var best := -1
-	var best_d := INF
-	for dz in range(-6, 7):
-		for dy in range(-6, 7):
-			for dx in range(-6, 7):
-				var q := c + Vector3i(dx, dy, dz)
-				if not volume.in_range(q.x, q.y, q.z):
-					continue
-				var id := volume.idx(q.x, q.y, q.z)
-				if tremor.has_point(id):
-					var d := float(dx * dx + dy * dy + dz * dz)
-					if d < best_d:
-						best_d = d
-						best = id
-	return best
+	return TerrainNav.nearest_point(tremor, volume, p, 6)
 
 ## Effective ground distance, INF when the two spots are not connected by ground.
 func ground_d_eff(origin: Vector3, listener: Vector3) -> float:
