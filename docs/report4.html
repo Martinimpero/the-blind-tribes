@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>THE BLIND TRIBES - Prototype status report no. 4</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.42; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 8mm 0 2mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+</style>
+<body>
+<h1>THE BLIND TRIBES</h1>
+<div class="sub">Prototype status report no. 4 for the lead developer &middot; Godot 4.7.2 (GDScript, Forward+) &middot; report date 2026-12-08 &middot; follows report no. 3 and the new &ldquo;freeform digging&rdquo; direction</div>
+
+<h2>1. Summary</h2>
+<div class="box">
+<b>Where we are.</b> Following the confirmed direction (worlds designed to be excavated), a small technical prototype of <b>editable generated terrain</b> now exists, and the real game (predator, prey, health, food, start chamber, sound/tremor, renderer) <b>runs on a generated cave</b> in solo and two-player. <b>There is no player-facing digging</b> and none was added: dig operations exist only in a developer prototype and in automated tests. No collapse, cave-ins, new species or progression.<br><br>
+<b>What has not happened, stated plainly.</b> No second human has played yet, and the owner has only briefly played the generated cave solo. The owner reported two problems from that first play (section 6): <b>NPCs behave slightly wrongly and spawn stuck in the terrain</b>, and a <b>camera jitter while panning</b> that I could not reproduce in measurements. Both are open.<br><br>
+<b>What I need from you:</b> nothing blocks work. A decision on whether to keep investing in terrain before the two-human validation session would help (section 7).
+</div>
+<table>
+<tr><th>Item</th><th>Status</th></tr>
+<tr><td>Editable chunked terrain: carve, dirty-chunk mesh and collision rebuild, change event</td><td class="ok">Done (developer prototype)</td></tr>
+<tr><td>Multiplayer sync of terrain edits (host-authoritative, seed + ordered edit log)</td><td class="ok">Done, two-process test passes</td></tr>
+<tr><td>Navigation over the editable volume, updates after a dig</td><td class="ok">Done</td></tr>
+<tr><td>Sound and ground tremor propagation over the volume</td><td class="ok">Done</td></tr>
+<tr><td>Real game on a generated cave (<code>--terrain=SEED</code>)</td><td class="ok">Runs; two bots win sessions on seeds 1, 2, 3</td></tr>
+<tr><td>Rendering on smooth rock</td><td class="warn">Fixed this week (sonar contour rings); needs human judgement</td></tr>
+<tr><td>NPCs stuck in terrain / behave oddly</td><td class="bad">Open, reported by the owner</td></tr>
+<tr><td>Camera jitter while panning</td><td class="bad">Open, not reproduced in measurements</td></tr>
+<tr><td>Two humans on two machines</td><td class="warn">Not yet played</td></tr>
+</table>
+
+<h2>2. The terrain prototype</h2>
+<p>Terrain is a signed-distance density grid (0.5 m cells) with a material per sample (earth, sediment, soft rock, hard rock, masonry). Carving is allowed only when tool power meets the material hardness. It is split into 16-cell chunks; each chunk has its own mesh and collision body and is rebuilt only when dirty. The mesher is <b>surface nets</b> (organic result, 155 ms vs 409 ms for the blocky mesher on a whole 40&times;16&times;40 m world). A 7 m tunnel dig rebuilds 4 of 32 chunks in about 20 ms; a small dig 2 chunks in 6&ndash;12 ms.</p>
+<div class="grid">
+<figure><img src="report_assets/d1_terrain_room.png"><figcaption>Developer prototype, generated room before a dig (surface nets, 9,272 triangles).</figcaption></figure>
+<figure><img src="report_assets/d2_terrain_after_dig.png"><figcaption>After a dig: only 2 chunks rebuilt in 12 ms, 9,452 triangles, all rooms still reachable (checked by flood fill).</figcaption></figure>
+</div>
+<p class="small">Marching cubes and dual contouring were not built or compared. GDScript meshing is fine at this size; a larger world needs threaded rebuilds or a native extension.</p>
+
+<h2>3. Systems built on the terrain</h2>
+<table>
+<tr><th>System</th><th>How it works</th><th>Measured</th></tr>
+<tr><td>Multiplayer</td><td>Host authoritative. The network carries edits, not terrain: the seed plus an ordered edit log rebuilds an identical volume on the client. Invalid edits are rejected; checksums detect desyncs.</td><td class="ok">Two-process test passes, including simulated latency</td></tr>
+<tr><td>Navigation</td><td>Walkable graph over the volume (small 0.5 m and big 1.5 m creatures), refreshed incrementally around a dig; a creature re-plans when the map changes.</td><td>Full build ~350 ms; update after a dig 8&ndash;11 ms</td></tr>
+<tr><td>Sound</td><td>Line of sight by density ray march; otherwise a route over empty space, same result format as the existing propagation.</td><td>Air route ~0.2 ms per call after an optimisation (was 13 ms)</td></tr>
+<tr><td>Ground tremor</td><td>Travels through the walkable graph with material multipliers (stone 1.0, soft rock 1.25, earth 1.5, soil 2.5); no ground connection means no tremor.</td><td>Covered by tests</td></tr>
+</table>
+
+<h2 class="pb">4. The real game on a generated cave</h2>
+<p><code>--terrain=SEED</code> (or the new start menu) replaces the handcrafted cave with a generated one: 8 rooms, flat floors, a start chamber that is a dead end joined by <b>one 0.7 m crawl tunnel</b> (big creatures cannot enter), wider tunnels elsewhere including one loop, crawl niches for hiding prey, the den in the farthest room, the exit beacon in the next farthest. The handcrafted cave and its tests are unchanged and remain the default.</p>
+<div class="grid">
+<figure><img src="report_assets/t3_call_in_chamber.png"><figcaption>A call in the start chamber on generated terrain; the crawl tunnel mouth is at the centre. Contour rings follow the rock surface.</figcaption></figure>
+<figure><img src="report_assets/t4_crawling_in_tunnel.png"><figcaption>Crawling in the tunnel, a click pulse looking back toward the start chamber.</figcaption></figure>
+</div>
+<figure><img src="report_assets/t5_den_room_predator.png" style="width:55%"><figcaption>Den room, call pulse: the predator (red marker, developer tags on) is revealed together with the room shape.</figcaption></figure>
+
+<h3>A rendering problem found and fixed</h3>
+<p>The perception shader draws lines at depth creases. Smooth surface-nets rock has none, so calls revealed almost nothing. The visibility mask itself was correct (157 of 182 nearby open cells seen). The fix adds <b>sonar contour rings</b>, lines of equal distance from the pulse origin that wrap over the surface and show its shape, enabled only on terrain caves. The lines look slightly jagged because they follow the mesh; whether this reads well is a question for human players.</p>
+<figure><img src="report_assets/t2_click_toward_tunnel.png" style="width:55%"><figcaption>A click in the start chamber while the wave is still crossing the ceiling (the bright band is the sonar front).</figcaption></figure>
+
+<h2>5. Test and bot evidence</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Solo suite (handcrafted cave)</td><td class="ok">85 / 85 pass (re-run after this week's changes)</td></tr>
+<tr><td>Terrain suite (generation, meshing, collision, excavation, nav, acoustics)</td><td class="ok">53 / 53 pass</td></tr>
+<tr><td>Terrain two-process sync test; original network test</td><td class="ok">Pass (last full run; not re-run after the final shader and menu edits, which do not touch simulation)</td></tr>
+<tr><td>Two bots, generated cave, 100 ms simulated latency</td><td class="ok">Win on seeds 1, 2, 3 in 58 / 76 / 112 s</td></tr>
+<tr><td>Frame time on generated terrain (my PC)</td><td class="ok">Even 16.7 ms at 60 Hz vsync; no shimmer between still frames</td></tr>
+</table>
+<p class="small">Bots are not humans: they prove the systems connect and the session is winnable, not that it is fun or readable.</p>
+
+<h2>6. Open problems</h2>
+<table>
+<tr><th>Problem</th><th>Evidence</th><th>Next step</th></tr>
+<tr><td><b>NPCs bug and spawn stuck to the terrain</b></td><td>Owner report from first play. Not yet investigated; bots do not show it because they test win conditions, not NPC placement.</td><td>Check spawn points against the generated floor and collision, and the creature movement on the trimesh. Add a test that every spawn is on a walkable node.</td></tr>
+<tr><td><b>Camera jitter when panning</b></td><td>Owner report. In measurements the player position is perfectly still, frames are even, and consecutive still frames are identical, in both caves. The camera is already rendered at display rate with immediate yaw.</td><td>Need to know if it occurs only with <code>--terrain</code>, in both caves, or when FPS dips; and on which machine.</td></tr>
+<tr><td>Contour-ring look</td><td>Slightly jagged lines on smooth rock.</td><td>Judge with human players before tuning.</td></tr>
+</table>
+
+<h2>7. Tooling added and next steps</h2>
+<div class="grid">
+<div><p><b>Start menu.</b> The project now opens on a makeshift menu (cave type, seed, solo, host, join with address, port and simulated latency), so versions can be tested from inside Godot. Any command-line flag skips the menu, so scripts are unchanged.</p></div>
+<figure><img src="report_assets/menu.png"><figcaption>Start menu.</figcaption></figure>
+</div>
+<ol>
+<li>Fix NPC spawning and behaviour on terrain, with a test.</li>
+<li>Resolve the camera jitter once the conditions are known.</li>
+<li>Build a new tester package that includes the menu and the terrain option (the current tester zip is from the alpha tag, without terrain).</li>
+<li>Two-human session on two machines, as agreed after report no. 3, on both cave types.</li>
+</ol>
+<p><b>Question for you:</b> should the two-human validation use only the handcrafted cave (the proven baseline), or both caves so the generated one is validated before more digging work depends on it?</p>
+<p class="small">Everything is committed and pushed to the private repository. Not done, by decision: player-facing digging, structural collapse, infinite worlds, new species, progression.</p>
+</body></html>
