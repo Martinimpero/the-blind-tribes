@@ -36,12 +36,23 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		env.ambient_light_color = Color.WHITE
 		env.ambient_light_energy = 1.0 if _fullbright else 0.0
 
-func _process(_delta: float) -> void:
+var _worst_ms := 0.0
+var _worst_shown := 0.0
+var _worst_clock := 0.0
+
+func _process(delta: float) -> void:
+	# worst frame in the last 5 s: a hitch shows here even when the FPS average looks fine
+	_worst_ms = maxf(_worst_ms, delta * 1000.0)
+	_worst_clock += delta
+	if _worst_clock >= 5.0:
+		_worst_shown = _worst_ms
+		_worst_ms = 0.0
+		_worst_clock = 0.0
 	if not _label.visible or player == null:
 		return
 	var lines: Array[String] = []
-	lines.append("FPS %d   mode %s   moving %s   still %.1fs   k_ground %.2f" % [
-		Engine.get_frames_per_second(), player.current_mode, player.is_moving,
+	lines.append("FPS %d (worst frame %.0f ms)   mode %s   moving %s   still %.1fs   k_ground %.2f" % [
+		Engine.get_frames_per_second(), _worst_shown, player.current_mode, player.is_moving,
 		player.still_time, player.get_k_ground()])
 	lines.append("tremor node: %s    pos (%.1f, %.1f)" % [
 		cave.tremor_node_at(player.global_position), player.global_position.x, player.global_position.z])
