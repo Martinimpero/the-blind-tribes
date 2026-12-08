@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>THE BLIND TRIBES - Prototype status report no. 5</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.42; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 8mm 0 2mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+</style>
+<body>
+<h1>THE BLIND TRIBES</h1>
+<div class="sub">Prototype status report no. 5 for the lead developer &middot; Godot 4.7.2 &middot; report date 2026-12-08 &middot; follows report no. 4 and your review of it</div>
+
+<h2>1. Summary</h2>
+<div class="box">
+<b>Where we are.</b> Your review of report no. 4 asked for validation before more terrain work. Nothing new was built beyond what you asked for: the prey bug is fixed, the network tests were re-run, the camera jitter was investigated, and a new tester package is released. <b>No terrain generator expansion, no player-facing digging and no new design documents.</b><br><br>
+<b>What has not happened.</b> No two humans have played yet, on either cave. The camera jitter is <b>not resolved</b>: I could not reproduce it. The prey fix is proven by automated test, not yet confirmed by eye in play.<br><br>
+<b>What I need from you:</b> nothing blocks the next step. The next step is the two-human session described in section 5.
+</div>
+<table>
+<tr><th>Your request</th><th>Status</th></tr>
+<tr><td>1. Human validation on both cave types, two machines</td><td class="warn">Ready: package released, session not yet played</td></tr>
+<tr><td>2. Do not expand the terrain generator</td><td class="ok">Respected: eight-room generator unchanged</td></tr>
+<tr><td>3. Investigate the camera jitter on both caves and different frame rates</td><td class="warn">Investigated, not reproduced; diagnostic added (section 3)</td></tr>
+<tr><td>4. Confirm the prey fix visually in play</td><td class="warn">Automated proof done; visual confirmation waits for play</td></tr>
+<tr><td>5. Keep freeform digging as the direction, no player-facing digging yet</td><td class="ok">Respected</td></tr>
+<tr><td>6. After validation, propose the smallest next milestone</td><td class="warn">Waits for the session results</td></tr>
+<tr><td>Re-run network tests after the last changes</td><td class="ok">Done, all pass (section 4)</td></tr>
+</table>
+
+<h2>2. Prey bug: fixed</h2>
+<p>Prey froze in the middle of generated rooms. All spawn and waypoint positions were on walkable ground, so the cause was movement: prey walked a straight line checked by a ray at 0.2 m, and refused any step into a cell that the walkable grid marks closed. On smooth rock the ray passes wall corners the grid does not contain, so prey stopped dead. On the generated cave prey now follow the navigation path, as the predator already did; the handcrafted cave keeps its old movement, with a slide-along-the-wall fallback when a step is blocked.</p>
+<table>
+<tr><th>Test: every prey trip between feeding spots, flee nodes and crevices (264 trips per seed)</th><th>Failed trips</th></tr>
+<tr><td>Before (seeds 1 / 2 / 3)</td><td class="bad">216 / 203 / 214</td></tr>
+<tr><td>Slide fallback only (seeds 1 / 2 / 3)</td><td class="warn">168 / 161 / 158</td></tr>
+<tr><td>Following the navigation path (seeds 1 / 2 / 3)</td><td class="ok">0 / 0 / 0</td></tr>
+</table>
+<p class="small">The test is <code>tests/prey_route_test.gd</code>. It proves prey can always arrive; it does not show that their movement looks natural. That needs eyes in play. The two-bot terrain session on seed 1 still wins (121 s, no hits).</p>
+<figure><img src="report_assets/n1_prey_room.png" style="width:60%"><figcaption>A prey in a generated room reacting to a call (marker with state tag), with the sonar contour rings on the rock.</figcaption></figure>
+
+<h2>3. Camera jitter: investigated, not reproduced</h2>
+<p>You are right that stationary-frame measurements are not enough. I built <code>tests/jitter_test.gd</code>: it pans at a constant angular speed through the real mouse-input path, then walks, and reports how even the camera motion is per frame, on each cave and frame-rate setting.</p>
+<table>
+<tr><th>Condition</th><th>Frame spikes (&gt;1.6&times; median)</th><th>Pan speed evenness</th></tr>
+<tr><td>Handcrafted cave, 144 FPS cap</td><td class="ok">0 of 1154 frames, worst 7.1 ms</td><td class="ok">sd 0.06 rad/s on a 1.5 target</td></tr>
+<tr><td>Generated cave, 144 FPS cap</td><td class="ok">0 of 1154 frames, worst 7.7 ms</td><td class="ok">sd 0.06 rad/s</td></tr>
+<tr><td>Generated cave, vsync 60 Hz</td><td class="ok">0 of 480 frames, worst 22.9 ms</td><td class="ok">sd 0.14 rad/s</td></tr>
+<tr><td>Both caves, 45 and 30 FPS caps</td><td class="ok">Even frame times</td><td class="ok">sd 0.11&ndash;0.14 rad/s</td></tr>
+</table>
+<p><b>Honest limits.</b> One PC. The first run on the generated cave showed large variation, but a repeat did not, so I attribute it to warm-up (terrain build and shader compile) rather than a steady-state effect; I did not prove that. Numbers cannot show how a pan feels to a person. The jitter may depend on your machine or setup.</p>
+<p><b>New diagnostic.</b> The debug HUD (F2) now shows the <b>worst frame in the last 5 seconds</b> next to FPS. If the jitter appears while the worst-frame figure stays low, the cause is not a performance hitch and the next suspect is camera or input timing. If it spikes, it is a hitch and I will profile it. Please note which cave, which machine and what the figure says.</p>
+
+<h2>4. Tests re-run</h2>
+<table>
+<tr><th>Check</th><th>Result</th></tr>
+<tr><td>Solo suite (handcrafted cave)</td><td class="ok">85 / 85</td></tr>
+<tr><td>Terrain suite</td><td class="ok">53 / 53 (last run before the final prey and HUD edits)</td></tr>
+<tr><td>Original two-process network test, 100 ms simulated latency</td><td class="ok">Host and client failed=0</td></tr>
+<tr><td>Terrain edit-sync network test</td><td class="ok">Host 8 checks, client 7 checks, failed=0</td></tr>
+<tr><td>Exported exe network test (earlier build with the menu)</td><td class="ok">failed=0</td></tr>
+<tr><td>Two bots, generated cave, seed 1</td><td class="ok">Won in 121 s, no hits</td></tr>
+</table>
+
+<h2>5. Tester package and the validation session</h2>
+<div class="grid">
+<div>
+<p><b>Release:</b> <code>alpha-demo-0.2.0</code> on the private GitHub repository, <code>BlindTribes-Playtest.zip</code> (38 MB). <code>TheBlindTribes.exe</code> or <code>Menu.bat</code> opens a start menu (cave type, seed, solo, host, join). Shortcuts: <code>Host.bat</code> / <code>Join.bat</code> (handcrafted), <code>Host-Terrain.bat</code> / <code>Join-Terrain.bat</code> (generated, seed 1).</p>
+<p><b>Session plan, as you described:</b></p>
+<ol>
+<li>Same two humans, two machines. Handcrafted cave first, as the baseline.</li>
+<li>Then the generated cave on a fixed seed (1).</li>
+<li>Do not explain the layout beforehand.</li>
+<li>Observe what they do: can they understand the shape through sound and contours, tell prey, predator and teammate apart, cooperate, get lost interestingly or frustratingly, find hunting chances; does perception work in narrow passages and large chambers.</li>
+<li>Compare readability, navigation and enjoyment between the two caves.</li>
+</ol>
+</div>
+<figure><img src="report_assets/menu.png"><figcaption>Start menu in the tester package.</figcaption></figure>
+</div>
+<figure><img src="report_assets/t5_den_room_predator.png" style="width:65%"><figcaption>Generated cave, den room, call pulse: the predator and the room shape revealed. Whether this reads well in motion is for the testers to judge.</figcaption></figure>
+
+<h2>6. Open items and uncertainties</h2>
+<table>
+<tr><th>Item</th><th>State</th></tr>
+<tr><td>Camera jitter</td><td class="bad">Open. Needs the conditions from a machine where it happens (cave, FPS, worst-frame figure)</td></tr>
+<tr><td>Contour-ring look on smooth rock</td><td class="warn">Slightly jagged lines; judge with people before tuning</td></tr>
+<tr><td>Prey movement looks natural</td><td class="warn">Proven to arrive; not yet seen by a person</td></tr>
+<tr><td>20 ms excavation rebuild</td><td class="warn">Fine for now; to be measured in real play once players can dig</td></tr>
+<tr><td>Two-human session</td><td class="warn">Not yet played</td></tr>
+</table>
+<p><b>Next milestone (after the session):</b> I will propose the smallest player-controlled excavation step based on what the session shows: a limited tool and a few diggable materials, no collapse or physics.</p>
+<p class="small">Everything is committed and pushed to the private repository.</p>
+</body></html>
