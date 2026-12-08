@@ -140,7 +140,7 @@ func _think(delta: float, ch: Node) -> void:
 		return
 	# 4. carry home (standing). At the mouth of a crawlspace, put it down: from there it is pushed.
 	if p.carrying:
-		if _low_ahead(deposit, 2.5):
+		if _low_ahead(deposit, 1.0 if cave.has_method("is_terrain") else 2.5):   # drop at the real mouth
 			_stop()
 			if _press == 0:
 				_press = 3
@@ -276,6 +276,9 @@ func _go(goal: Vector3, mode: String) -> void:
 		_path.pop_front()
 	if _path.is_empty():
 		p.test_dir = Vector2.ZERO
+		if t - _dbg_t > 5.0:
+			_dbg_t = t
+			print("SIM DBG %s no route from (%.1f,%.1f) to (%.1f,%.1f) mode=%s" % [_label(p), p.global_position.x, p.global_position.z, goal.x, goal.z, mode])
 		return
 	# Crawl through anything the standing body cannot pass (here or two metres ahead).
 	var low := _is_low(p.global_position)

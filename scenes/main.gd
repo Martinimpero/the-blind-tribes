@@ -95,6 +95,8 @@ func _ready() -> void:
 		drv.set_script(load("res://scripts/net_test_driver.gd"))
 		add_child(drv)
 	_spawn_test_emitters(cave)
+	if NetSession.sim_mode and NetSession.mode == "solo":
+		spawn_second_player()   # quick single-process bot run: the second player just stands there
 	_label_landmarks(cave)
 	_print_route_lengths(cave)
 
