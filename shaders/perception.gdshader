@@ -22,6 +22,8 @@ uniform vec2 grid_size = vec2(1.0);
 uniform float near_radius = 1.5;
 uniform float near_opacity = 0.15;
 uniform float edge_threshold = 0.03;
+uniform float contour = 0.0; // >0: sonar contour rings so smooth (generated) rock shows its shape
+uniform float contour_spacing = 0.6;
 uniform vec3 line_color : source_color = vec3(0.75, 0.88, 1.0);
 uniform vec3 ping_color : source_color = vec3(0.55, 0.85, 1.0);
 
@@ -53,6 +55,7 @@ void fragment() {
 
 	float lines = near_opacity * (1.0 - smoothstep(near_radius * 0.7, near_radius, length(view.xyz)));
 	float sweep = 0.0;
+	float cont = 0.0;
 
 	for (int i = 0; i < 8; i++) {
 		if (pulse_b[i].w < 0.5) {
@@ -78,6 +81,12 @@ void fragment() {
 		// the bright sonar front itself, visible on flat floor too
 		float band = exp(-pow((dist_o - front) / 0.35, 2.0));
 		sweep = max(sweep, vis * band * min(1.0, fade * 2.0));
+		if (contour > 0.0) {
+			float k = abs(fract(dist_o / contour_spacing + 0.5) - 0.5) * contour_spacing;
+			float w = fwidth(dist_o) * 1.0 + 0.012;
+			float cl = 1.0 - smoothstep(w * 0.5, w * 1.5, k);
+			cont = max(cont, cl * clamp(vis * fade * lead, 0.0, 1.0) * contour);
+		}
 	}
 
 	float ring = 0.0;
@@ -107,7 +116,7 @@ void fragment() {
 		}
 	}
 
-	vec3 col = line_color * lines * edge + line_color * sweep * 0.9 + ring_col * ring;
+	vec3 col = line_color * lines * edge + line_color * sweep * 0.9 + line_color * cont + ring_col * ring;
 	ALBEDO = col;
 	ALPHA = 1.0;
 }

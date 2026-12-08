@@ -59,7 +59,7 @@ func generate(vol: TerrainVolume, seed: int, room_count: int = 7, game_mode: boo
 		for j in range(1, rooms.size()):
 			if rooms[0]["pos"].distance_to(rooms[j]["pos"]) < rooms[0]["pos"].distance_to(rooms[nb]["pos"]):
 				nb = j
-		tunnels.append({"a": 0, "b": nb, "r": 0.6})
+		tunnels.append({"a": 0, "b": nb, "r": 0.7})
 		if rooms.size() > 4:
 			tunnels.append({"a": 1, "b": rooms.size() - 1, "r": 1.0})
 	elif rooms.size() > 3:

@@ -73,10 +73,21 @@ use `Propagation` + `Cave`, so none of this is audible in the game yet. Wiring b
 `TerrainCave` exposes the same interface as `scripts/cave.gd`, so the predator and prey brains, Propagation, Food, StartChamber, the pulse renderer
 and the bots run on it unchanged. The generated flat floor is shifted onto y = 0; the 2D grid the renderer and AI read is a projection of the volume
 (a column is open when TerrainNav has a standing node there, big or small). Game-mode generator: 8 rooms on one floor level, the 3.8 m start chamber
-is a leaf joined by ONE 0.6 m crawl tunnel (big creatures cannot enter: the refuge), all other tunnels 2 m, three crawl-only niches for hiding prey,
+is a leaf joined by ONE 0.7 m crawl tunnel (big creatures cannot enter: the refuge), all other tunnels 2 m, three crawl-only niches for hiding prey,
 den = farthest room, test exit = next farthest. `Propagation` asks the cave for `ground_d_eff` when it has one. Both peers must pass the same seed.
 Off by default; the handcrafted cave and its 85 tests are untouched (85/85, 53 terrain checks, terrain net test and the original net test all still pass).
 Status: it starts and runs with two peers over the 100 ms link, the predator hunts and injures players there, and bots catch prey; **no bot session has
 been won on a generated cave yet** (two 420 s runs, seed 1: 0/2 food). The stalls seen so far are in bot logic written for the handcrafted map (it drops and
 re-picks the carcass in a loop, or fails to start crawling for a push, close to the start tunnel). Nobody has looked at the generated cave on screen or played it.
 Also: this world is only 50 x 50 m, so the predator patrols close to the start tunnel at all times (a design/scale question, not a bug).
+
+## Bot sessions and rendering on generated terrain
+
+- Two-bot sessions at 100 ms simulated latency win on seeds 1, 2 and 3 (58 / 76 / 112 s). After the
+  nearest-node shell search the air path costs ~0.2 ms per call (was ~13 ms), so the sim runs at real time.
+- Visual check (`tests/shots3.gd`, seed 1, screenshots `docs/report_assets/t1..t7`): the pulse visibility
+  mask is correct (157 of 182 open cells within 3 m seen from the start chamber). The problem was the
+  shader: lines are depth-crease edges, and smooth surface-nets rock has no creases, so calls revealed
+  almost nothing. Fix: `contour` uniform (on only for terrain caves) adds sonar contour rings, iso-distance
+  lines from the pulse origin that wrap over the surface and show its shape. The handcrafted cave is unchanged.
+- Calls have a cooldown; a screenshot taken too soon after a previous call shows nothing (not a bug).
