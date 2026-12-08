@@ -91,3 +91,11 @@ Also: this world is only 50 x 50 m, so the predator patrols close to the start t
   almost nothing. Fix: `contour` uniform (on only for terrain caves) adds sonar contour rings, iso-distance
   lines from the pulse origin that wrap over the surface and show its shape. The handcrafted cave is unchanged.
 - Calls have a cooldown; a screenshot taken too soon after a previous call shows nothing (not a bug).
+
+## Prey stuck on generated terrain (fixed)
+Prey walked by a straight-line shortcut checked with a ray at 0.2 m, and refused any step into a cell the
+walkable grid marks closed. On smooth rock the ray passes wall corners the grid does not contain, so prey froze
+mid-room. `tests/prey_route_test.gd` (every trip between feeding spots, flee nodes and crevices): 168 / 264 trips
+failed on seed 1 before (161 and 158 on seeds 2 and 3, counted after a partial fix), 0 / 264 on all three seeds
+now. Prey on terrain follow the navigation path (as the predator does); the handcrafted cave is unchanged apart
+from a slide-along-the-wall fallback when a step is blocked.

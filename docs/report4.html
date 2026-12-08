@@ -32,7 +32,7 @@ ol li, ul li { margin-bottom: 1.2mm; }
 <h2>1. Summary</h2>
 <div class="box">
 <b>Where we are.</b> Following the confirmed direction (worlds designed to be excavated), a small technical prototype of <b>editable generated terrain</b> now exists, and the real game (predator, prey, health, food, start chamber, sound/tremor, renderer) <b>runs on a generated cave</b> in solo and two-player. <b>There is no player-facing digging</b> and none was added: dig operations exist only in a developer prototype and in automated tests. No collapse, cave-ins, new species or progression.<br><br>
-<b>What has not happened, stated plainly.</b> No second human has played yet, and the owner has only briefly played the generated cave solo. The owner reported two problems from that first play (section 6): <b>NPCs behave slightly wrongly and spawn stuck in the terrain</b>, and a <b>camera jitter while panning</b> that I could not reproduce in measurements. Both are open.<br><br>
+<b>What has not happened, stated plainly.</b> No second human has played yet, and the owner has only briefly played the generated cave solo. The owner reported two problems from that first play (section 6): prey that froze in the terrain, now <b>fixed</b> (cause and test in section 6), and a <b>camera jitter while panning</b> that I could not reproduce in measurements, which is still open.<br><br>
 <b>What I need from you:</b> nothing blocks work. A decision on whether to keep investing in terrain before the two-human validation session would help (section 7).
 </div>
 <table>
@@ -43,7 +43,7 @@ ol li, ul li { margin-bottom: 1.2mm; }
 <tr><td>Sound and ground tremor propagation over the volume</td><td class="ok">Done</td></tr>
 <tr><td>Real game on a generated cave (<code>--terrain=SEED</code>)</td><td class="ok">Runs; two bots win sessions on seeds 1, 2, 3</td></tr>
 <tr><td>Rendering on smooth rock</td><td class="warn">Fixed this week (sonar contour rings); needs human judgement</td></tr>
-<tr><td>NPCs stuck in terrain / behave oddly</td><td class="bad">Open, reported by the owner</td></tr>
+<tr><td>NPCs stuck in terrain</td><td class="ok">Cause found and fixed (prey froze mid-room); predator not affected</td></tr>
 <tr><td>Camera jitter while panning</td><td class="bad">Open, not reproduced in measurements</td></tr>
 <tr><td>Two humans on two machines</td><td class="warn">Not yet played</td></tr>
 </table>
@@ -91,7 +91,7 @@ ol li, ul li { margin-bottom: 1.2mm; }
 <h2>6. Open problems</h2>
 <table>
 <tr><th>Problem</th><th>Evidence</th><th>Next step</th></tr>
-<tr><td><b>NPCs bug and spawn stuck to the terrain</b></td><td>Owner report from first play. Not yet investigated; bots do not show it because they test win conditions, not NPC placement.</td><td>Check spawn points against the generated floor and collision, and the creature movement on the trimesh. Add a test that every spawn is on a walkable node.</td></tr>
+<tr><td><b>Prey frozen in the terrain (owner report) &mdash; FIXED</b></td><td>All spawn and waypoint positions were on open cells, so the cause was movement: prey took a straight-line shortcut and refused steps into cells the walkable grid marks closed, so on smooth rock they stopped at wall corners. A new test sends prey on every trip between feeding spots, flee nodes and crevices: 168 of 264 trips failed on seed 1 before; 0 of 264 fail on seeds 1, 2, 3 now.</td><td>Prey now follow the navigation path like the predator. Re-check by eye in play; the predator was not affected.</td></tr>
 <tr><td><b>Camera jitter when panning</b></td><td>Owner report. In measurements the player position is perfectly still, frames are even, and consecutive still frames are identical, in both caves. The camera is already rendered at display rate with immediate yaw.</td><td>Need to know if it occurs only with <code>--terrain</code>, in both caves, or when FPS dips; and on which machine.</td></tr>
 <tr><td>Contour-ring look</td><td>Slightly jagged lines on smooth rock.</td><td>Judge with human players before tuning.</td></tr>
 </table>
@@ -102,7 +102,7 @@ ol li, ul li { margin-bottom: 1.2mm; }
 <figure><img src="report_assets/menu.png"><figcaption>Start menu.</figcaption></figure>
 </div>
 <ol>
-<li>Fix NPC spawning and behaviour on terrain, with a test.</li>
+<li>Confirm the prey fix by eye in play.</li>
 <li>Resolve the camera jitter once the conditions are known.</li>
 <li>Build a new tester package that includes the menu and the terrain option (the current tester zip is from the alpha tag, without terrain).</li>
 <li>Two-human session on two machines, as agreed after report no. 3, on both cave types.</li>

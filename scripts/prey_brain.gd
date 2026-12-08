@@ -256,12 +256,44 @@ func _face(p: Vector3) -> void:
 	if to.length() > 0.1:
 		rotation.y = atan2(-to.x, -to.z)
 
+## Generated terrain: the straight-line shortcut can clip a wall corner the walkable grid does
+## not contain, which froze prey in place. Follow the navigation path (always on open cells).
+var _path: Array = []
+var _path_goal := Vector3(INF, 0.0, INF)
+
+func _follow_nav_path(goal: Vector3, speed: float, delta: float) -> bool:
+	if _path.is_empty() or goal.distance_to(_path_goal) > 0.6:
+		_path = cave.path_points(global_position, goal, false)
+		_path_goal = goal
+		if _path.is_empty():
+			return true
+	var step := speed * delta
+	while step > 0.0 and not _path.is_empty():
+		var nxt: Vector3 = _path[0]
+		var to: Vector3 = nxt - global_position
+		to.y = 0.0
+		if to.length() <= step:
+			global_position = Vector3(nxt.x, 0.0, nxt.z)
+			step -= to.length()
+			_path.pop_front()
+		else:
+			global_position += to.normalized() * step
+			rotation.y = atan2(-to.x, -to.z)
+			step = 0.0
+	return _path.is_empty()
+
+func _open_at(p: Vector3) -> bool:
+	var c: Vector2i = cave.world_to_cell(p)
+	return cave.is_open(c.x, c.y)
+
 ## Walks toward goal along the cave's route. Returns true on arrival.
 func _move_toward(goal: Vector3, speed: float, delta: float) -> bool:
 	var to: Vector3 = goal - global_position
 	to.y = 0.0
 	if to.length() < 0.1:
 		return true
+	if cave.has_method("is_terrain"):
+		return _follow_nav_path(goal, speed, delta)
 	var eye := Vector3.UP * 0.2
 	var step_goal: Vector3 = goal
 	if not Propagation.has_los(global_position + eye, goal + eye):
@@ -272,8 +304,23 @@ func _move_toward(goal: Vector3, speed: float, delta: float) -> bool:
 		return true
 	dir = dir.normalized()
 	var next: Vector3 = global_position + dir * minf(speed * delta, to.length())
-	if cave.is_open(cave.world_to_cell(next).x, cave.world_to_cell(next).y):
+	if _open_at(next):
 		global_position = next
+	else:
+		# Blocked by a wall corner (smooth generated rock cuts corners): slide along an axis
+		# instead of freezing, and failing that step toward the middle of the standing cell.
+		var moved := false
+		for alt in [Vector3(next.x, 0.0, global_position.z), Vector3(global_position.x, 0.0, next.z)]:
+			if _open_at(alt) and alt.distance_to(global_position) > 0.001:
+				global_position = alt
+				moved = true
+				break
+		if not moved:
+			var c: Vector2i = cave.world_to_cell(global_position)
+			var mid: Vector3 = cave.cell_center(c)
+			var back := Vector3(mid.x - global_position.x, 0.0, mid.z - global_position.z)
+			if back.length() > 0.02:
+				global_position += back.normalized() * minf(speed * delta, back.length())
 	rotation.y = atan2(-dir.x, -dir.z)
 	return false
 
