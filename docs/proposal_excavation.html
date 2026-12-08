@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>THE BLIND TRIBES - Excavation milestone: technical proposal</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.42; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 8mm 0 2mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+</style>
+<body>
+<h1>THE BLIND TRIBES</h1>
+<div class="sub">Technical proposal: player-controlled excavation (Phase 1) &middot; report date 2026-12-08 &middot; follows your review of report no. 5 &middot; <b>proposal only, nothing implemented</b></div>
+
+<h2>1. Position</h2>
+<div class="box">
+<b>The two-human validation session stays the immediate priority.</b> No excavation code has been written. This proposal comes from reading the current implementation, and it needs your agreement on scope (section 7) before work starts. As you asked, the terrain suite was re-run after the last prey and HUD changes: <b>53/53 pass</b>, and the prey route test is 0 failed trips of 264 on seeds 1, 2 and 3.<br><br>
+<b>Smallest slice that shows the whole mechanic in the real game:</b> hold one key to dig a tunnel in the direction you look, with a fixed claw tool that cuts earth, sediment and soft rock but never hard rock. Every dig tick goes through the existing host-validated edit path, so geometry, collision, navigation, sound, tremor and the other player's screen all update from systems that already exist and are tested.
+</div>
+
+<h2>2. What already exists and what changes</h2>
+<table>
+<tr><th>Piece</th><th>State</th><th>Work</th></tr>
+<tr><td>Density grid, carving, material hardness (<code>TerrainVolume</code>)</td><td class="ok">Reuse as is</td><td>None. Carving is <code>min(density, sdf)</code> with a power check, so it only ever removes material</td></tr>
+<tr><td>Chunked mesh and collision rebuild (<code>TerrainWorld</code>)</td><td class="ok">Reuse</td><td>Coalesce dig ticks into one rebuild per frame (section 4)</td></tr>
+<tr><td>Host-authoritative edit log, validation, rate limit, late join, checksums (<code>TerrainSync</code>)</td><td class="warn">Reuse, but not yet in the game</td><td><b>Wire it in</b>: the playable <code>TerrainCave</code> builds its own world and the sync node builds another. Make sync adopt the cave's world (small change, tested in the two-process test)</td></tr>
+<tr><td>Navigation update after a dig (<code>TerrainNav</code>)</td><td class="ok">Reuse</td><td>8&ndash;11 ms per update; the game's grid (<code>is_open</code>) reads the live graph, so prey and predator see new tunnels with no change. Creatures already re-plan on <code>nav_updated</code></td></tr>
+<tr><td>Sound and tremor (<code>TerrainAcoustics</code>)</td><td class="ok">Reuse</td><td>Caches drop on change; tested that a dug passage lets sound and tremor through</td></tr>
+<tr><td>Player digging action</td><td class="bad">New</td><td>A held key, a dig ray, tick timing, sound event, simple feedback. The only large piece of new code</td></tr>
+<tr><td>Pulse visibility mask</td><td class="warn">Check</td><td>Reads <code>is_open</code>, so new tunnels should reveal; to be verified in play</td></tr>
+</table>
+
+<h2>3. How the player interacts with the terrain</h2>
+<ul>
+<li><b>Hold F (provisional):</b> every 0.25 s a dig tick carves a sphere of radius 0.45 m centred 0.9 m ahead along the dig ray (about 0.45 m past the surface it hits). Progress is therefore gradual: roughly 0.4 m of tunnel per second, not an instant hole.</li>
+<li><b>Tunnels follow the player:</b> each tick aims along the look direction, so walking forward while digging extends the tunnel; sweeping across the wall widens it. A tunnel dug this way has a 0.9 m diameter: crawlable, not standing height, so it is a small-creature route by design (the nav clearance rules already say big creatures need more).</li>
+<li><b>Hard rock:</b> a tick that carves nothing (material hardness above the tool) plays a distinct &ldquo;blocked&rdquo; sound and does not enter the edit log.</li>
+<li><b>Digging is loud</b> (a new sound preset), so the predator can hear it. That is the point of the mechanic, and it uses the existing sensory events.</li>
+</ul>
+<p class="small">Material mix today: noise-based, roughly a quarter to a third hard rock, so digging will meet &ldquo;too hard&rdquo; walls. I will measure the real fraction per seed before settling the tool power.</p>
+
+<h2>4. Representation, synchronisation and rebuild cost</h2>
+<ul>
+<li><b>Representation:</b> a dig tick is one &ldquo;sphere&rdquo; edit (centre, radius, power). The edit log already replays the seed plus ordered edits to rebuild an identical world; a 2-minute dig is a few hundred small edits.</li>
+<li><b>Order and nearby players:</b> carving only removes material, so two players digging next to each other commute: the final terrain is the same whatever order the host receives their ticks, and the host's order is the log anyway. The existing validation already caps client tool power, radius and rate (8 edits per second per peer), which exceeds the 4 ticks per second proposed.</li>
+<li><b>Own-dig latency:</b> the dig sends a request and the host applies it; a client sees its own hole after one network trip (about 50 ms at 100 ms simulated round trip). I propose <b>no client-side prediction at first</b>, with an immediate local dig sound and particles as feedback. Whether this feels late is a question for play; prediction is possible later because carving is monotonic.</li>
+<li><b>Rebuild cost:</b> a small dig costs 2 chunks and 7&ndash;12 ms (measured), the navigation update another 8&ndash;11 ms. At 4 ticks per second that is about 6% of a 60 FPS frame budget on average, but each tick is a single frame that exceeds 16.7 ms. Mitigation, in order: (1) mark chunks dirty and rebuild <b>once per frame</b>, not per tick; (2) limit to one chunk rebuild per frame and spread the rest over following frames; (3) debounce the navigation refresh to 0.2 s after the last tick, if the HUD worst-frame readout shows hitches. I will measure real digging with the F2 readout before optimising.</li>
+</ul>
+
+<h2>5. Architectural blockers and limits found</h2>
+<table>
+<tr><th>Finding</th><th>Consequence</th><th>Proposal</th></tr>
+<tr><td><b>Creatures and the pulse mask work on a 2D grid at one floor level</b> (<code>STAND_Y</code>, creature height fixed at 0)</td><td>A tunnel that climbs or drops would be correct for geometry, collision, sound and tremor, but prey and the predator would walk it at the wrong height, and pulse reveal would use a flat grid</td><td>Milestone 1 digs <b>horizontal and gently sloping tunnels at the floor level</b> (tick direction clamped to about &plusmn;15&deg; vertical). Free 3D digging then comes together with vertical traversal and gliding (your Phase 3), which needs creature height anyway. <b>This is a real scope decision: it is narrower than &ldquo;any direction&rdquo;.</b></td></tr>
+<tr><td>Grid is fixed at 100&times;100 cells (50 m) inside the 40&times;16&times;40 m volume</td><td>Digging outside the generated volume is ignored by validation</td><td>None needed now</td></tr>
+<tr><td>Player collision on smooth, curved tunnel floors was only tested on generated flat floors</td><td>Possible catching on a freshly carved bumpy floor</td><td>Add a walk test through a dug tunnel; tune the carve to flatten the floor if needed</td></tr>
+<tr><td>Bots do not dig</td><td>Bot sessions will not exercise digging</td><td>A scripted dig driver in the net test; a human session for feel. Bots do not replace people</td></tr>
+</table>
+
+<h2>6. Automated tests and acceptance criteria</h2>
+<ol>
+<li>A dig tick on earth, sediment and soft rock removes material; on hard rock it does nothing and logs nothing.</li>
+<li>Holding dig for 5 s moves a tunnel at least 1.5 m forward and rebuilds collision: a ray through the tunnel is clear, the player walks (crawls) through it without catching.</li>
+<li>Two peers: a client digs, the host's world and the client's world have identical checksums; the other player sees the hole. Two peers digging side by side converge to the same terrain.</li>
+<li>Navigation: a prey reaches a goal through a new tunnel; the predator uses a tunnel wide enough for it and cannot enter a crawl tunnel; both re-plan without a restart.</li>
+<li>Acoustics: a sound that was silent through rock arrives after a dig; tremor travels the dug floor.</li>
+<li>Performance: worst frame during 10 s of continuous digging on both peers is recorded and stays below a budget we agree (proposal: no frame over 33 ms on this PC).</li>
+<li>Existing suites unchanged: 85 solo, 53 terrain, both network tests, prey route test.</li>
+<li><b>Human acceptance:</b> two people, one digs while the other listens; they must be able to open a route and describe, without being told, that it changed what they heard. This is the question you set: is digging fun, useful and meaningful with two players.</li>
+</ol>
+
+<h2>7. Work order, and what I need from you</h2>
+<ol>
+<li>Wire <code>TerrainSync</code> into the game's cave (no player digging yet); re-run all suites.</li>
+<li>Dig tick, key, sound, blocked feedback; per-frame rebuild coalescing.</li>
+<li>Scripted dig test, two-peer test, creature and acoustics checks in the real game.</li>
+<li>Measure frame cost and the hard-rock fraction; tune.</li>
+<li>Tester package with a dig-enabled option in the start menu (off by default, so the validation build is unchanged).</li>
+</ol>
+<p><b>Decisions needed:</b> (a) accept horizontal and gently sloping tunnels only for milestone 1 (section 5), (b) tool power: soft rock diggable, hard rock never, (c) agree that implementation starts only after the human validation session, with the dig option off by default in the tester build.</p>
+<p class="small">Not proposed: collapse, cave-ins, stamina, a digging progression, generator changes. Architecture notes for the long-term intentions (digging forelimbs, gliding, home, generations) are not implemented and need nothing from this milestone beyond keeping creature height out of the 2D grid in the next phase.</p>
+</body></html>
