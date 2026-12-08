@@ -4,7 +4,7 @@ extends Control
 ## the test scripts and play_coop.ps1 behave as before.
 
 const MAIN := "res://scenes/main.tscn"
-const GAME_FLAGS := ["--host", "--join", "--terrain", "--sim", "--bot", "--net-test"]
+const GAME_FLAGS := ["--host", "--join", "--terrain", "--sim", "--bot", "--net-test", "--solo"]
 
 var _terrain: CheckBox
 var _seed: SpinBox

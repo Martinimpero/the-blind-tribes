@@ -12,7 +12,10 @@ New-Item -ItemType Directory -Force $pkg | Out-Null
 & $godot --headless --path $root --export-release "Windows Desktop" (Join-Path $pkg "TheBlindTribes.exe") | Out-Null
 Set-Content (Join-Path $pkg "Host.bat") "@echo off`r`nstart `"`" TheBlindTribes.exe -- --host" -Encoding ascii
 Set-Content (Join-Path $pkg "Join.bat") "@echo off`r`nset /p IP=Host IP address (127.0.0.1 if same PC): `r`nstart `"`" TheBlindTribes.exe -- --join=%IP%" -Encoding ascii
-Set-Content (Join-Path $pkg "Solo.bat") "@echo off`r`nstart `"`" TheBlindTribes.exe" -Encoding ascii
+Set-Content (Join-Path $pkg "Solo.bat") "@echo off`r`nstart `"`" TheBlindTribes.exe -- --solo" -Encoding ascii
+Set-Content (Join-Path $pkg "Menu.bat") "@echo off`r`nstart `"`" TheBlindTribes.exe" -Encoding ascii
+Set-Content (Join-Path $pkg "Host-Terrain.bat") "@echo off`r`nstart `"`" TheBlindTribes.exe -- --host --terrain=1" -Encoding ascii
+Set-Content (Join-Path $pkg "Join-Terrain.bat") "@echo off`r`nset /p IP=Host IP address (127.0.0.1 if same PC): `r`nstart `"`" TheBlindTribes.exe -- --join=%IP% --terrain=1" -Encoding ascii
 Copy-Item (Join-Path $root "docs\PLAYTEST.md") (Join-Path $pkg "README-PLAYTEST.txt")
 $zip = Join-Path $root "build\BlindTribes-Playtest.zip"
 Remove-Item $zip -Force -ErrorAction SilentlyContinue

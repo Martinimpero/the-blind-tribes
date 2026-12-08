@@ -8,7 +8,9 @@ Catch prey, bring **2 food** back to the start chamber, and keep both players al
 
 ## Setup, tester package (no Godot needed)
 
-Unzip `BlindTribes-Playtest.zip`. One player runs `Host.bat`; the other runs `Join.bat` and types the host's IP address (`127.0.0.1` if on the same PC). The host's PC must accept UDP port 24680 (allow it in the Windows firewall prompt; over the internet the host also needs that port forwarded). `Solo.bat` plays alone. This build has no dev labels, so skip the F3 step below.
+Unzip `BlindTribes-Playtest.zip`. The easiest way: run `TheBlindTribes.exe` (or `Menu.bat`). A start menu lets you choose the **handcrafted cave** or a **generated terrain cave** (tick the box and pick a seed), then **Play solo**, **Host a session**, or **Join** (type the host's IP address; `127.0.0.1` if on the same PC). When joining, use the same cave setting and seed as the host.
+
+Shortcuts without the menu: `Host.bat` / `Join.bat` (handcrafted cave) and `Host-Terrain.bat` / `Join-Terrain.bat` (generated cave, seed 1). The host's PC must accept UDP port 24680 (allow it in the Windows firewall prompt; over the internet the host also needs that port forwarded). `Solo.bat` plays alone on the handcrafted cave. This build has no dev labels, so skip the F3 step below. The generated cave is new and less tested: tell us what looks or feels wrong.
 
 ## Setup, from the project folder (developers)
 
