@@ -28,3 +28,13 @@ Decision: surface nets (organic, faster here). Marching cubes / dual contouring 
 - Not done: multiplayer sync of terrain edits (host would apply edits and send them reliably), predator/prey path-finding on the volume, sound and tremor propagation on the volume, a visual check by a person.
 - Try it: open `res://terrain/terrain_proto.tscn` (left click digs, right click digs hard rock, M mesher, R new seed).
 - Tests: `tests/run_terrain_test.ps1` (23 checks).
+
+## Multiplayer sync (`terrain/terrain_sync.gd`)
+Host authoritative; the network carries edits, not terrain. Seed + ordered edit log rebuild identical terrain on any peer.
+Client sends a dig *request* (reliable); host validates (client radius <= 2 m, power <= 2 so no hard-rock tool, inside the world,
+finite numbers, 8 edits/s token bucket, optional `reach_check(peer, pos)` hook for "is the player close enough") and broadcasts a numbered
+reliable edit; late join and gap recovery resend seed + log. Tested by `tests/run_terrain_net_test.ps1` (two processes, 100 ms and 0 ms):
+late join gets earlier edits, valid client dig round-trips, 4 kinds of abusive request rejected, a 40-dig flood is capped, and host and client
+volume checksums are identical after every edit and at the end.
+Not done: client-side prediction of its own dig (it appears after one round trip), the reach check is not wired to a player (no players in this scene),
+terrain is not yet in the playable game, creatures do not path over it, and no packet loss test (ENet reliable channel only).
