@@ -7,6 +7,7 @@ extends Node3D
 
 signal terrain_changed(aabb: AABB)
 
+const COLLISION_RELAX := true       # smooth the collision mesh only (see TerrainMesher.relax)
 const CHUNK := 16                     # cells per chunk edge
 
 var volume: TerrainVolume
@@ -106,7 +107,14 @@ func _build_chunk(c: Vector3i) -> void:
 	var mesh := st.commit()
 	mesh.surface_set_material(0, material)
 	entry["mi"].mesh = mesh
-	entry["col"].shape = mesh.create_trimesh_shape()
+	var cs := CHUNK * volume.voxel
+	var lo := Vector3(c) * cs
+	var col_tris := TerrainMesher.relax(tris, lo, lo + Vector3.ONE * cs, volume.voxel, 2, 0.5) if COLLISION_RELAX else tris
+	var cst := SurfaceTool.new()
+	cst.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v in col_tris:
+		cst.add_vertex(v)
+	entry["col"].shape = cst.commit().create_trimesh_shape()
 	entry["tris"] = tris.size() / 3
 
 func total_triangles() -> int:

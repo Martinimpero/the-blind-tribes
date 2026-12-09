@@ -59,6 +59,7 @@ var incapacitated: bool:
 
 var _pitch: float = 0.0
 var _cam_y: float = 0.0
+var _cam_xz: Vector2 = Vector2.ZERO
 var _prev_pos: Vector3 = Vector3.ZERO
 var _curr_pos: Vector3 = Vector3.ZERO
 var _capsule := CapsuleShape3D.new()
@@ -194,6 +195,14 @@ func _process(delta: float) -> void:
 		_cam_y = pos.y
 	_cam_y = lerpf(_cam_y, pos.y, 1.0 - exp(-delta / 0.07))
 	pos.y = _cam_y
+	# Sliding along lumpy rock also makes the body speed up and stall sideways. A very short
+	# horizontal damping hides that; it is short enough (about 0.2 m of lag at a full run) not to feel floaty.
+	var flat := Vector2(pos.x, pos.z)
+	if flat.distance_to(_cam_xz) > 0.6:
+		_cam_xz = flat
+	_cam_xz = _cam_xz.lerp(flat, 1.0 - exp(-delta / 0.04))
+	pos.x = _cam_xz.x
+	pos.z = _cam_xz.y
 	camera.global_transform = Transform3D(
 		Basis.from_euler(Vector3(_pitch, rotation.y, 0.0)), pos + Vector3.UP * _eye_height)
 

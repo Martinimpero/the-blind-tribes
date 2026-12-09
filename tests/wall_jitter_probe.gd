@@ -71,5 +71,16 @@ func _analyse() -> void:
 		if i > n / 2:
 			jit += (d - prev_d).length()
 		prev_d = d
+	# what the camera shows: same damping as player_controller._process, at the physics rate
+	var cf := Vector2(pos[n / 2].x, pos[n / 2].z)
+	var fprev := Vector2.ZERO
+	var fjit := 0.0
+	for i in range(n / 2 + 1, n):
+		var nf: Vector2 = cf.lerp(Vector2(pos[i].x, pos[i].z), 1.0 - exp(-(1.0 / 60.0) / 0.04))
+		var fd := nf - cf
+		fjit += (fd - fprev).length()
+		fprev = fd
+		cf = nf
+	report.append("yaw %2d  cam-accel-sum %.3f" % [yaw_i, fjit])
 	report.append("yaw %2d  moved %.3f m  y-range %.4f  reversals %d  accel-sum %.3f floor-flips %d" % [yaw_i, moved, ymax - ymin, flips, jit, floor_flips])
 	floor_flips = 0

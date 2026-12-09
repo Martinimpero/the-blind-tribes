@@ -55,6 +55,59 @@ static func surface_nets(vol: TerrainVolume, chunk: Vector3i, cs: int) -> Packed
 						out.append_array([p0, p1, p2, p0, p2, p3])
 	return out
 
+## Collision-only smoothing: the surface-nets facets of generated rock are lumpy (normals vary
+## 20-55 degrees between neighbours), which makes a sliding body stutter and flickers floor
+## contact. Relaxes each vertex toward the mean of its neighbours. Vertices within one voxel of
+## the chunk bounds stay fixed so neighbouring chunks still meet without cracks. The visible
+## mesh is not touched; the difference is a few centimetres.
+static func relax(tris: PackedVector3Array, lo: Vector3, hi: Vector3, band: float, iters: int, f: float) -> PackedVector3Array:
+	var ids := {}
+	var pos: Array[Vector3] = []
+	var idx := PackedInt32Array()
+	idx.resize(tris.size())
+	for i in tris.size():
+		var key := Vector3i((tris[i] * 1000.0).round())
+		var id: int = ids.get(key, -1)
+		if id < 0:
+			id = pos.size()
+			ids[key] = id
+			pos.append(tris[i])
+		idx[i] = id
+	var nb: Array = []
+	nb.resize(pos.size())
+	for i in pos.size():
+		nb[i] = []
+	for t in range(0, idx.size(), 3):
+		for k in 3:
+			var a := idx[t + k]
+			var b := idx[t + (k + 1) % 3]
+			if not (nb[a] as Array).has(b):
+				(nb[a] as Array).append(b)
+			if not (nb[b] as Array).has(a):
+				(nb[b] as Array).append(a)
+	var fixed := PackedByteArray()
+	fixed.resize(pos.size())
+	for i in pos.size():
+		var p := pos[i]
+		if p.x < lo.x + band or p.y < lo.y + band or p.z < lo.z + band 				or p.x > hi.x - band or p.y > hi.y - band or p.z > hi.z - band:
+			fixed[i] = 1
+	for _it in iters:
+		var nxt: Array[Vector3] = pos.duplicate()
+		for i in pos.size():
+			if fixed[i] == 1 or (nb[i] as Array).is_empty():
+				continue
+			var m := Vector3.ZERO
+			for j in nb[i]:
+				m += pos[j]
+			m /= float((nb[i] as Array).size())
+			nxt[i] = pos[i].lerp(m, f)
+		pos = nxt
+	var out := PackedVector3Array()
+	out.resize(tris.size())
+	for i in tris.size():
+		out[i] = pos[idx[i]]
+	return out
+
 static func _cell_vertex(vol: TerrainVolume, c: Vector3i, cache: Dictionary) -> Vector3:
 	if cache.has(c):
 		return cache[c]
