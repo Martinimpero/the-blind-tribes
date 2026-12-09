@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>THE BLIND TRIBES - Prototype status report no. 6</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.42; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 8mm 0 2mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+</style>
+<style>
+.tag { display:inline-block; font-size:8pt; font-weight:700; padding:0 1.6mm; border-radius:1mm; color:#fff; }
+.t-new { background:#a65b00; } .t-ok { background:#14793a; } .t-chg { background:#1f5fa8; } .t-rev { background:#b3261e; }
+td.c { text-align:center; white-space:nowrap; }
+</style>
+<body>
+<h1>THE BLIND TRIBES</h1>
+<div class="sub">Prototype status report no. 6 for the lead developer &middot; Godot 4.7.2 &middot; report date 2026-12-09 &middot; where we are, the direction after the owner's plan review, and a roadmap for your approval</div>
+
+<h2>1. Summary</h2>
+<div class="box">
+<b>Where we are.</b> Release <code>alpha-demo-0.2.1</code> has a start menu, a handcrafted cave and a generated cave, the full hunt loop for two players, and a camera that no longer jitters on bumpy terrain floors. All automated suites pass. No two humans have played yet.<br><br>
+<b>What changed.</b> After your last review the owner went through the whole development plan item by item (a 40-item decision sheet) and decided the direction. Most of it confirms what we had. <b>Several decisions reverse or relax constraints you set</b>: no slope limit on digging, retiring the handcrafted cave, growing the generator now, and not gating digging on a human session. They are listed in section 4 and need your explicit ok.<br><br>
+<b>What I ask of you.</b> Approve or object to the revised roadmap in section 6 and to the six items in section 7. Nothing below has been built beyond what was already reported; digging is still not started.
+</div>
+
+<h2>2. What we have today</h2>
+<table>
+<tr><th style="width:22%">Area</th><th>State</th></tr>
+<tr><td>Release</td><td><code>alpha-demo-0.2.1</code>: start menu (solo, host, join, terrain option and seed), tester zip with launchers and handout.</td></tr>
+<tr><td>Core loop</td><td>Three prey, one quiet ambush predator, carcass carry and push (crawl tunnel on the handcrafted cave), injury / downed (60 s bleed-out) / revive (4 s hold), win by delivering 2 food, lose when both are dead.</td></tr>
+<tr><td>Caves</td><td>Handcrafted cave (baseline) and a generated cave from a seed (seed 1 is the reference; seeds 1 to 3 bot-verified). Generator unchanged since report no. 4.</td></tr>
+<tr><td>Multiplayer</td><td>Host and guest, host-authoritative rules, 20 Hz snapshots, tested at a simulated 100 ms latency. No lobby; the guest joins a world already running.</td></tr>
+<tr><td>Terrain stack</td><td>Signed-distance rock grid with material hardness, mesh and collision rebuild, 3D navigation graph, sound propagation, and an edit-sync module with checksums. Carving works in tests. <b>The sync module is not yet connected to the playable game</b>, and creatures still move on a flat 2D grid.</td></tr>
+<tr><td>Camera</td><td>Fixed this cycle. A headless probe showed the player's floor contact flickering on the generated cave's lumpy floor (22 on/off flips in one 4 s run, up to 16 cm of vertical bobbing). I damped the eye height and lengthened the floor snap. The owner confirms it looks smooth. A smaller sideways speed dip when sliding over rock facets remains and is not noticeable.</td></tr>
+<tr><td>Tests</td><td>Solo suite 85/85, terrain suite 53/53, two-process network test and terrain-sync test pass. Bot sessions: handcrafted won (215 s, 261 s), generated seed 1 won (144 s to 330 s across runs; timing varies).</td></tr>
+<tr><td>Owner's own play impressions</td><td>The sound cues are too loud, "even the predator steps leave me deaf". The contour lines on the generated cave are too many. Both feed the plan below.</td></tr>
+<tr><td>Not built</td><td>Lobby, end flow and menu return, pause, settings, digging, shared creature base, creatures on the 3D graph.</td></tr>
+<tr><td>Not done</td><td>Any human session. All evidence so far is from bots and measurements.</td></tr>
+</table>
+
+<h2>3. How the direction was set</h2>
+<p>A fillable decision sheet with 40 items in seven sections (direction, session flow, digging, entities, perception, quality, roadmap). Each item had a proposal, the reasons, the alternatives and a size and risk note. The owner answered every item: <b>26 approved, 12 changed, 2 denied</b>, and approved the whole plan after the changes are applied. The two free-text boxes were left empty, and the question about the distribution platform (item B8) was not answered. The filled sheet is kept in the repository as the record of decisions.</p>
+
+<h2>4. The direction after the owner's review</h2>
+<h3>4.1 Decisions that reverse or relax constraints you set (your ok needed)</h3>
+<table>
+<tr><th style="width:3%"></th><th style="width:30%">Owner's decision</th><th>What it replaces and what it implies</th></tr>
+<tr><td><span class="tag t-rev">R1</span></td><td><b>No limit on tunnel inclination.</b> The only movement restriction is no free flight; crawling, creeping, climbing walls, walking on ceilings and gliding are all accepted. Players may dig up or down.</td><td>Replaces the approved &plusmn;15&deg; tunnel limit, and with it the idea that digging only needs ordinary walking. The player controller assumes a floor and gravity; steep tunnels need steep-surface movement, and wall or ceiling walking changes gravity, the camera and the collision capsule. This is a new movement system, not a tweak. In one test, raising the floor angle to 60&deg; in the existing controller made the generated-cave bot session time out. See 5.1.</td></tr>
+<tr><td><span class="tag t-rev">R2</span></td><td><b>Cave-ins and other events</b> are a wanted future direction. Digging should take a while and make noise.</td><td>You excluded cave-ins from this milestone. I am not proposing to build them now; I am asking whether they may be planned for a later milestone. Digging taking time and being noisy is already in the plan.</td></tr>
+<tr><td><span class="tag t-rev">R3</span></td><td><b>Remove the handcrafted cave completely.</b></td><td>It was your validation baseline and is the cave the 85-check solo suite, the bot sessions and the crawl-tunnel tutorial are built on. Removal means porting the tests and bots to the generated cave and losing the baseline before any human has seen it. See 5.2.</td></tr>
+<tr><td><span class="tag t-rev">R4</span></td><td><b>Expand the generator now:</b> more map variety, water, bigger caves, no waiting for human testing.</td><td>You asked us not to expand the generator before validation. Bigger caves stress the navigation grid, mesh rebuild and performance; water is a new material with sound and movement consequences that need defining. See 5.3.</td></tr>
+<tr><td><span class="tag t-rev">R5</span></td><td><b>Human testing happens when the owner requests it</b>, not at a fixed point.</td><td>You asked for implementation of digging only after validation. This lets digging proceed first. I keep the automated suites and bot sessions as the gate in between, and recommend one human session at the end of the Session Flow milestone, but I will not schedule it.</td></tr>
+</table>
+
+<h3>4.2 Design and scope changes inside the approved direction</h3>
+<table>
+<tr><th style="width:3%"></th><th style="width:30%">Owner's decision</th><th>Effect</th></tr>
+<tr><td><span class="tag t-chg">C</span></td><td>Digging controls: <b>Q</b> sonar click, <b>E</b> long sonar click, <b>left mouse</b> digs when near terrain and otherwise melee attacks, <b>right mouse</b> is the lunge.</td><td>Replaces left mouse click, right mouse call, Q dodge, E interact and Space pounce (the long sonar click presumably takes over the call). Interactions currently on E (pick up, push, revive) and the dodge need a new home. Needs a control map proposal before coding.</td></tr>
+<tr><td><span class="tag t-chg">C</span></td><td><b>2 to 4 players</b> (was exactly 2).</td><td>Lobby with up to four slots; balance (food goal, predator, rescue), sound and pulse budget and network load are tuned for two today.</td></tr>
+<tr><td><span class="tag t-chg">C</span></td><td><b>Player colours</b>, chosen in the main menu and the lobby; each player's sounds and map UI take that colour.</td><td>Small, but touches the sound visuals and the map overlay.</td></tr>
+<tr><td><span class="tag t-chg">C</span></td><td><b>Dead players become ghosts</b>: they see the map as if not blind, cannot pass through walls, see allied players but no creatures.</td><td>Needs a second, full-visibility render mode for ghosts; replaces my cheaper black-screen proposal.</td></tr>
+<tr><td><span class="tag t-chg">C</span></td><td><b>Tunnels usable by other creatures; limit is body size only.</b> Big creatures cannot use player tunnels; some big creature may dig its own.</td><td>Confirms creatures move on the 3D navigation graph with a size test. A burrowing creature stops being "someday" and becomes a planned entity.</td></tr>
+<tr><td><span class="tag t-chg">C</span></td><td><b>Prey respawn.</b></td><td>Needs a respawn rule (rate, distance from players, cap) so food does not become unlimited.</td></tr>
+<tr><td><span class="tag t-chg">C</span></td><td><b>Permanent faded outlines</b> for explored areas (a map memory), with fewer lines than now. Old areas fade but do not vanish; changes in them are not shown until re-explored.</td><td>New perception system: per-player memory of what was seen. Interacts with digging (tunnels dug after you left are unknown to your memory), which is the intended effect.</td></tr>
+<tr><td><span class="tag t-chg">C</span></td><td><b>Audio overhaul:</b> more natural sounds, bat-like or clicker-like sonar sounds for the player; the predator's footsteps and the cues are currently too loud.</td><td>A quick loudness pass is cheap; a new sound set needs an asset decision (see question Q4).</td></tr>
+</table>
+
+<h3>4.3 Confirmed as proposed</h3>
+<p>Session Flow milestone (lobby with host options and ready state, end rules and end screen with a way back, pause overlay, settings), win and lose rules, shared Creature base with data-driven entity types, edit sync wired for both players with digging off by default and a lobby toggle, material hardness rules (hard rock is never dug), digging noise and ground vibration, no second predator yet, session-only edits, performance budget (no frame above 25 ms while digging), tests as the release gate, one PDF report per milestone.</p>
+
+<h2>5. Consequences I want you to see</h2>
+<h3>5.1 Steep and surface movement is the largest new item</h3>
+<p>The player body is a standard walking character: it follows a floor, falls under gravity, and treats surfaces steeper than 40&deg; as walls. Unlimited dig inclination plus climbing, ceiling walking and gliding means: a configurable up-vector for the camera and the body, collision on any surface orientation, movement networking that sends orientation, new sound and ground-sense rules (what is "ground" on a ceiling), and creatures that can use the same surfaces or deliberately cannot. I have not built a prototype and cannot promise it is cheap. <b>Proposal:</b> split it into two steps. Step A, with digging: any-angle digging, and players can climb steep surfaces up to a configurable angle without gravity changes (this already lifts the practical dig limit). Step B, its own milestone with its own short proposal to you: wall and ceiling walking and gliding.</p>
+<h3>5.2 Removing the handcrafted cave</h3>
+<p>Doable, but it is a task, not a deletion: the solo suite, the bot logic (which contains handcrafted-specific carcass steering) and the tutorial landmarks (crawl tunnel, start chamber) need equivalents on the generated cave. I would do it right after Session Flow so the lobby never offers a cave we are about to drop, and keep it in git history. The cost is that the baseline you wanted for validation disappears; the first human session would then be on the generated cave only.</p>
+<h3>5.3 Bigger caves and water</h3>
+<p>The navigation grid for creatures is currently 100&times;100 cells of 0.5 m (50 m across). A bigger cave needs a larger or chunked grid, rebuild and path-finding budgets, and a spawn and objective layout that scales. Water has no definition yet: swimming, sound muffling, currents? I propose to define it in one short paragraph before building (question Q3).</p>
+<h3>5.4 More players, ghosts and memory</h3>
+<p>Each is individually moderate but all three multiply the per-player work (perception, sound, snapshots). I would build them in the order: players and colours, ghosts, map memory, and re-measure frame time and network load after each.</p>
+
+<h2>6. Roadmap proposal</h2>
+<p class="small">Sizes: S about a day, M several days, L a week or more. They are estimates to compare steps, not promises. Every step ends with the existing suites and both bot sessions passing, a short PDF report to you, and a tagged release.</p>
+<table>
+<tr><th style="width:6%">Step</th><th style="width:34%">Contents</th><th style="width:6%">Size</th><th style="width:20%">Depends on</th><th>Why here</th></tr>
+<tr><td><b>M0</b></td><td>Audio comfort pass: master loudness and limiter, predator footstep level, softer cues, volume setting.</td><td class="c">S</td><td>nothing</td><td>The owner finds the current sound painful; it also affects every later test.</td></tr>
+<tr><td><b>M1</b></td><td>Session Flow: session-state split from the HUD; lobby with 2 to 4 slots, names, colours, host options and ready state; end screen with back to lobby and menu; disconnect rules; ghost mode for dead players; pause overlay; settings.</td><td class="c">L</td><td>M0 optional</td><td>Makes every later step testable without restarting the program.</td></tr>
+<tr><td><b>M1b</b></td><td>Retire the handcrafted cave: port solo tests and bots to the generated cave, remove the cave class and its menu entry.</td><td class="c">M</td><td>M1</td><td>After the lobby exists, so no cave choice is offered that we remove; <b>needs your ok (R3)</b>.</td></tr>
+<tr><td><b>M2</b></td><td>Digging foundations: shared Creature base and data files; creatures on the 3D navigation graph with a size test; edit sync wired for both players; test that a real player capsule, camera and crawl fit a 0.9 m tunnel at several inclinations.</td><td class="c">L</td><td>M1</td><td>Invisible plumbing that digging needs; creatures are touched once.</td></tr>
+<tr><td><b>M3</b></td><td>Digging v1: new control map; claw digging in any direction, taking time and noise by material; hard rock refuses; particles, scrape sounds, ground vibration; lobby toggle (off by default); players climb steep surfaces up to a set angle (step A of 5.1).</td><td class="c">L</td><td>M2, <b>R1, R5</b></td><td>The core mechanic. Performance budget and two-peer digging test are its gate.</td></tr>
+<tr><td><b>M4</b></td><td>Perception and audio: permanent faded outlines (map memory) with fewer lines; new sonar and creature sound set.</td><td class="c">L</td><td>M3 (memory must handle edits)</td><td>The two things the owner liked least in play, built once digging exists to design against.</td></tr>
+<tr><td><b>M5</b></td><td>World variety: generator growth (more variety, water, bigger caves); prey respawn rule; ambient fauna; throwable stones; first burrowing big creature.</td><td class="c">L</td><td>M3, <b>R4</b>, Q3</td><td>Content built on a stable digging and creature base.</td></tr>
+<tr><td><b>M6</b></td><td>Surface movement (wall and ceiling walking, gliding): short proposal to you first, then build.</td><td class="c">L+</td><td>M3, <b>R1</b></td><td>Largest unknown; deliberately last and separate.</td></tr>
+<tr><td>Not scheduled</td><td>Cave-ins and events; second predator; back-filling; relay for online play.</td><td class="c">&ndash;</td><td>your ruling on R2</td><td>Wait for evidence from play.</td></tr>
+</table>
+<p><b>Human sessions</b> happen when the owner asks. My recommendation is one after M1b (flow plus generated cave) and one after M3 (digging), because those are the first two points where a tester can learn something we cannot learn from bots.</p>
+
+<h2>7. Decisions requested</h2>
+<table>
+<tr><th style="width:5%">#</th><th>Decision</th><th style="width:20%">Your answer</th></tr>
+<tr><td>1</td><td>R1: lift the &plusmn;15&deg; limit and allow dig in any direction, with steep-surface climbing in M3 and wall or ceiling walking and gliding as a separate later milestone (M6).</td><td>approve / object</td></tr>
+<tr><td>2</td><td>R3: retire the handcrafted cave (M1b), accepting that the validation baseline is gone.</td><td>approve / object</td></tr>
+<tr><td>3</td><td>R4: grow the generator (variety, water, bigger caves) in M5 rather than waiting for human testing.</td><td>approve / object</td></tr>
+<tr><td>4</td><td>R5: digging may be built before a human session; the automated suites and bots remain the gate.</td><td>approve / object</td></tr>
+<tr><td>5</td><td>R2: cave-ins stay out of every scheduled step and may be proposed later for your approval.</td><td>approve / object</td></tr>
+<tr><td>6</td><td>The roadmap order in section 6 (M0 to M6).</td><td>approve / change</td></tr>
+</table>
+
+<h2>8. Questions</h2>
+<ol>
+<li><b>Q1. Control map.</b> With Q, E, left and right mouse reassigned, where do pick up, push food, revive and tribe calls go? I propose F for interact (pick up, push, revive), keeping Z and X for tribe calls and C for crawl. Do you want to review a one-page control map before M3?</li>
+<li><b>Q2. Wall and ceiling walking and gliding.</b> Does gliding mean slowing a fall, or lateral flight? Can every surface be walked on, or only certain materials? These must be defined before M6.</li>
+<li><b>Q3. Water.</b> What should it do: block movement, slow it, muffle sound, drown, be swum? One paragraph of intent is enough.</li>
+<li><b>Q4. Audio source.</b> Generated in code, recorded or licensed sound libraries, or a commissioned sound designer? The decision changes M4's cost and timeline.</li>
+<li><b>Q5. Distribution platform</b> (itch.io, Steam, private testers only). Not answered on the sheet; it determines whether an online relay is needed.</li>
+<li><b>Q6. Prey respawn rule.</b> Any preference on rate and cap, or shall I propose one and tune it from play?</li>
+<li><b>Q7. The 0.9 m tunnel check.</b> You asked for a real-capsule test. With unlimited inclination I plan to test it at several angles. Is that the right gate?</li>
+<li><b>Q8. Player count in the first human session.</b> The tester package is two players; should 3 to 4 players be part of any test, or stay a build-time feature until later?</li>
+</ol>
+
+<h2>9. Open items</h2>
+<ul>
+<li>No human has played. All results are from bots and measurements.</li>
+<li>The bot carcass-steering assist for humans was not added; we wait to see if human testers hit that jam.</li>
+<li>Sideways speed dips on lumpy rock remain; invisible to the owner today.</li>
+<li>The plan's two free-text boxes (anything missed, anything to cut, vision notes) are empty; further direction may follow.</li>
+</ul>
+</body></html>
