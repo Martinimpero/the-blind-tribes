@@ -1,5 +1,5 @@
 extends Control
-## Makeshift start menu: pick the cave (handcrafted or generated terrain), then play solo,
+## Makeshift start menu: play on the generated cave (F3 reveals the developer switch for the handcrafted reference cave), then solo,
 ## host or join, without the command line. Any game command-line flag skips the menu, so
 ## the test scripts and play_coop.ps1 behave as before.
 
@@ -21,6 +21,10 @@ func _ready() -> void:
 				return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_build()
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if _terrain != null and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+		_terrain.visible = not _terrain.visible
 
 func _row(parent: Control, label: String, field: Control) -> void:
 	var h := HBoxContainer.new()
@@ -57,7 +61,9 @@ func _build() -> void:
 	box.add_child(title)
 
 	_terrain = CheckBox.new()
-	_terrain.text = "Generated terrain cave (off = handcrafted cave)"
+	_terrain.text = "Generated cave (untick = handcrafted reference cave)"
+	_terrain.button_pressed = true
+	_terrain.visible = false  # handcrafted cave is a developer test map: F3 reveals this switch
 	box.add_child(_terrain)
 	_seed = SpinBox.new()
 	_seed.min_value = 0
@@ -81,7 +87,7 @@ func _build() -> void:
 	_ip = LineEdit.new()
 	_ip.text = "127.0.0.1"
 	_row(box, "Host address", _ip)
-	_button(box, "Join (uses the host's cave: set the same terrain setting and seed)", func() -> void: _go("join"))
+	_button(box, "Join (use the same seed as the host)", func() -> void: _go("join"))
 	var audio := preload("res://scripts/audio_panel.gd").new()
 	audio.visible = false
 	_button(box, "Audio settings", func() -> void:
