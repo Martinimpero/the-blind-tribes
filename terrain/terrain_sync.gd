@@ -144,12 +144,16 @@ func _host_accept(sender: int, kind: String, a: Vector3, b: Vector3, radius: flo
 			if NetSession.has_remote_peer():
 				_h_dig.rpc(seq, kind, a, b, radius, power))
 
+var last_apply_ms: float = 0.0   # profiling: the whole cost of the latest edit on this peer
+
 func _apply(kind: String, a: Vector3, b: Vector3, radius: float, power: int) -> void:
+	var t0 := Time.get_ticks_usec()
 	if kind == "sphere":
 		world.dig_sphere(a, radius, power)
 	else:
 		world.dig_capsule(a, b, radius, power)
 	edit_log.append([kind, a, b, radius, power])
+	last_apply_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	edit_applied.emit(edit_log.size())
 
 # ---- host -> client -----------------------------------------------------------------------------

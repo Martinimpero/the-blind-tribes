@@ -20,6 +20,10 @@ var chunks: Dictionary = {}           # Vector3i -> {"body": StaticBody3D, "mi":
 var dirty: Dictionary = {}            # Vector3i -> true
 var last_rebuild_ms: float = 0.0
 var last_rebuilt_chunks: int = 0
+## Cost breakdown of the latest edit (ms), for profiling: carve (volume), mesher (surface nets),
+## mesh (SurfaceTool + normals), relax (collision smoothing), col (trimesh shape), listeners
+## (everything connected to terrain_changed: navigation, acoustics, ...). Cheap: a few clock reads.
+var prof := {"carve": 0.0, "mesher": 0.0, "mesh": 0.0, "relax": 0.0, "col": 0.0, "listeners": 0.0}
 
 func setup(vol: TerrainVolume) -> void:
 	volume = vol
@@ -52,7 +56,9 @@ func dig_sphere(center: Vector3, radius: float, power: int = 2, rebuild_now: boo
 	return _after_edit(r, rebuild_now)
 
 func dig_capsule(a: Vector3, b: Vector3, radius: float, power: int = 2, rebuild_now: bool = true) -> int:
+	var t0 := Time.get_ticks_usec()
 	var r: Dictionary = volume.carve_capsule(a, b, radius, power)
+	prof["carve"] = (Time.get_ticks_usec() - t0) / 1000.0
 	return _after_edit(r, rebuild_now)
 
 func _after_edit(r: Dictionary, rebuild_now: bool) -> int:
@@ -68,7 +74,9 @@ func _after_edit(r: Dictionary, rebuild_now: bool) -> int:
 				dug_mask[Vector3i(x, y, z)] = true
 	if rebuild_now:
 		rebuild_dirty()
+	var t1 := Time.get_ticks_usec()
 	terrain_changed.emit(box)
+	prof["listeners"] = (Time.get_ticks_usec() - t1) / 1000.0
 	return r["changed"]
 
 ## A changed sample touches the cells around it, which belong to the chunks that own those
@@ -87,6 +95,8 @@ func mark_dirty(box: AABB, by_edit: bool = false) -> void:
 func rebuild_dirty() -> void:
 	var t0 := Time.get_ticks_usec()
 	var n := 0
+	for k in ["mesher", "mesh", "relax", "col"]:
+		prof[k] = 0.0
 	for c in dirty.keys():
 		_build_chunk(c)
 		n += 1
@@ -100,7 +110,9 @@ func triangles_of(chunk: Vector3i) -> PackedVector3Array:
 	return TerrainMesher.surface_nets(volume, chunk, CHUNK)
 
 func _build_chunk(c: Vector3i) -> void:
+	var tp := Time.get_ticks_usec()
 	var tris := triangles_of(c)
+	prof["mesher"] += (Time.get_ticks_usec() - tp) / 1000.0
 	var entry: Dictionary = chunks.get(c, {})
 	if tris.is_empty():
 		if not entry.is_empty():
@@ -117,6 +129,7 @@ func _build_chunk(c: Vector3i) -> void:
 		add_child(body)
 		entry = {"body": body, "mi": mi, "col": col, "tris": 0}
 		chunks[c] = entry
+	tp = Time.get_ticks_usec()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for v in tris:
@@ -125,14 +138,19 @@ func _build_chunk(c: Vector3i) -> void:
 	var mesh := st.commit()
 	mesh.surface_set_material(0, material)
 	entry["mi"].mesh = mesh
+	prof["mesh"] += (Time.get_ticks_usec() - tp) / 1000.0
+	tp = Time.get_ticks_usec()
 	var cs := CHUNK * volume.voxel
 	var lo := Vector3(c) * cs
 	var col_tris := TerrainMesher.relax(tris, lo, lo + Vector3.ONE * cs, volume.voxel, 2, 0.5) if COLLISION_RELAX and not dug.has(c) else tris
+	prof["relax"] += (Time.get_ticks_usec() - tp) / 1000.0
+	tp = Time.get_ticks_usec()
 	var cst := SurfaceTool.new()
 	cst.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for v in col_tris:
 		cst.add_vertex(v)
 	entry["col"].shape = cst.commit().create_trimesh_shape()
+	prof["col"] += (Time.get_ticks_usec() - tp) / 1000.0
 	entry["tris"] = tris.size() / 3
 
 func total_triangles() -> int:

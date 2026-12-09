@@ -153,10 +153,12 @@ func _client() -> void:
 				ts().request_dig("sphere", far, far, 0.8, 1)
 				var near: Vector3 = c._local(pl.global_position) + Vector3(0, 0.8, 0)
 				ts().request_dig("sphere", near, near, 0.8, 1)
+				set_meta("req_ms", Time.get_ticks_msec())
 				next(5)
 		5:
 			if ts().edit_log.size() >= 2:
 				ok(ts().edit_log.size() == 2, "guest received exactly the accepted edits (%d)" % ts().edit_log.size())
+				print("TGTEST info guest: own dig visible after %d ms (request to applied, localhost); apply cost on the guest %.1f ms %s" % [Time.get_ticks_msec() - int(get_meta("req_ms")), ts().last_apply_ms, str(_cave().terrain.prof)])
 				next(6)
 		6:
 			if t > 2.0:
