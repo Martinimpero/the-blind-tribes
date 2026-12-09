@@ -23,7 +23,7 @@ uniform float near_radius = 1.5;
 uniform float near_opacity = 0.15;
 uniform float edge_threshold = 0.03;
 uniform float contour = 0.0; // >0: sonar contour rings so smooth (generated) rock shows its shape
-uniform float contour_spacing = 0.6;
+uniform float contour_spacing = 1.2;
 uniform vec3 line_color : source_color = vec3(0.75, 0.88, 1.0);
 uniform vec3 ping_color : source_color = vec3(0.55, 0.85, 1.0);
 

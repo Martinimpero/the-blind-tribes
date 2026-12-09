@@ -56,7 +56,7 @@ func setup(p_camera: Camera3D, p_cave: Node3D, p_player: Node3D) -> void:
 	_mat.set_shader_parameter("vis_tex", _vis_tex)
 	_mat.set_shader_parameter("grid_origin", Vector2(cave.X0, cave.Z0))
 	_mat.set_shader_parameter("grid_size", Vector2(cave.GW * cave.CELL, cave.GH * cave.CELL))
-	_mat.set_shader_parameter("contour", 0.8 if cave.has_method("is_terrain") and cave.is_terrain() else 0.0)
+	_mat.set_shader_parameter("contour", 0.4 if cave.has_method("is_terrain") and cave.is_terrain() else 0.0)
 	_mat.set_shader_parameter("near_radius", T.nearfield_radius)
 	_mat.set_shader_parameter("near_opacity", T.nearfield_opacity)
 	_mat.set_shader_parameter("edge_threshold", T.edge_threshold)

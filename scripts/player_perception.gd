@@ -89,7 +89,7 @@ func _own_feedback(ev) -> void:
 	var db := -6.0
 	if ev.type == SE.Type.STEP:
 		db = -20.0
-	p.volume_db = db
+	p.volume_db = db + AudioPrefs.db_for(AudioPrefs.category_of(ev.type))
 	p.finished.connect(p.queue_free)
 	add_child(p)
 	p.play()
@@ -120,7 +120,9 @@ func _play_air(ev, s: float, dir: Vector3, occluded: bool) -> void:
 	var p := AudioStreamPlayer3D.new()
 	p.stream = SoundBank.stream_for(ev)
 	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
-	p.volume_db = linear_to_db(clampf(sqrt(s), 0.05, 1.0))
+	p.volume_db = linear_to_db(clampf(sqrt(s), 0.05, 1.0)) + AudioPrefs.db_for(AudioPrefs.category_of(ev.type))
+	if ev.type == SE.Type.STEP and ev.faction == SE.Faction.PREDATOR:
+		p.volume_db -= 4.0  # M0: heavy steps were fatiguing; still clearly audible when close
 	p.bus = OCCLUDED_BUS if occluded else "Master"
 	p.finished.connect(p.queue_free)
 	add_child(p)
@@ -131,7 +133,7 @@ func _play_air(ev, s: float, dir: Vector3, occluded: bool) -> void:
 func _play_rumble(s: float) -> void:
 	var p := AudioStreamPlayer.new()
 	p.stream = SoundBank.get_stream("rumble")
-	p.volume_db = linear_to_db(clampf(s * 0.8, 0.02, 1.0))
+	p.volume_db = linear_to_db(clampf(s * 0.8, 0.02, 1.0)) + AudioPrefs.db_for("rumble")
 	p.finished.connect(p.queue_free)
 	add_child(p)
 	p.play()

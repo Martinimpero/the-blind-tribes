@@ -1,0 +1,65 @@
+extends Node
+## Player audio comfort settings (M0): a master volume plus one volume per sound category,
+## saved to user://audio.cfg. Categories are applied when a sound is created, so the
+## sensory logic (who hears what, how far) is untouched; only loudness changes.
+
+const PATH := "user://audio.cfg"
+## key -> [label, default linear volume]
+const CATEGORIES := {
+	"master": ["Master", 0.7],
+	"steps": ["Footsteps", 0.6],
+	"voices": ["Calls, growls, chirps", 0.7],
+	"sonar": ["Sonar clicks (your own)", 0.7],
+	"ambience": ["Ambience (drips, stream)", 0.7],
+	"rumble": ["Ground rumble", 0.5],
+}
+
+var _vol: Dictionary = {}
+
+func _ready() -> void:
+	for k in CATEGORIES:
+		_vol[k] = CATEGORIES[k][1]
+	var cf := ConfigFile.new()
+	if cf.load(PATH) == OK:
+		for k in CATEGORIES:
+			_vol[k] = clampf(float(cf.get_value("audio", k, _vol[k])), 0.0, 1.0)
+	_apply_master()
+
+func get_volume(key: String) -> float:
+	return _vol.get(key, 1.0)
+
+func set_volume(key: String, v: float) -> void:
+	_vol[key] = clampf(v, 0.0, 1.0)
+	if key == "master":
+		_apply_master()
+
+func reset_defaults() -> void:
+	for k in CATEGORIES:
+		_vol[k] = CATEGORIES[k][1]
+	_apply_master()
+
+func save() -> void:
+	var cf := ConfigFile.new()
+	for k in CATEGORIES:
+		cf.set_value("audio", k, _vol[k])
+	cf.save(PATH)
+
+func _apply_master() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(_vol["master"], 0.0001)))
+	AudioServer.set_bus_mute(0, _vol["master"] <= 0.001)
+
+## Category of a sensory event (see sensory_event.gd Type).
+static func category_of(ev_type: int) -> String:
+	match ev_type:
+		0, 1, 2, 3, 4, 9:  # STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, DODGE
+			return "steps"
+		5:  # CLICK
+			return "sonar"
+		15:  # AMBIENT
+			return "ambience"
+		_:
+			return "voices"
+
+## dB offset for a category volume (linear 0..1 slider).
+func db_for(key: String) -> float:
+	return linear_to_db(maxf(get_volume(key), 0.0001))

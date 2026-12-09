@@ -82,6 +82,14 @@ func _build() -> void:
 	_ip.text = "127.0.0.1"
 	_row(box, "Host address", _ip)
 	_button(box, "Join (uses the host's cave: set the same terrain setting and seed)", func() -> void: _go("join"))
+	var audio := preload("res://scripts/audio_panel.gd").new()
+	audio.visible = false
+	_button(box, "Audio settings", func() -> void:
+		if audio.visible:
+			audio.close_panel()
+		else:
+			audio.visible = true)
+	box.add_child(audio)
 	_button(box, "Quit", func() -> void: get_tree().quit())
 	_status = Label.new()
 	_status.modulate = Color(1, 0.6, 0.5)

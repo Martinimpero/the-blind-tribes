@@ -24,6 +24,7 @@ NetSession="*res://autoload/net_session.gd"
 SensoryBus="*res://autoload/sensory_bus.gd"
 NetSync="*res://autoload/net_sync.gd"
 TremorGraph="*res://autoload/tremor_graph.gd"
+AudioPrefs="*res://autoload/audio_prefs.gd"
 
 [display]
 

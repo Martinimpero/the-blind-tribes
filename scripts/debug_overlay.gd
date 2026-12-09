@@ -27,6 +27,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if event.keycode == KEY_F3:
 		DevLabels.toggle(get_tree())
+	elif event.keycode == KEY_F4:
+		_toggle_audio_panel()
 	elif event.keycode == KEY_F2:
 		_label.visible = not _label.visible
 	elif event.keycode == KEY_F1 and OS.is_debug_build():
@@ -35,6 +37,22 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color.WHITE
 		env.ambient_light_energy = 1.0 if _fullbright else 0.0
+
+var _audio_panel: Control
+
+## F4: audio sliders in game (works in release builds too).
+func _toggle_audio_panel() -> void:
+	if _audio_panel == null:
+		_audio_panel = preload("res://scripts/audio_panel.gd").new()
+		_audio_panel.position = Vector2(12, 60)
+		_audio_panel.visible = false
+		add_child(_audio_panel)
+	if _audio_panel.visible:
+		_audio_panel.close_panel()
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		_audio_panel.visible = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 var _worst_ms := 0.0
 var _worst_shown := 0.0
