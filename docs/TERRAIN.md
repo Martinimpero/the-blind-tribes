@@ -127,3 +127,11 @@ No digging input exists; this is plumbing and measurements, behind the generated
   Reading: a level tunnel needs radius >= 0.55 (crawling alone: 0.45). Climbing needs a wider tunnel the steeper it is (0.7 up to 10 deg, 0.85 up to 20 deg) and
   a plain round tunnel cannot be climbed at 30 deg at all: its floor is a V trough, so the sideways tilt adds to the slope and exceeds the controller's 40 deg floor limit.
   So steep excavation needs a flatter dug floor profile or a real climbing mode (the planned steep-surface traversal), not just a bigger radius.
+
+## M4: digging (first version, 2026-12-09)
+Hold **F** (placeholder key, see the control map pending with the lead; the owner's C2 answer wants left mouse near terrain) to claw at rock where you look, any direction.
+- A bite is a capsule from the body to the surface point (so digging up or down leaves a walkable ramp), radius 0.65 m, one per 0.35 s x material hardness (earth, sediment 1; soft rock 2). Claws have power 2: hard rock cannot be dug and the HUD says so. Material is read from the solid sample nearest the bite point (empty samples also carry a material).
+- Requests go through `TerrainSync` (host validates; both peers apply). Each bite also emits a `DIG` sensory event: dull and short-range in earth, sharp and farther in soft rock (radii and the placeholder sounds are provisional).
+- Steep floors: inside dug terrain the player's floor limit is 70 degrees (generated rock keeps 40), because a round dug tunnel has a V floor that adds sideways tilt (see the tunnel probe). `TerrainWorld.is_dug_near` tracks dug 1 m cells.
+- Tests: `tests/dig_test.tscn` (solo: bites, terrain removed, sounds, navigation update, then digs up at 35 degrees and climbs 1.4 m until hard rock stops it). Two-player dig requests: `run_terrain_game_test.ps1`.
+- Not done: dig performance target, client-side prediction of its own bite (appears after one round trip), a distinct control scheme, creatures moving up and down dug slopes (they still walk on the flat grid), cave-ins (unscheduled).

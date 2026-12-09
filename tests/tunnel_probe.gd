@@ -19,9 +19,12 @@ var goal_x := 0.0
 var phase := 0   # 0 setup, 1 run
 
 var debug_case := false
+var slope_override := 0.0
 
 func _ready() -> void:
 	for x in OS.get_cmdline_user_args():
+		if x.begins_with("slope="):
+			slope_override = float(x.trim_prefix("slope="))
 		if x.begins_with("case="):
 			var f := x.trim_prefix("case=").split(",")
 			cases = [[float(f[0]), float(f[1]), f[2] == "crawl"]]
@@ -61,6 +64,8 @@ func _setup_case() -> void:
 	pl.test_drive = true
 	pl.test_dir = Vector2(0, -1)
 	pl.test_mode = "walk"
+	if slope_override > 0.0:
+		pl.floor_max_angle = deg_to_rad(slope_override)
 	pl.test_crawl = c[2]
 	t = 0.0
 	phase = 1

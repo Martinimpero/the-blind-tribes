@@ -13,6 +13,7 @@ var yaw_i := 0
 var dig_events := 0
 var samples_before := 0
 var pos_start := Vector3.ZERO
+var y_before := 0.0
 
 func ok(cond: bool, what: String) -> void:
 	if not cond:
@@ -82,7 +83,20 @@ func _physics_process(delta: float) -> void:
 				ok(gained > 20, "terrain was removed (%d samples became empty)" % gained)
 				ok(dig_events >= 4, "digging made sound events the predator can hear (%d)" % dig_events)
 				ok(pl.global_position.distance_to(pos_start) < 6.0, "player advanced only into the tunnel it dug")
+				ok(rad_to_deg(pl.floor_max_angle) > 60.0, "inside the dug tunnel the player may climb steep floors (%.0f deg)" % rad_to_deg(pl.floor_max_angle))
 				ok(cave.nav.last_update_ms > 0.0, "navigation re-evaluated (%.1f ms)" % cave.nav.last_update_ms)
+				# phase 2: dig UP at 35 degrees and walk up the tunnel
+				y_before = pl.global_position.y
+				pl._pitch = deg_to_rad(35.0)
+				pl.test_dig = true
+				step = 4
+				t = 0.0
+		4:
+			if int(t * 60.0) % 120 == 0:
+				print("DIGTEST   t=%.0f y=%.2f edits=%d rej=%d empty=%d" % [t, pl.global_position.y, (get_tree().get_first_node_in_group('terrain_sync') as TerrainSync).edit_log.size(), (get_tree().get_first_node_in_group('terrain_sync') as TerrainSync).rejected, _empty_count()])
+			if t > 15.0:
+				var rise: float = pl.global_position.y - y_before
+				ok(rise > 1.0, "dug upward at 35 degrees and climbed the tunnel (rose %.1f m)" % rise)
 				_done()
 
 func _done() -> void:

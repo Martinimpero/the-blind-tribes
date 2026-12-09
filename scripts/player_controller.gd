@@ -52,6 +52,7 @@ var test_mode: String = "walk"
 var test_crawl: bool = false
 var test_dig: bool = false
 ## Digging (M4, provisional numbers): hold F to claw at the rock where you look.
+const DUG_SLOPE_DEG := 70.0      # in tunnels the player dug, any incline can be climbed (owner decision C1)
 const DIG_REACH := 1.6          # m from the eyes
 const DIG_RADIUS := 0.65        # m: one bite; a tunnel of about 1.3 m (level tunnels need >= 0.55 to stand in, see tunnel_probe)
 const DIG_POWER := 2            # claws: earth, sediment, soft rock. Hard rock needs a stronger tool.
@@ -275,6 +276,7 @@ func _physics_process(delta: float) -> void:
 	elif captured and downed:
 		_handle_tribe_calls()  # a downed player can still warn teammates
 
+	_update_slope_limit()
 	var digging := _update_dig(delta, captured)
 	if digging:
 		wish = Vector3.ZERO     # clawing: you stay put
@@ -341,9 +343,20 @@ func _update_dig(delta: float, captured: bool) -> bool:
 	if not found:
 		_dig_acc = 0.0
 		return false
-	var cell := Vector3i((hit / vol.voxel).round())
-	cell = cell.clamp(Vector3i.ZERO, Vector3i(vol.nx, vol.ny, vol.nz))
-	var hardness := vol.hardness_at(cell.x, cell.y, cell.z)
+	# Material of the SOLID sample nearest to the bite point (empty samples carry a material too,
+	# which used to make a hard rock face look diggable).
+	var c0 := Vector3i((hit / vol.voxel).round())
+	var hardness := 1
+	var best_d := INF
+	for dz in range(-1, 2):
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var c := (c0 + Vector3i(dx, dy, dz)).clamp(Vector3i.ZERO, Vector3i(vol.nx, vol.ny, vol.nz))
+				if vol.get_d(c.x, c.y, c.z) >= 0.0:
+					var d := (Vector3(c) * vol.voxel).distance_squared_to(hit)
+					if d < best_d:
+						best_d = d
+						hardness = vol.hardness_at(c.x, c.y, c.z)
 	if hardness > DIG_POWER:
 		dig_hint = "Too hard to dig with your claws"
 		_dig_acc = 0.0
@@ -356,9 +369,21 @@ func _update_dig(delta: float, captured: bool) -> bool:
 	_dig_acc += delta
 	if _dig_acc >= DIG_SECONDS * hardness:
 		_dig_acc = 0.0
-		sync.request_dig("sphere", hit, hit, DIG_RADIUS, DIG_POWER)
+		# A capsule from the body to the bite, not a lone sphere: digging up or down then leaves a ramp
+		# you can walk, instead of a ledge above your head.
+		var body: Vector3 = cave._local(global_position + Vector3.UP * 0.35)
+		sync.request_dig("capsule", body, hit, DIG_RADIUS, DIG_POWER)
 		SensoryBus.request_action(entity_id, "dig_hard" if hardness > 1 else "dig_soft")
 	return true
+
+## Floors steeper than the normal limit are walkable inside dug tunnels (a round dug tunnel has a V floor,
+## which adds sideways tilt: tests/tunnel_probe.gd), but generated rock keeps the usual limit.
+func _update_slope_limit() -> void:
+	var cave := get_tree().get_first_node_in_group("cave")
+	var steep := false
+	if cave != null and cave.get("terrain") != null:
+		steep = (cave.terrain as TerrainWorld).is_dug_near(cave._local(global_position + Vector3.UP * 0.5))
+	floor_max_angle = deg_to_rad(DUG_SLOPE_DEG if steep else T.max_slope_deg)
 
 func _handle_tribe_calls() -> void:
 	if Input.is_action_just_pressed("tribe_here"):

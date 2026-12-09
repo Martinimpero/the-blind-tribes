@@ -36,6 +36,11 @@ func setup(vol: TerrainVolume) -> void:
 	rebuild_dirty()
 
 var dug := {}                     # chunks touched by an edit: raw collision mesh
+var dug_mask := {}                # 1 m cells (volume space) touched by an edit: steeper walking allowed there
+
+## True when p (volume space) lies in or next to terrain that was dug (not generated).
+func is_dug_near(p: Vector3) -> bool:
+	return dug_mask.has(Vector3i(p.floor()))
 
 func chunk_count() -> Vector3i:
 	return Vector3i(ceili((volume.nx + 1) / float(CHUNK)), ceili((volume.ny + 1) / float(CHUNK)), ceili((volume.nz + 1) / float(CHUNK)))
@@ -55,6 +60,12 @@ func _after_edit(r: Dictionary, rebuild_now: bool) -> int:
 		return 0
 	var box: AABB = r["aabb"]
 	mark_dirty(box, true)
+	var lo := Vector3i(box.position.floor())
+	var hi := Vector3i((box.position + box.size).ceil())
+	for z in range(lo.z, hi.z + 1):
+		for y in range(lo.y, hi.y + 1):
+			for x in range(lo.x, hi.x + 1):
+				dug_mask[Vector3i(x, y, z)] = true
 	if rebuild_now:
 		rebuild_dirty()
 	terrain_changed.emit(box)
