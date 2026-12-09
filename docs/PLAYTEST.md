@@ -8,9 +8,20 @@ Catch prey, bring **2 food** back to the start chamber, and keep both players al
 
 ## Setup, tester package (no Godot needed)
 
-Unzip `BlindTribes-Playtest.zip`. The easiest way: run `TheBlindTribes.exe` (or `Menu.bat`). A start menu lets you choose the **handcrafted cave** or a **generated terrain cave** (tick the box and pick a seed), then **Play solo**, **Host a session**, or **Join** (type the host's IP address; `127.0.0.1` if on the same PC). When joining, use the same cave setting and seed as the host.
+Unzip `BlindTribes-Playtest.zip` and run `Play.bat` (or `TheBlindTribes.exe`). The start menu offers:
 
-Shortcuts without the menu: `Host.bat` / `Join.bat` (handcrafted cave) and `Host-Terrain.bat` / `Join-Terrain.bat` (generated cave, seed 1). The host's PC must accept UDP port 24680 (allow it in the Windows firewall prompt; over the internet the host also needs that port forwarded). `Solo.bat` plays alone on the handcrafted cave. This build has no dev labels, so skip the F3 step below. The generated cave is new and less tested: tell us what looks or feels wrong.
+- **Play solo** on the generated cave.
+- **Host a session**: you land in a lobby that shows your address (a friend on the same network, or `127.0.0.1` on the same PC). Press **I am ready**; when your friend has joined and is ready too, press **Start the session**. You can change the cave seed in the lobby.
+- **Join a friend's session**: type the host's IP address, press Join, then **I am ready** in the lobby. The host chooses the cave.
+- **Audio settings**: master volume and one slider per sound category (also in game with **F4**, and in the Esc menu). Please tell us what levels feel right.
+
+After a session the host can send both of you back to the lobby to play again. **Esc** in game opens the menu (resume, audio, leave); with two players the game keeps running while it is open.
+
+The host's PC must accept UDP port 24680 (allow it in the Windows firewall prompt; over the internet the host also needs that port forwarded).
+
+**Handcrafted reference cave** (the original hand-built map, kept as a test map): `Solo-Handcrafted.bat`, `Host-Handcrafted.bat` and `Join-Handcrafted.bat` (these skip the lobby). Press **F3** in the start menu to reveal the handcrafted option there too. We would like each pair of testers to play **both** caves.
+
+This build has no dev labels, so skip the F3 step below. Tell us what looks or feels wrong.
 
 ## Setup, from the project folder (developers)
 
@@ -38,7 +49,8 @@ Add `-Latency 100` to both to simulate a slow connection. The host's port is 246
 | Q | Dodge |
 | Z / X | Tribe call "here" / "danger" |
 | E | Pick up or drop food. Hold to push food (while crawling) or to revive a teammate |
-| Esc | Release the mouse |
+| Esc | Menu (resume, audio, leave) |
+| F4 | Audio sliders |
 
 ## Bringing food home
 
@@ -53,7 +65,7 @@ The tunnel to the start chamber is a crawlspace, and you cannot crawl while carr
 
 ## What we want to learn
 
-Please note answers, rough timings and anything confusing. The three things we most want to know:
+Please note answers, rough timings and anything confusing. The things we most want to know:
 
 1. **Own actions feel late?** When you click or call, does the pulse come back noticeably after you press? (Hosts and clients differ; with `-Latency 100` it is about 0.12 s on the joining player.)
 2. **Pulled back?** Does the game ever snap you backwards while moving normally, for example after a sprint or pounce?
@@ -61,6 +73,8 @@ Please note answers, rough timings and anything confusing. The three things we m
 
 Also welcome:
 
+- **Sound comfort:** is the default volume comfortable? Which sounds tire you, which did you want louder? Are the sonar lines (contours) too busy or too faint?
+- **Lobby and menus:** was anything confusing about hosting, joining, ready, the Esc menu or the end screen?
 - Did you win? How long did it take, and who did the work?
 - Where did you get lost, and what sound helped you find your way?
 - Could you tell the predator from the prey by sound alone?
