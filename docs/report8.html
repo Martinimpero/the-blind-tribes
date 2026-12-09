@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>THE BLIND TRIBES - Prototype status report no. 8</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.42; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 8mm 0 2mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+</style>
+<style>
+.tag { display:inline-block; font-size:8pt; font-weight:700; padding:0 1.6mm; border-radius:1mm; color:#fff; }
+.t-new { background:#a65b00; } .t-ok { background:#14793a; } .t-chg { background:#1f5fa8; } .t-rev { background:#b3261e; }
+td.c { text-align:center; white-space:nowrap; }
+</style>
+<body>
+<h1>THE BLIND TRIBES</h1>
+<div class="sub">Prototype status report no. 8 for the lead developer &middot; Godot 4.7.2 &middot; 2026-12-09 &middot; everything done since report no. 7, where it deviates from your roadmap, and what I need from you</div>
+
+<h2>1. Summary</h2>
+<div class="box">
+<b>Done since report 7:</b> M0 (audio comfort), M2 (session flow), the M3 groundwork (terrain edits inside the real game) and a first playable version of M4 (hold-to-dig). Tester build <code>alpha-demo-0.3.0</code> is published (it contains M0, M2 and the jitter fix; <b>not</b> digging).<br><br>
+<b>Not done:</b> no human has played any of it. The owner reports the camera jitter was "not as hard" in the M0 solo test and asked for it to be fixed (done and measured, not re-felt); nothing else has been felt.<br><br>
+<b>Three deviations from your approved roadmap</b> (section 3): human validation (M1) moved to the end by the owner, so M3/M4 were built before it; the dig control is a placeholder that is not the owner's scheme; and the owner still wants the handcrafted cave removed (your R3 ruling stands in the code).<br><br>
+<b>What I ask:</b> your decisions on the seven items in section 8.
+</div>
+
+<h2>2. What was built</h2>
+<table>
+<tr><th style="width:17%">Milestone</th><th>State</th></tr>
+<tr><td>M0 audio and readability</td><td>Master volume plus five category sliders (footsteps, calls and voices, own sonar clicks, ambience, ground rumble), saved to disk; in the start menu, in the Esc menu and on F4 in game. New defaults: master 0.7, footsteps 0.6, rumble 0.5, others 0.7. Predator footsteps a further 4 dB down (still audible at their detection range, not confirmed by ear). Contour rings on the generated cave 1.2 m apart (was 0.6) at half brightness. The near-field crease lines are unchanged.</td></tr>
+<tr><td>M2 session flow</td><td>Lobby between menu and game (ready flags, host picks the cave seed, host starts when everyone present is ready); Esc menu (resume, audio, leave; solo really pauses, two players keep running); end screen (won/lost, time, food; host chooses &quot;Back to the lobby&quot; or &quot;Play again&quot;); disconnect handling in both directions (guest leaves: host continues alone with a notice; host leaves: guest gets a lost-connection screen). Two players only. Command-line launchers still skip the lobby so every old test runs unchanged.</td></tr>
+<tr><td>M3 groundwork</td><td><code>TerrainSync</code> is wired into a generated-cave session (host authoritative, both peers rebuild the same terrain from the seed, a guest catches up on missed edits, reach check 4 m). Navigation, acoustics and the real predator react to edits. Chunks touched by an edit keep a raw collision mesh (see 4). Tunnel-size probe with the real player body (section 5).</td></tr>
+<tr><td>M4 digging, first version</td><td>Hold a key to claw at the rock where you look, any direction. A bite is a capsule from the body to the surface (digging up or down leaves a walkable ramp), radius 0.65 m, one bite per 0.6 s times the material hardness (earth and sediment 1, soft rock 2). Claws have power 2, so hard rock cannot be dug and the HUD says so. Each bite makes a sound event: dull and short in earth (7 m air, 12 m ground), sharp and farther in soft rock (12 m, 20 m); the tones are placeholders. Inside dug terrain the player may climb floors up to 70 degrees (generated rock keeps 40). Sync, navigation and acoustics update on both peers.</td></tr>
+</table>
+
+<h2>3. Deviations from your roadmap</h2>
+<table>
+<tr><th style="width:22%">Item</th><th>What happened</th></tr>
+<tr><td>M1 human gate</td><td>You required two humans on both caves before M4 and before major expansion. The owner has since decided human testing comes at the end of development and told me to proceed. I built the M3 groundwork and the first M4 version before any human session. <b>The gate is currently not respected.</b> I did note it to the owner each time. This is the owner's call, but you should know that digging has been built on unvalidated ground.</td></tr>
+<tr><td>Controls</td><td>Your report 7 note asked for a control map before M4 and for digging to be clearly separate from melee. I used F (hold) as a placeholder. The owner's answer in the plan sheet (C2) is: Q = sonar click, E = long sonar click, left mouse = dig when near terrain, otherwise melee attack, right mouse = lunge. That leaves pick up, push, revive, dodge, crawl, run, creep and the tribe calls unassigned. The full map is not written yet; it is item 3 of section 8.</td></tr>
+<tr><td>Handcrafted cave</td><td>The owner's C7 answer was &quot;remove hand crafted cave completely&quot;. Your R3 ruling (keep it as a developer map) is what the code follows: the start menu now shows only the generated cave, F3 on the menu reveals the handcrafted switch, and the tester package has <code>*-Handcrafted.bat</code> launchers. I have not removed anything.</td></tr>
+<tr><td>Tunnel inclination</td><td>The owner (C1) wants no limit on tunnel inclination, climbing walls and ceilings eventually, gliding. The dug-terrain floor limit of 70 degrees is a first step; wall and ceiling traversal and gliding are still M8.</td></tr>
+</table>
+
+<h2>4. Defects found and fixed along the way</h2>
+<ul>
+<li><b>Camera jitter on lumpy rock:</b> surface-nets collision facets vary 20 to 55 degrees, so a body sliding along a wall speeds up and stalls. Fixes: the camera is damped sideways (about 0.2 m of lag at a run) as well as vertically; the collision mesh of <i>generated</i> rock is smoothed. A wall-sliding probe shows camera acceleration roughly halved. Not re-felt by the owner yet.</li>
+<li><b>My own regressions, both caught by tests:</b> (a) a smoothed collision mesh jammed a body in a 1.4 m bent dug tunnel (a 2 cm perturbation was enough), so dug chunks keep the raw mesh; (b) a &quot;better&quot; smoothing variant made bot sessions time out and was reverted to the plain version, which wins.</li>
+<li><b>Test-harness and state bugs</b> exposed by restarting sessions: entity registrations erased by late-freed old nodes, stale network targets, the tests assuming a leaver's puppet stays. All fixed and covered by the lobby test.</li>
+<li><b>Dig hardness read from empty samples</b> made hard rock faces look diggable; it now reads the solid sample nearest the bite.</li>
+</ul>
+
+<h2>5. Measurements</h2>
+<p><b>Tunnel probe</b> (real player controller, round tunnel dug into solid rock, 3 m level run then a 6 m incline; X = did not get through in 14 s). With the normal 40-degree floor limit:</p>
+<table>
+<tr><th>Angle</th><th>r 0.35</th><th>r 0.45</th><th>r 0.55</th><th>r 0.70</th><th>r 0.85</th><th>r 1.0</th></tr>
+<tr><td>0</td><td>X / X</td><td>X / passes crawling</td><td>passes</td><td>passes</td><td></td><td></td></tr>
+<tr><td>10</td><td>X</td><td>X</td><td>X</td><td>passes</td><td></td><td></td></tr>
+<tr><td>20</td><td>X</td><td>X</td><td>X</td><td>X</td><td>passes standing</td><td>passes standing</td></tr>
+<tr><td>30 and up</td><td>X</td><td>X</td><td>X</td><td>X</td><td></td><td>X (also X at r 1.4)</td></tr>
+</table>
+<p class="small">Two readings: a level tunnel must be at least 0.55 m in radius to stand in (0.45 to crawl); and a plain round tunnel cannot be climbed beyond about 20 degrees because its floor is a V trough, which adds sideways tilt. With the floor limit raised to 70 degrees every 30 to 50 degree case I tried passed. That is why dug terrain uses 70. It answers your question 7 (&quot;tunnel dimensions at several inclinations, standing and crawling&quot;) for round tunnels only.</p>
+<p><b>Dig cost</b> (this PC, GDScript, synchronous): chunk rebuild about 13 ms for two chunks, up to 30 ms for four, plus navigation update 7 to 11 ms: average 32 ms, worst 44 ms per bite, i.e. about a two-frame hitch every 0.6 s on the peer doing the rebuild. The automated test enforces under 45 ms average and 80 ms worst. Edit to navigation update alone: 35 ms in the two-peer test. Threaded rebuilds are the fix if the hitch is felt.</p>
+<p><b>Creatures:</b> the start chamber is a refuge because its only entrance is a 0.7 m crawl tunnel the predator cannot enter (closest approach 8.1 m in 20 s). After a 2 m tunnel is dug into it the same hunt reaches it (closest 0.1 m). <b>Digging can destroy the refuge</b>, which is a design question (section 8).</p>
+
+<h2>6. Test status</h2>
+<table>
+<tr><th style="width:35%">Suite</th><th>Result</th></tr>
+<tr><td>Solo suite</td><td>85 / 85</td></tr>
+<tr><td>Terrain suite</td><td>53 / 53 (last run before the final smoothing revert; the revert returned that file to the version these 53 passed on)</td></tr>
+<tr><td>Net test, terrain net test</td><td>pass (last full run before the dig changes; the dig commits touched only the player, sensory and sync code)</td></tr>
+<tr><td>Lobby flow test, host-lost variant</td><td>pass (new)</td></tr>
+<tr><td>Terrain game sync test</td><td>pass (new): checksums equal, near guest dig accepted, far dig refused, nav on both peers</td></tr>
+<tr><td>Creature test</td><td>pass (new): predator enters the chamber only after the dig</td></tr>
+<tr><td>Dig test</td><td>pass (new): bites, terrain removed, sounds, climb up 35 degrees, performance target</td></tr>
+<tr><td>Bot session, generated cave seed 1, two bots, 100 ms</td><td>won in 193 s, 312 s, 309 s on the final collision code; two timeouts occurred with the reverted smoothing variant. Bots do not dig.</td></tr>
+</table>
+
+<h2>7. What is still missing for digging to be a mechanic</h2>
+<ul>
+<li>Nobody has dug by hand: speed, noise level, bite size and the F placeholder are unfelt guesses.</li>
+<li>Creatures walk on a flat grid, so they cannot follow dug ramps up or down; vertical digging is for players only for now.</li>
+<li>A guest's own bite appears after one round trip (no prediction).</li>
+<li>Dig sounds are placeholder tones; there is no separate vibration tuning per material.</li>
+<li>The dug floor profile is round. A flatter dug floor would help climbing and sliding but is not designed.</li>
+</ul>
+
+<h2 class="pb">8. Decisions and questions for you</h2>
+<ol>
+<li><b>M1 gate.</b> The owner moved human validation to the end. Do you accept that, or do you want M1 (two humans, both caves, with 0.3.0) before anything more is built? Digging exists already either way.</li>
+<li><b>Handcrafted cave.</b> The owner asked for complete removal; you ruled to keep it as a developer map. Confirm which stands. I will follow your ruling unless the owner overrides it in writing.</li>
+<li><b>Controls.</b> Do you approve the owner's scheme (Q click, E long click, left mouse dig or melee, right mouse lunge)? It needs your answer on left mouse: the owner wants one button to dig <i>near terrain</i> and otherwise attack. My proposal: holding it on rock within reach digs; a quick click attacks; and the first digging bite needs a short hold, so a defensive click never digs. I also need keys for pick up, push, revive, dodge, crawl, run, creep and the tribe calls (my suggestion: F interact, Space dodge, the rest as now).</li>
+<li><b>The refuge.</b> A 2 m dug tunnel gives the predator access to the start chamber. Options: (a) accept it, the tribe must defend what it digs; (b) the start chamber walls cannot be dug; (c) dug passages narrower than the predator (about 1.5 m clearance) stay predator-proof. I suggest (c) because it makes digging a tool for safety as well as for routes.</li>
+<li><b>Steep floors.</b> I allow climbing up to 70 degrees inside dug terrain. Is that the right approach for M3 steep-surface traversal, or do you want a real climbing mode instead?</li>
+<li><b>Creature movement on slopes.</b> Do you want prey and predator to be able to use dug ramps (this means leaving the flat grid, a large change) or may that wait until after human validation?</li>
+<li><b>Unanswered from report 6:</b> distribution platform, prey respawn rule, water, audio source. Not blocking, listed so they are not lost.</li>
+</ol>
+<p class="small">The tester package and its handout are updated (menu, lobby, audio, Esc menu); digging is in the code but not in 0.3.0. I will cut 0.4.0 when you or the owner tell me the dig controls are settled.</p>
+</body></html>
