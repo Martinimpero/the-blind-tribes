@@ -110,6 +110,12 @@ func _host() -> void:
 				var fa := Vector3(a.x, 2.0 + 1.0, a.z)
 				var fb := Vector3(b.x, 2.0 + 1.0, b.z)
 				ts().request_dig("capsule", fa, fb, 1.0, 99)
+				next(41)
+		41:
+			# the game rebuilds a dig over several frames (budgeted): wait for the work to finish
+			if _cave().terrain.pending() == 0 and _cave().nav.last_update_ms > 0.0:
+				var c := _cave()
+				var k := _nearest_room()
 				ok(ts().edit_log.size() == 1, "host applied and logged the edit")
 				ok(c.nav.last_update_ms < 150.0, "navigation updated after the dig in %.1f ms" % c.nav.last_update_ms)
 				ok(c.nav.reachable(_room_world(0) + Vector3(0, 2.5, 0), _room_world(k) + Vector3(0, 2.5, 0), true), "after: the big creature can reach the start chamber")
@@ -144,7 +150,7 @@ func _client() -> void:
 				ts().verify = true
 				next(4)
 		4:
-			if ts().edit_log.size() >= 1:
+			if ts().edit_log.size() >= 1 and _cave().terrain.pending() == 0:
 				var c := _cave()
 				var k := _nearest_room()
 				ok(c.nav.reachable(_room_world(0) + Vector3(0, 2.5, 0), _room_world(k) + Vector3(0, 2.5, 0), true), "guest: navigation sees the host's tunnel")

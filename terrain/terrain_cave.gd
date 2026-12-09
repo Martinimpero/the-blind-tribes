@@ -53,6 +53,9 @@ func _ready() -> void:
 	terrain.position = -_offset
 	add_child(terrain)
 	terrain.setup(volume)
+	terrain.budgeted = true          # a dig is rebuilt over several frames, not in one hitch
+	for k in terrain.work_sum:
+		terrain.work_sum[k] = 0.0       # the initial full build does not count as dig work
 	nav = TerrainNav.new()
 	add_child(nav)
 	nav.setup(terrain)

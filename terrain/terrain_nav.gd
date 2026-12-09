@@ -15,6 +15,7 @@ extends Node
 
 const CLEAR_SMALL := 1
 const CLEAR_BIG := 3
+const SLAB := 3                # z samples per time-sliced refresh job (budgeted mode)
 const NEIGH := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 	Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
 
@@ -36,8 +37,27 @@ func _on_changed(box: AABB) -> void:
 	var m := CLEAR_BIG + 2        # clearance and floor checks reach this far from a changed sample
 	var lo := Vector3i((box.position / volume.voxel).floor()) - Vector3i(m, m, m)
 	var hi := Vector3i(((box.position + box.size) / volume.voxel).ceil()) + Vector3i(m, m, m)
+	lo = lo.max(Vector3i.ZERO)
+	hi = hi.min(Vector3i(volume.nx, volume.ny, volume.nz))
+	if world.budgeted:
+		# Time-sliced: the AStar graph is not thread-safe, so the region is refreshed in z slabs, a few
+		# per frame. Each slab reconnects its own nodes to both neighbours, so the slabs agree once all ran.
+		var total := [0.0]
+		var z := lo.z
+		while z <= hi.z:
+			var z2 := mini(z + SLAB - 1, hi.z)
+			var a := Vector3i(lo.x, lo.y, z)
+			var b := Vector3i(hi.x, hi.y, z2)
+			world.enqueue(func() -> void:
+				_refresh(a, b)
+				total[0] += last_update_ms)
+			z = z2 + 1
+		world.enqueue(func() -> void:
+			last_update_ms = total[0]
+			nav_updated.emit(box))
+		return
 	var t0 := Time.get_ticks_usec()
-	_refresh(lo.max(Vector3i.ZERO), hi.min(Vector3i(volume.nx, volume.ny, volume.nz)))
+	_refresh(lo, hi)
 	last_update_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	nav_updated.emit(box)
 

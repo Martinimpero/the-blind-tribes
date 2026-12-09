@@ -43,11 +43,6 @@ var _frame_worst := 0.0
 func _physics_process(delta: float) -> void:
 	t += delta
 	_frame_worst = maxf(_frame_worst, delta * 1000.0)
-	var tsn := get_tree().get_first_node_in_group("terrain_sync") as TerrainSync
-	if tsn != null and tsn.edit_log.size() != _last_edits:
-		_last_edits = tsn.edit_log.size()
-		_cost.append(cave.terrain.last_rebuild_ms + cave.nav.last_update_ms)
-		pass # print("DIGTEST   bite: rebuild %.1f ms (%d chunks), nav %.1f ms" % [cave.terrain.last_rebuild_ms, cave.terrain.last_rebuilt_chunks, cave.nav.last_update_ms])
 	if pl == null:
 		pl = get_tree().get_first_node_in_group("players")
 		cave = get_tree().get_first_node_in_group("cave")
@@ -109,14 +104,14 @@ func _physics_process(delta: float) -> void:
 				ok(rise > 1.0, "dug upward at 35 degrees and climbed the tunnel (rose %.1f m)" % rise)
 				_done()
 
+func ts_edits() -> int:
+	return (get_tree().get_first_node_in_group("terrain_sync") as TerrainSync).edit_log.size()
+
 func _done() -> void:
-	if not _cost.is_empty():
-		var tot := 0.0
-		var mx := 0.0
-		for c in _cost:
-			tot += c
-			mx = maxf(mx, c)
-		ok(mx < 80.0 and tot / _cost.size() < 45.0, "performance target: a bite costs under 45 ms on average and 80 ms at worst (rebuild + navigation)")
-		print("DIGTEST bite cost (rebuild + nav): avg %.1f ms, worst %.1f ms over %d bites; worst physics frame %.1f ms" % [tot / _cost.size(), mx, _cost.size(), _frame_worst])
+	var w: TerrainWorld = cave.terrain
+	var bites := maxi(ts_edits(), 1)
+	var total: float = w.work_sum["mesher"] + w.work_sum["mesh"] + w.work_sum["col"] + w.work_sum["jobs"]
+	ok(w.frame_work_max_ms < 20.0, "performance target: the worst frame of dig work is %.1f ms (budget %.0f ms, was ~40 ms in one hitch)" % [w.frame_work_max_ms, w.WORK_BUDGET_MS])
+	print("DIGTEST work per bite: %.1f ms total (mesher %.1f, mesh %.1f, collision %.1f, jobs/nav %.1f) over %d bites; worst physics frame %.1f ms" % [total / bites, w.work_sum["mesher"] / bites, w.work_sum["mesh"] / bites, w.work_sum["col"] / bites, w.work_sum["jobs"] / bites, bites, _frame_worst])
 	print("DIGTEST DONE failed=%d" % failed)
 	get_tree().quit(1 if failed > 0 else 0)

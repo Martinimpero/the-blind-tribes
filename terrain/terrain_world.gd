@@ -20,6 +20,48 @@ var chunks: Dictionary = {}           # Vector3i -> {"body": StaticBody3D, "mi":
 var dirty: Dictionary = {}            # Vector3i -> true
 var last_rebuild_ms: float = 0.0
 var last_rebuilt_chunks: int = 0
+## Budgeted mode (the real game): an edit only marks chunks dirty and returns at once; _process then
+## rebuilds ONE dirty chunk per frame and runs queued jobs (navigation slabs) while under WORK_BUDGET_MS,
+## so a bite costs several small frames instead of one 40 ms hitch. Tests and tools leave it off and
+## get the old synchronous rebuild; `flush()` finishes everything immediately.
+const WORK_BUDGET_MS := 4.0
+var budgeted := false
+var _jobs: Array[Callable] = []
+var frame_work_max_ms := 0.0           # worst per-frame cost of budgeted work since the last reset
+var work_sum := {"mesher": 0.0, "mesh": 0.0, "col": 0.0, "jobs": 0.0}   # lifetime totals (profiling)
+
+## Queue a job (a Callable) to run within the frame budget (or at once when not budgeted).
+func enqueue(job: Callable) -> void:
+	if budgeted:
+		_jobs.append(job)
+	else:
+		job.call()
+
+func pending() -> int:
+	return _jobs.size() + (dirty.size() if budgeted else 0)
+
+## Finish all queued work now.
+func flush() -> void:
+	while not _jobs.is_empty():
+		var j: Callable = _jobs.pop_front()
+		j.call()
+	rebuild_dirty()
+
+func _process(_delta: float) -> void:
+	if not budgeted or (dirty.is_empty() and _jobs.is_empty()):
+		return
+	var t0 := Time.get_ticks_usec()
+	if not dirty.is_empty():
+		var c: Vector3i = dirty.keys()[0]
+		dirty.erase(c)
+		_build_chunk(c)
+		last_rebuilt_chunks += 1
+	var tj := Time.get_ticks_usec()
+	while not _jobs.is_empty() and (Time.get_ticks_usec() - t0) / 1000.0 < WORK_BUDGET_MS:
+		var j: Callable = _jobs.pop_front()
+		j.call()
+	work_sum["jobs"] += (Time.get_ticks_usec() - tj) / 1000.0
+	frame_work_max_ms = maxf(frame_work_max_ms, (Time.get_ticks_usec() - t0) / 1000.0)
 ## Cost breakdown of the latest edit (ms), for profiling: carve (volume), mesher (surface nets),
 ## mesh (SurfaceTool + normals), relax (collision smoothing), col (trimesh shape), listeners
 ## (everything connected to terrain_changed: navigation, acoustics, ...). Cheap: a few clock reads.
@@ -72,8 +114,10 @@ func _after_edit(r: Dictionary, rebuild_now: bool) -> int:
 		for y in range(lo.y, hi.y + 1):
 			for x in range(lo.x, hi.x + 1):
 				dug_mask[Vector3i(x, y, z)] = true
-	if rebuild_now:
+	if rebuild_now and not budgeted:
 		rebuild_dirty()
+	elif budgeted:
+		last_rebuilt_chunks = 0
 	var t1 := Time.get_ticks_usec()
 	terrain_changed.emit(box)
 	prof["listeners"] = (Time.get_ticks_usec() - t1) / 1000.0
@@ -113,6 +157,7 @@ func _build_chunk(c: Vector3i) -> void:
 	var tp := Time.get_ticks_usec()
 	var tris := triangles_of(c)
 	prof["mesher"] += (Time.get_ticks_usec() - tp) / 1000.0
+	work_sum["mesher"] += (Time.get_ticks_usec() - tp) / 1000.0
 	var entry: Dictionary = chunks.get(c, {})
 	if tris.is_empty():
 		if not entry.is_empty():
@@ -139,6 +184,7 @@ func _build_chunk(c: Vector3i) -> void:
 	mesh.surface_set_material(0, material)
 	entry["mi"].mesh = mesh
 	prof["mesh"] += (Time.get_ticks_usec() - tp) / 1000.0
+	work_sum["mesh"] += (Time.get_ticks_usec() - tp) / 1000.0
 	tp = Time.get_ticks_usec()
 	var cs := CHUNK * volume.voxel
 	var lo := Vector3(c) * cs
@@ -151,6 +197,7 @@ func _build_chunk(c: Vector3i) -> void:
 		cst.add_vertex(v)
 	entry["col"].shape = cst.commit().create_trimesh_shape()
 	prof["col"] += (Time.get_ticks_usec() - tp) / 1000.0
+	work_sum["col"] += (Time.get_ticks_usec() - tp) / 1000.0
 	entry["tris"] = tris.size() / 3
 
 func total_triangles() -> int:

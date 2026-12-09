@@ -40,13 +40,6 @@ func _physics_process(delta: float) -> void:
 		cave = get_tree().get_first_node_in_group("cave")
 		ts = get_tree().get_first_node_in_group("terrain_sync")
 		return
-	if ts.edit_log.size() != last_edits:
-		last_edits = ts.edit_log.size()
-		var w: TerrainWorld = cave.terrain
-		var r := w.prof.duplicate()
-		r["chunks"] = w.last_rebuilt_chunks
-		r["nav"] = cave.nav.last_update_ms
-		rows.append(r)
 	match step:
 		0:
 			if t > 6.0:   # idle baseline
@@ -98,16 +91,12 @@ func _frames(label: String, f: Array) -> void:
 	print("PROF frames %-6s n=%d  %s  | >20ms: %d  >33ms: %d" % [label, f.size(), _stat(f), over20, over33])
 
 func _report() -> void:
-	print("PROF ---- %d bites in %.0f s of continuous digging ----" % [rows.size(), dig_secs])
-	for k in ["carve", "mesher", "mesh", "relax", "col", "listeners", "nav", "chunks"]:
-		var v: Array = []
-		for r in rows:
-			v.append(float(r[k]))
-		print("PROF %-9s ms  %s" % [k, _stat(v)])
-	var tot: Array = []
-	for r in rows:
-		tot.append(float(r["carve"]) + float(r["mesher"]) + float(r["mesh"]) + float(r["relax"]) + float(r["col"]) + float(r["listeners"]))
-	print("PROF TOTAL     ms  %s" % _stat(tot))
+	var w: TerrainWorld = cave.terrain
+	var n := maxi(ts.edit_log.size(), 1)
+	print("PROF ---- %d bites in %.0f s of continuous digging (budgeted rebuild, %.0f ms per frame) ----" % [ts.edit_log.size(), dig_secs, w.WORK_BUDGET_MS])
+	for k in w.work_sum:
+		print("PROF %-8s total work per bite: %.1f ms" % [k, w.work_sum[k] / n])
+	print("PROF worst single frame of dig work: %.1f ms; pending now: %d" % [w.frame_work_max_ms, w.pending()])
 	_frames("idle", frames_idle)
 	_frames("digging", frames_dig)
 	get_tree().quit(0)
