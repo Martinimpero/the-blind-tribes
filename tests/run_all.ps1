@@ -1,0 +1,52 @@
+# Complete regression run: every automated suite, one summary. Run it on the exact commit you will build from.
+#   ./tests/run_all.ps1 [-SkipSim]      (the bot session takes up to ~7 minutes)
+param([switch]$SkipSim)
+$godot = $env:GODOT
+if (-not $godot) {
+    $godot = (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter "*console.exe" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -like "Godot*" } | Select-Object -First 1).FullName
+}
+$root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$results = @()
+function Run-Script($name, $script, $argList, $okPattern) {
+    $out = & powershell -NoProfile -File (Join-Path $PSScriptRoot $script) @argList 2>&1 | Out-String
+    $pass = ($out -match $okPattern) -and ($out -cnotmatch "FAILED|SCRIPT ERROR")
+    $script:results += [pscustomobject]@{ Suite = $name; Result = $(if ($pass) { "PASS" } else { "FAIL" }) }
+}
+function Run-Scene($name, $scene, $donePattern) {
+    $out = & $godot --headless --path $root $scene 2>&1 | Out-String
+    $pass = ($out -match $donePattern) -and ($out -cnotmatch "FAIL |FAIL:|SCRIPT ERROR")
+    $script:results += [pscustomobject]@{ Suite = $name; Result = $(if ($pass) { "PASS" } else { "FAIL" }) }
+}
+Run-Script "solo suite (85 checks)" "run_tests.ps1" @() "85 passed, 0 failed"
+Run-Script "terrain suite (53 checks)" "run_terrain_test.ps1" @() "53 passed, 0 failed"
+Run-Script "net test (handcrafted cave)" "run_net_test.ps1" @() "NET TEST PASSED"
+Run-Script "net test (terrain)" "run_terrain_net_test.ps1" @() "NET TEST PASSED"
+Run-Script "lobby flow" "run_lobby_test.ps1" @() "LOBBY TEST PASSED"
+Run-Script "lobby flow, host lost" "run_lobby_test.ps1" @("-Lost") "LOBBY TEST PASSED"
+Run-Script "terrain in the game, two peers" "run_terrain_game_test.ps1" @() "TERRAIN GAME TEST PASSED"
+Run-Scene "creatures on dug terrain" "res://tests/terrain_creature_test.tscn" "TCTEST DONE failed=0"
+Run-Scene "predator fit" "res://tests/predator_fit_test.tscn" "FITTEST DONE failed=0"
+Run-Scene "controls" "res://tests/controls_test.tscn" "CTRLTEST DONE failed=0"
+Run-Scene "digging" "res://tests/dig_test.tscn" "DIGTEST DONE failed=0"
+Run-Scene "dig sounds and sensing" "res://tests/dig_sense_test.tscn" "SENSETEST DONE failed=0"
+if (-not $SkipSim) {
+    # Bot sessions are noisy (94 to 420 s, and a bot can get the tribe killed), so up to 3 sessions are
+    # played and the check passes if any one is won. Every outcome is listed.
+    $outcomes = @()
+    $won = $false
+    for ($i = 1; $i -le 3 -and -not $won; $i++) {
+        $out = & powershell -NoProfile -File (Join-Path $PSScriptRoot "run_sim.ps1") -Terrain 1 2>&1 | Out-String
+        $m = [regex]::Match($out, "SIM RESULT (\w+) after (\d+) s")
+        $outcomes += $(if ($m.Success) { "$($m.Groups[1].Value) $($m.Groups[2].Value) s" } else { "no result" })
+        $won = $m.Success -and $m.Groups[1].Value -eq "WON"
+        if ($out -match "SCRIPT ERROR") { $outcomes += "script error"; break }
+    }
+    $r = if ($won) { "PASS (" + ($outcomes -join ", ") + ")" } else { "FAIL (" + ($outcomes -join ", ") + ")" }
+    $results += [pscustomobject]@{ Suite = "bot session, generated cave seed 1 (best of 3)"; Result = $r }
+}
+$results | Format-Table -AutoSize | Out-String | Write-Host
+$commit = (git -C $root rev-parse --short HEAD)
+Write-Host "commit $commit"
+if ($results | Where-Object { $_.Result -like "FAIL*" }) { Write-Host "REGRESSION FAILED"; exit 1 }
+Write-Host "REGRESSION PASSED"
