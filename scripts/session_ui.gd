@@ -1,0 +1,193 @@
+extends CanvasLayer
+## Session flow overlays (M2): pause/settings menu (Esc), end-of-session screen, and the
+## disconnect messages. Solo play really pauses; with two players the world keeps running
+## because the host is authoritative (the menu says so).
+
+const AudioPanel = preload("res://scripts/audio_panel.gd")
+
+var chamber: CanvasLayer
+
+var _pause_root: Control
+var _pause_title: Label
+var _end_root: Control
+var _end_title: Label
+var _end_stats: Label
+var _end_buttons: VBoxContainer
+var _lost_root: Control
+var _toast: Label
+var _toast_left := 0.0
+var _elapsed := 0.0
+var _ended := false
+var _automated := false
+
+func _ready() -> void:
+	layer = 90
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_automated = NetSession.sim_mode or NetSession.test_mode or NetSession.bot_mode
+	_build_pause()
+	_build_end()
+	_build_lost()
+	_toast = Label.new()
+	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_toast.offset_top = 60
+	_toast.add_theme_font_size_override("font_size", 22)
+	_toast.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
+	_toast.add_theme_color_override("font_outline_color", Color.BLACK)
+	_toast.add_theme_constant_override("outline_size", 6)
+	_toast.visible = false
+	add_child(_toast)
+	NetSession.peer_left.connect(_on_peer_left)
+	NetSession.host_lost.connect(_on_host_lost)
+
+# ---- building ----------------------------------------------------------------------------------
+
+func _modal(parent: Node) -> VBoxContainer:
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.visible = false
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.72)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(center)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size.x = 400
+	box.add_theme_constant_override("separation", 10)
+	center.add_child(box)
+	parent.add_child(root)
+	box.set_meta("root", root)
+	return box
+
+func _button(parent: Control, text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size.y = 40
+	b.pressed.connect(cb)
+	parent.add_child(b)
+	return b
+
+func _title(parent: Control, size: int = 28) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", size)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	parent.add_child(l)
+	return l
+
+func _build_pause() -> void:
+	var box := _modal(self)
+	_pause_root = box.get_meta("root")
+	_pause_title = _title(box)
+	_button(box, "Resume", _resume)
+	var panel := AudioPanel.new()
+	box.add_child(panel)
+	_button(box, "Leave the session (back to the menu)", func() -> void: NetSession.leave_to_menu())
+
+func _build_end() -> void:
+	var box := _modal(self)
+	_end_root = box.get_meta("root")
+	_end_title = _title(box, 40)
+	_end_stats = _title(box, 16)
+	_end_buttons = VBoxContainer.new()
+	_end_buttons.add_theme_constant_override("separation", 10)
+	box.add_child(_end_buttons)
+
+func _build_lost() -> void:
+	var box := _modal(self)
+	_lost_root = box.get_meta("root")
+	var t := _title(box)
+	t.text = "Connection to the host was lost"
+	_button(box, "Return to the menu", func() -> void: NetSession.leave_to_menu("The host left or the connection dropped."))
+
+# ---- pause -------------------------------------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _automated or _ended or _lost_root.visible:
+		return
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		if _pause_root.visible:
+			_resume()
+		else:
+			_open_pause()
+
+func _open_pause() -> void:
+	var online := NetSession.has_remote_peer() or NetSession.mode != "solo"
+	_pause_title.text = "Menu\nthe game keeps running for the other player" if online else "Paused"
+	_pause_root.visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if not online:
+		get_tree().paused = true
+
+func _resume() -> void:
+	AudioPrefs.save()
+	_pause_root.visible = false
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+# ---- end of session ----------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if _toast_left > 0.0:
+		_toast_left -= delta
+		_toast.visible = _toast_left > 0.0
+	if _ended or chamber == null:
+		return
+	if not get_tree().paused:
+		_elapsed += delta
+	if chamber.won or chamber.lost:
+		_show_end()
+
+func _show_end() -> void:
+	_ended = true
+	_pause_root.visible = false
+	get_tree().paused = false
+	_end_title.text = "SESSION WON" if chamber.won else "SESSION LOST"
+	var m := int(_elapsed) / 60
+	var s := int(_elapsed) % 60
+	_end_stats.text = "Time %d:%02d      Food %d / %d" % [m, s, chamber.count, chamber.T.session_goal_food]
+	for c in _end_buttons.get_children():
+		c.queue_free()
+	if multiplayer.is_server():
+		if NetSession.has_remote_peer():
+			_button(_end_buttons, "Back to the lobby (both players)", func() -> void: NetSession.host_return_to_lobby())
+		else:
+			_button(_end_buttons, "Play again", func() -> void:
+				get_tree().paused = false
+				get_tree().reload_current_scene())
+	else:
+		var l := Label.new()
+		l.text = "Waiting for the host to choose what happens next"
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_end_buttons.add_child(l)
+	_button(_end_buttons, "Return to the menu", func() -> void: NetSession.leave_to_menu())
+	_end_root.visible = not _automated
+	if not _automated:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+# ---- disconnects -------------------------------------------------------------------------------
+
+func _notify(text: String, secs: float = 5.0) -> void:
+	_toast.text = text
+	_toast.visible = true
+	_toast_left = secs
+
+func _on_peer_left(_id: int) -> void:
+	if NetSession.test_mode or NetSession.sim_mode:
+		return  # scripted runs keep the leaver's puppet so their timelines continue
+	var world := get_tree().get_first_node_in_group("world")
+	if world != null and world.has_method("remove_second_player"):
+		world.remove_second_player()
+	_notify("The other player left the session")
+
+func _on_host_lost() -> void:
+	if _automated:
+		return
+	_pause_root.visible = false
+	_end_root.visible = false
+	_lost_root.visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_tree().paused = true

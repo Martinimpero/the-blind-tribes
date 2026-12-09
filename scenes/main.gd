@@ -19,6 +19,7 @@ const DevLabels = preload("res://scripts/dev_labels.gd")
 const PreyBrain = preload("res://scripts/prey_brain.gd")
 const PredatorBrain = preload("res://scripts/predator_brain.gd")
 const StartChamber = preload("res://scripts/start_chamber.gd")
+const SessionUI = preload("res://scripts/session_ui.gd")
 
 var _cave: Node3D
 
@@ -26,6 +27,9 @@ func _ready() -> void:
 	add_to_group("world")
 	if NetSession.mode == "client" and not NetSession.connected:
 		await NetSession.joined  # build the world once the host has accepted us
+	SensoryBus.reset()
+	NetSync.reset()
+	NetSession.in_game = true
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
@@ -86,6 +90,10 @@ func _ready() -> void:
 	chamber.cave = cave
 	add_child(chamber)
 
+	var ui: CanvasLayer = SessionUI.new()
+	ui.chamber = chamber
+	add_child(ui)
+
 	if NetSession.sim_mode:
 		var bot := Node.new()
 		bot.set_script(load("res://scripts/sim_bot.gd"))
@@ -97,6 +105,8 @@ func _ready() -> void:
 	_spawn_test_emitters(cave)
 	if NetSession.sim_mode and NetSession.mode == "solo":
 		spawn_second_player()   # quick single-process bot run: the second player just stands there
+	if NetSession.is_host() and NetSession.has_remote_peer():
+		spawn_second_player()   # the guest was already connected (lobby): its player appears now
 	_label_landmarks(cave)
 	_print_route_lengths(cave)
 
@@ -108,6 +118,13 @@ func _make_player(node_name: String, id: int, local: bool) -> CharacterBody3D:
 	add_child(p)
 	p.global_position = (_cave.get_node("spawn_%d" % id) as Node3D).global_position + Vector3.UP * 0.05
 	return p
+
+## Host: the guest left; its player disappears and the session goes on with the host alone.
+func remove_second_player() -> void:
+	if has_node("Player2"):
+		var p := get_node("Player2")
+		p.remove_from_group("players")
+		p.queue_free()
 
 ## Host: the client joined, so its player (a puppet moved by the client's packets) appears.
 func spawn_second_player() -> void:

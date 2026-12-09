@@ -53,7 +53,7 @@ func _ready() -> void:
 	SensoryBus.event_received.connect(_on_event)
 
 func _exit_tree() -> void:
-	SensoryBus.unregister_entity(entity_id)
+	SensoryBus.unregister_entity(entity_id, self)
 
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0

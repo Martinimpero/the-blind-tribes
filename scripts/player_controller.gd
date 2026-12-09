@@ -141,7 +141,7 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _exit_tree() -> void:
-	SensoryBus.unregister_entity(entity_id)
+	SensoryBus.unregister_entity(entity_id, self)
 
 ## Lunge feedback: orange streaks at the screen edge, and a fading glowing afterimage of
 ## your body left every other frame along the whole path (the weapon you are sweeping).
@@ -232,8 +232,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotation.y -= event.relative.x * T.mouse_sensitivity
 		_pitch = clampf(_pitch - event.relative.y * T.mouse_sensitivity, -1.4, 1.4)
-	elif event.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()

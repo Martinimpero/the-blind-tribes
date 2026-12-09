@@ -60,7 +60,7 @@ func _ready() -> void:
 	SensoryBus.event_received.connect(_on_event)
 
 func _exit_tree() -> void:
-	SensoryBus.unregister_entity(entity_id)
+	SensoryBus.unregister_entity(entity_id, self)
 
 func dev_label() -> String:
 	return "HOSTILE %s (suspicion %.1f)" % [String(S.keys()[state]).capitalize(), suspicion]

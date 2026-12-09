@@ -14,13 +14,15 @@ var _latency: SpinBox
 var _status: Label
 
 func _ready() -> void:
-	for a in OS.get_cmdline_user_args():
+	for a in ([] if NetSession.from_menu else OS.get_cmdline_user_args()):
 		for f in GAME_FLAGS:
 			if a == f or a.begins_with(f + "="):
 				_start.call_deferred()
 				return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_build()
+	_status.text = NetSession.last_message
+	NetSession.last_message = ""
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if _terrain != null and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
@@ -87,7 +89,7 @@ func _build() -> void:
 	_ip = LineEdit.new()
 	_ip.text = "127.0.0.1"
 	_row(box, "Host address", _ip)
-	_button(box, "Join (use the same seed as the host)", func() -> void: _go("join"))
+	_button(box, "Join a friend's session (the host chooses the cave)", func() -> void: _go("join"))
 	var audio := preload("res://scripts/audio_panel.gd").new()
 	audio.visible = false
 	_button(box, "Audio settings", func() -> void:
@@ -104,16 +106,33 @@ func _build() -> void:
 func _go(kind: String) -> void:
 	NetSession.terrain_seed = int(_seed.value) if _terrain.button_pressed else -1
 	NetSession.simulated_latency_ms = int(_latency.value)
+	NetSession.from_menu = true
+	_status.text = ""
 	var err := OK
 	match kind:
 		"host":
 			err = NetSession.host_game(int(_port.value))
+			if err != OK:
+				_status.text = "Could not start (error %d). Is the port already in use?" % err
+				return
+			get_tree().change_scene_to_file(NetSession.LOBBY_SCENE)
 		"join":
 			err = NetSession.join_game(_ip.text.strip_edges(), int(_port.value))
-	if err != OK:
-		_status.text = "Could not start (error %d). Is the port already in use?" % err
-		return
-	_start()
+			if err != OK:
+				_status.text = "Could not start (error %d)." % err
+				return
+			_status.text = "Connecting..."
+			if not NetSession.joined.is_connected(_on_joined):
+				NetSession.joined.connect(_on_joined)
+				NetSession.connect_failed.connect(_on_connect_failed)
+		_:
+			_start()
+
+func _on_joined() -> void:
+	get_tree().change_scene_to_file(NetSession.LOBBY_SCENE)
+
+func _on_connect_failed() -> void:
+	NetSession.leave_to_menu("Could not reach the host. Check the address and that the host is waiting in the lobby.")
 
 func _start() -> void:
 	get_tree().change_scene_to_file(MAIN)

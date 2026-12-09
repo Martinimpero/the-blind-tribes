@@ -18,6 +18,15 @@ var _next_event_id: int = 1
 var _next_entity_id: int = 10  # 1 and 2 are reserved for the two players (same on every peer)
 var _ready_at: Dictionary = {}
 
+## Forget the previous session; both peers call this when the world is built, so entity
+## ids (10, 11, ...) stay identical on every peer.
+func reset() -> void:
+	entities.clear()
+	_next_event_id = 1
+	_next_entity_id = 10
+	_ready_at.clear()
+	_predicted.clear()
+
 func now() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
@@ -32,8 +41,11 @@ func register_entity_at(id: int, node: Node3D) -> int:
 	entities[id] = node
 	return id
 
-func unregister_entity(id: int) -> void:
-	entities.erase(id)
+## Only removes the entry if it still belongs to `node`: after a session restart the old
+## world's nodes are freed late and must not erase the new world's entities.
+func unregister_entity(id: int, node: Node = null) -> void:
+	if node == null or entities.get(id) == node:
+		entities.erase(id)
 
 ## Host only. Creates, delivers and broadcasts one event from a named preset.
 func emit_preset(preset: String, origin: Vector3, source_id: int, radius_mult: float = 1.0) -> RefCounted:

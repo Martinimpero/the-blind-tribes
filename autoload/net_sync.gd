@@ -25,6 +25,13 @@ var _foods: Dictionary = {}       # net id -> food node
 func _ready() -> void:
 	NetSession.peer_joined.connect(_on_peer_joined)
 
+## Forget everything about the previous session (the world scene is built again).
+func reset() -> void:
+	_foods.clear()
+	_targets.clear()
+	_next_food_id = 1
+	_acc = 0.0
+
 func _local_player() -> Node:
 	for p in get_tree().get_nodes_in_group("players"):
 		if p.is_local:
@@ -43,7 +50,7 @@ func _on_peer_joined(_id: int) -> void:
 # ---- client -> host: own movement, validated -----------------------------------------------
 
 func _physics_process(delta: float) -> void:
-	if not NetSession.has_remote_peer():
+	if not NetSession.has_remote_peer() or get_tree().get_first_node_in_group("world") == null:
 		return
 	_acc += delta
 	if _acc < 1.0 / SEND_HZ:
@@ -166,6 +173,8 @@ func _send_snapshot() -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _h_snapshot(s: Dictionary) -> void:
+	if get_tree().get_first_node_in_group("cave") == null:
+		return  # still loading the world (or back in the lobby)
 	snapshots_received += 1
 	for id in s["c"]:
 		var n := _player_by_id(id)
@@ -212,7 +221,7 @@ func _process(delta: float) -> void:
 		return
 	var k := clampf(delta * 14.0, 0.0, 1.0)
 	for n in _targets.keys():
-		if not is_instance_valid(n):
+		if not is_instance_valid(n) or not n.is_inside_tree():
 			_targets.erase(n)
 			continue
 		var t: Array = _targets[n]

@@ -10,6 +10,10 @@ const DEFAULT_PORT := 24680
 signal session_started(is_host: bool)
 signal joined          # client: connected to the host
 signal peer_joined(id: int)  # host: a client connected
+signal peer_left(id: int)    # host: the client went away
+signal host_lost             # client: the host went away (the session is over)
+signal connect_failed        # client started from the menu: the host could not be reached
+signal lobby_changed         # lobby state (ready flags, cave settings, who is here) changed
 
 var mode: String = "solo"     # solo | host | client
 var connected: bool = false
@@ -21,6 +25,16 @@ var sim_mode: bool = false   # bots play a whole session (scripts/sim_bot.gd)
 ## Simulated round-trip latency in ms. Every outgoing message waits half of it (see `later`).
 var simulated_latency_ms: int = 0
 
+## Menu flow (M2): lobby between the menu and the game. Command-line flags keep the old
+## direct path (no lobby) so the test scripts behave as before.
+var from_menu: bool = false
+var last_message: String = ""          # shown on the menu after leaving a session
+var ready_flags := {1: false, 2: false}
+var in_game: bool = false              # the world scene is running
+const MAIN_SCENE := "res://scenes/main.tscn"
+const LOBBY_SCENE := "res://scenes/lobby.tscn"
+const MENU_SCENE := "res://scenes/menu.tscn"
+
 func _ready() -> void:
 	multiplayer.connected_to_server.connect(func() -> void:
 		connected = true
@@ -29,13 +43,25 @@ func _ready() -> void:
 		print("NET: host disconnected")
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 		mode = "solo"
-		connected = false)
+		connected = false
+		host_lost.emit())
 	multiplayer.connection_failed.connect(func() -> void:
+		if from_menu:
+			connect_failed.emit()
+			return
 		push_error("could not connect to the host")
 		get_tree().quit(1))
 	multiplayer.peer_connected.connect(func(id: int) -> void:
 		if multiplayer.is_server():
-			peer_joined.emit(id))
+			ready_flags = {1: false, 2: false}
+			peer_joined.emit(id)
+			lobby_changed.emit()
+			_broadcast_lobby())
+	multiplayer.peer_disconnected.connect(func(id: int) -> void:
+		if multiplayer.is_server():
+			ready_flags = {1: false, 2: false}
+			peer_left.emit(id)
+			lobby_changed.emit())
 	var port := DEFAULT_PORT
 	var join_ip := ""
 	var host := false
@@ -86,6 +112,103 @@ func join_game(ip: String, port: int = DEFAULT_PORT) -> Error:
 		mode = "client"
 		session_started.emit(false)
 	return err
+
+# ---- lobby (menu flow) -----------------------------------------------------------------------
+
+## Whether somebody is in the lobby besides the host.
+func has_guest() -> bool:
+	return multiplayer.is_server() and has_remote_peer()
+
+## Any peer: my own ready flag. The host's own is set locally.
+func set_ready(r: bool) -> void:
+	if multiplayer.is_server():
+		ready_flags[1] = r
+		lobby_changed.emit()
+		_broadcast_lobby()
+	else:
+		_s_ready.rpc_id(1, r)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _s_ready(r: bool) -> void:
+	if multiplayer.is_server():
+		ready_flags[2] = r
+		lobby_changed.emit()
+		_broadcast_lobby()
+
+## Host: change the cave (seed >= 0 generated; -1 handcrafted developer map). Resets readiness.
+func host_set_cave(seed_value: int) -> void:
+	if not multiplayer.is_server():
+		return
+	terrain_seed = seed_value
+	ready_flags = {1: false, 2: false}
+	lobby_changed.emit()
+	_broadcast_lobby()
+
+func _broadcast_lobby() -> void:
+	if multiplayer.is_server() and has_remote_peer():
+		_l_state.rpc(ready_flags[1], ready_flags[2], terrain_seed)
+
+@rpc("authority", "call_remote", "reliable")
+func _l_state(r1: bool, r2: bool, seed_value: int) -> void:
+	ready_flags = {1: r1, 2: r2}
+	terrain_seed = seed_value
+	lobby_changed.emit()
+
+## Host: everybody present is ready (a host alone only needs itself).
+func can_start() -> bool:
+	if not multiplayer.is_server():
+		return false
+	return ready_flags[1] and (not has_remote_peer() or ready_flags[2])
+
+func host_start() -> void:
+	if not can_start():
+		return
+	if has_remote_peer():
+		_l_start.rpc(terrain_seed)
+	_enter_game()
+
+@rpc("authority", "call_remote", "reliable")
+func _l_start(seed_value: int) -> void:
+	terrain_seed = seed_value
+	_enter_game()
+
+func _enter_game() -> void:
+	in_game = true
+	get_tree().paused = false
+	get_tree().change_scene_to_file(MAIN_SCENE)
+
+## Host: after a session, both peers go back to the lobby (the connection stays).
+func host_return_to_lobby() -> void:
+	if not multiplayer.is_server():
+		return
+	if has_remote_peer():
+		_l_back.rpc()
+	_enter_lobby()
+
+@rpc("authority", "call_remote", "reliable")
+func _l_back() -> void:
+	_enter_lobby()
+
+func _enter_lobby() -> void:
+	in_game = false
+	ready_flags = {1: false, 2: false}
+	get_tree().paused = false
+	get_tree().change_scene_to_file(LOBBY_SCENE)
+
+## Leave whatever session this is (solo, host or client) and go to the start menu.
+func leave_to_menu(message: String = "") -> void:
+	var peer := multiplayer.multiplayer_peer
+	if peer != null and not (peer is OfflineMultiplayerPeer):
+		peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	mode = "solo"
+	connected = false
+	in_game = false
+	from_menu = true
+	ready_flags = {1: false, 2: false}
+	last_message = message
+	get_tree().paused = false
+	get_tree().change_scene_to_file(MENU_SCENE)
 
 func has_remote_peer() -> bool:
 	return multiplayer.multiplayer_peer != null and multiplayer.get_peers().size() > 0

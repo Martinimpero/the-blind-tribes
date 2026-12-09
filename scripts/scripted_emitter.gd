@@ -27,7 +27,7 @@ func _ready() -> void:
 		global_position = points[0]
 
 func _exit_tree() -> void:
-	SensoryBus.unregister_entity(entity_id)
+	SensoryBus.unregister_entity(entity_id, self)
 
 func _physics_process(delta: float) -> void:
 	if not multiplayer.is_server() or points.size() < 2:
