@@ -350,6 +350,7 @@ func _update_dig(delta: float, captured: bool) -> bool:
 	# which used to make a hard rock face look diggable).
 	var c0 := Vector3i((hit / vol.voxel).round())
 	var hardness := 1
+	var mat := 0
 	var best_d := INF
 	for dz in range(-1, 2):
 		for dy in range(-1, 2):
@@ -360,10 +361,18 @@ func _update_dig(delta: float, captured: bool) -> bool:
 					if d < best_d:
 						best_d = d
 						hardness = vol.hardness_at(c.x, c.y, c.z)
+						mat = vol.material[vol.idx(c.x, c.y, c.z)]
 	if hardness > DIG_POWER:
 		dig_hint = "Too hard to dig with your claws"
-		_dig_acc = 0.0
-		return false
+		if not (Input.is_action_pressed("dig") or test_dig):
+			_dig_acc = 0.0
+			return false
+		# Holding R on rock the claws cannot break: a failed strike, with its own loud ring.
+		_dig_acc += delta
+		if _dig_acc >= 0.8:
+			_dig_acc = 0.0
+			SensoryBus.request_action(entity_id, dig_action_for(mat))
+		return true
 	dig_hint = "Hold R: dig"
 	var held := Input.is_action_pressed("dig") or test_dig
 	if not held:
@@ -376,8 +385,17 @@ func _update_dig(delta: float, captured: bool) -> bool:
 		# you can walk, instead of a ledge above your head.
 		var body: Vector3 = cave._local(global_position + Vector3.UP * 0.35)
 		sync.request_dig("capsule", body, hit, DIG_RADIUS, DIG_POWER)
-		SensoryBus.request_action(entity_id, "dig_hard" if hardness > 1 else "dig_soft")
+		SensoryBus.request_action(entity_id, dig_action_for(mat))
 	return true
+
+## The sound / tremor signature of clawing at a material (TerrainVolume.Mat): hard rock and masonry
+## are a failed strike.
+static func dig_action_for(mat: int) -> String:
+	match mat:
+		TerrainVolume.Mat.EARTH: return "dig_earth"
+		TerrainVolume.Mat.SEDIMENT: return "dig_sediment"
+		TerrainVolume.Mat.SOFT_ROCK: return "dig_rock"
+	return "dig_fail"
 
 ## Floors steeper than the normal limit are walkable inside dug tunnels (a round dug tunnel has a V floor,
 ## which adds sideways tilt: tests/tunnel_probe.gd), but generated rock keeps the usual limit.

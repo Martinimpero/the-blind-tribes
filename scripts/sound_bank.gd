@@ -35,7 +35,7 @@ static func stream_for(ev) -> AudioStreamWAV:
 		SE.Type.GROWL: key = "predator_growl"
 		SE.Type.DISTRESS: key = "prey_chirp" if ev.faction == SE.Faction.PREY else "distress"
 		SE.Type.REVIVE: key = "revive"
-		SE.Type.DIG: key = "dig_hard" if ev.variant == 1 else "dig_soft"
+		SE.Type.DIG: key = ["dig_earth", "dig_sediment", "dig_rock", "dig_fail"][clampi(ev.variant, 0, 3)]
 		SE.Type.AMBIENT:
 			match ev.signature:
 				SE.Signature.DRIP: key = "beacon" if ev.variant == 1 else "drip"
@@ -109,10 +109,16 @@ static func _build(key: String) -> AudioStreamWAV:
 			return _make(0.3, func(t): return 0.4 * (_tone(t, 0.0, 520.0, 14.0) + _tone(t, 0.12, 660.0, 14.0)))
 		"whoosh":
 			return _make(0.3, func(t): return 0.35 * _noise() * sin(PI * t / 0.3))
-		"dig_soft":
-			return _make(0.22, func(t): return 0.5 * _noise() * exp(-t * 14.0) * sin(TAU * 160.0 * t) + 0.25 * sin(TAU * 70.0 * t) * exp(-t * 18.0))
-		"dig_hard":
-			return _make(0.25, func(t): return 0.45 * _noise() * exp(-t * 22.0) + 0.5 * _tone(t, 0.0, 900.0, 30.0) + 0.3 * _tone(t, 0.04, 620.0, 40.0))
+		# Digging signatures (temporary): earth = muffled low scrape, sediment = loose granular grains,
+		# soft rock = sharp cracking impacts, failed strike = a hard ring with a thud.
+		"dig_earth":
+			return _make(0.35, func(t): return 0.5 * sin(PI * t / 0.35) * (sin(TAU * 85.0 * t) + 0.6 * sin(TAU * 130.0 * t)) + 0.1 * _noise() * sin(PI * t / 0.35))
+		"dig_sediment":
+			return _make(0.35, func(t): return 0.45 * _noise() * (1.0 if fmod(t * 38.0, 1.0) < 0.22 else 0.0) * (1.0 - t / 0.35))
+		"dig_rock":
+			return _make(0.28, func(t): return 0.6 * _noise() * exp(-t * 45.0) + 0.5 * _tone(t, 0.0, 1500.0, 55.0) + 0.45 * _noise() * exp(-(t - 0.09) * 60.0) * (1.0 if t > 0.09 else 0.0) + 0.3 * _tone(t, 0.09, 2100.0, 70.0))
+		"dig_fail":
+			return _make(0.45, func(t): return 0.55 * (_tone(t, 0.0, 2300.0, 11.0) + 0.7 * _tone(t, 0.0, 3150.0, 14.0)) + 0.6 * _tone(t, 0.0, 120.0, 25.0))
 		"whoosh_short":
 			return _make(0.15, func(t): return 0.3 * _noise() * sin(PI * t / 0.15))
 		"predator_sniff":

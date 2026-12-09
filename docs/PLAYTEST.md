@@ -47,7 +47,7 @@ Add `-Latency 100` to both to simulate a slow connection. The host's port is 246
 | E | Long sonar pulse: longer and louder |
 | Left mouse | Melee: a short claw strike at what is right in front of you |
 | Right mouse | Lunge (3 m; your whole body hurts what it touches) |
-| R (hold) | Dig into earth, sediment and soft rock where you look (generated cave only). Hard rock cannot be dug. Digging is loud, harder rock louder |
+| R (hold) | Dig into earth, sediment and soft rock where you look (generated cave only). Hard rock cannot be dug. Each material sounds different (dull earth scrape, grainy sediment, sharp rock cracks) and shakes the ground a different distance; holding R on hard rock is a failed strike: a loud ring, no hole |
 | F | Pick up or drop food. Hold to push food (while crawling) or to revive a teammate |
 | Space | Dodge |
 | Z / X | Tribe call "here" / "danger" |

@@ -24,8 +24,11 @@ const PRESETS := {
 	"pounce": [Type.POUNCE, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
 	"melee": [Type.POUNCE, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 1],
 	"dodge": [Type.DODGE, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
-	"player_dig_soft": [Type.DIG, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
-	"player_dig_hard": [Type.DIG, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 1],
+	# Digging, one signature per material (variant): 0 earth, 1 sediment, 2 soft rock, 3 failed strike on hard rock.
+	"player_dig_earth": [Type.DIG, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
+	"player_dig_sediment": [Type.DIG, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 1],
+	"player_dig_rock": [Type.DIG, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 2],
+	"player_dig_fail": [Type.DIG, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 3],
 	"prey_feed": [Type.FEED, Faction.PREY, Signature.SMALL_QUICK, Size.S, 0],
 	"prey_step": [Type.STEP, Faction.PREY, Signature.SMALL_QUICK, Size.S, 0],
 	"prey_scrabble": [Type.SCRABBLE, Faction.PREY, Signature.SMALL_QUICK, Size.S, 0],

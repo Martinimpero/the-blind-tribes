@@ -158,9 +158,13 @@ static func get_default() -> Resource:
 	"tribe_danger": Vector2(30, 0),
 	"distress": Vector2(20, 0),
 	"revive": Vector2(8, 0),
-	# Digging (M4, PROVISIONAL): earth and sediment are dull and quiet, soft rock cracks and carries further.
-	"player_dig_soft": Vector2(7, 12),
-	"player_dig_hard": Vector2(12, 20),
+	# Digging (M4.4, PROVISIONAL), Vector2(air m, ground m). Earth: muffled, but packed soil carries tremor.
+	# Sediment: loose and granular, quiet in both. Soft rock: sharp claw impacts, carries furthest.
+	# Failed strike on hard rock: a loud ring in the air, tremor between earth and rock.
+	"player_dig_earth": Vector2(5, 10),
+	"player_dig_sediment": Vector2(6, 8),
+	"player_dig_rock": Vector2(12, 22),
+	"player_dig_fail": Vector2(11, 16),
 	"pounce": Vector2(10, 12),
 	"dodge": Vector2(6, 10),
 	"melee": Vector2(5, 6),

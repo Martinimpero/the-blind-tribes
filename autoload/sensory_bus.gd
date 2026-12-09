@@ -117,8 +117,8 @@ func _host_action(entity_id: int, action: String) -> void:
 		"dodge":
 			_ready_at[key] = t + T.dodge_cooldown
 			emit_preset("dodge", ent.global_position, entity_id)
-		"dig_soft", "dig_hard":
-			_ready_at[key] = t + 0.25
+		"dig_earth", "dig_sediment", "dig_rock", "dig_fail":
+			_ready_at[key] = t + (0.7 if action == "dig_fail" else 0.25)
 			emit_preset("player_" + action, ent.global_position, entity_id)
 
 ## Client: show the player's own click or call at once instead of waiting a round trip. The
