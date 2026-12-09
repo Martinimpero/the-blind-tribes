@@ -9,7 +9,7 @@ if (-not $godot) {
 }
 if (-not $godot) { Write-Error "Godot not found. Set `$env:GODOT."; exit 2 }
 $proj = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$tmp = Join-Path $env:TEMP "blindtribes_net"
+$tmp = Join-Path $env:TEMP "blindtribes_net_$Port"
 New-Item -ItemType Directory -Force $tmp | Out-Null
 $hostArgs = @("--headless", "--path", "`"$proj`"", "--", "--host", "--sim", "--latency=$Latency", "--port=$Port") + $(if ($Terrain -ge 0) { @("--terrain=$Terrain") } else { @() })
 $cliArgs  = @("--headless", "--path", "`"$proj`"", "--", "--join=127.0.0.1", "--sim", "--latency=$Latency", "--port=$Port") + $(if ($Terrain -ge 0) { @("--terrain=$Terrain") } else { @() })
