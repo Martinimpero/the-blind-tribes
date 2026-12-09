@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>THE BLIND TRIBES - Revised roadmap (report no. 7)</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.42; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 8mm 0 2mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+</style>
+<style>
+.tag { display:inline-block; font-size:8pt; font-weight:700; padding:0 1.6mm; border-radius:1mm; color:#fff; }
+.t-new { background:#a65b00; } .t-ok { background:#14793a; } .t-chg { background:#1f5fa8; } .t-rev { background:#b3261e; }
+td.c { text-align:center; white-space:nowrap; }
+</style>
+<body>
+<h1>THE BLIND TRIBES</h1>
+<div class="sub">Revised implementation roadmap, report no. 7 &middot; Godot 4.7.2 &middot; 2026-12-09 &middot; follows your review of report no. 6. Nothing new has been implemented.</div>
+
+<h2>1. Decisions as I have recorded them</h2>
+<table>
+<tr><th style="width:30%">Item</th><th>Verdict</th></tr>
+<tr><td>R1 Unrestricted digging</td><td>Approved with conditions. Three separate capabilities: 3D excavation, steep-surface climbing (both developed together where needed to use excavated routes), wall and ceiling traversal plus gliding (separate milestone, M8). Gliding means controlled descent and directional gliding, not powered flight.</td></tr>
+<tr><td>R2 Cave-ins</td><td>Approved as future content; unscheduled.</td></tr>
+<tr><td>R3 Remove handcrafted cave</td><td>Rejected for now. It stays as a developer-only reference and test map; it may later leave the player menu but is not deleted. It is not touched before humans have played it.</td></tr>
+<tr><td>R4 Generator growth</td><td>Partially approved. Shapes, layouts and placement may grow (M7). Water, ambient fauna and new large creatures wait; water is its own milestone. Nothing grows before the generated cave has been tested by humans.</td></tr>
+<tr><td>R5 Human testing</td><td>Rejected as optional. Human validation is a formal gate (M1, M5).</td></tr>
+<tr><td>Scope</td><td>Architecture stays compatible with four players but two-player reliability comes first. Ghost mode deferred. No creature-framework refactor beyond what an implementation needs. Water, prey respawn, fauna and new creature AI are never bundled. Tribal progression, succession and inherited adaptations stay later and separate.</td></tr>
+</table>
+
+<h2>2. Order at a glance</h2>
+<table>
+<tr><th style="width:8%">#</th><th style="width:28%">Milestone</th><th>Can start</th><th style="width:30%">Waits for</th></tr>
+<tr><td>M0</td><td>Audio comfort and readability</td><td class="ok">Now</td><td>nothing</td></tr>
+<tr><td>M1</td><td>Human validation (gate)</td><td class="ok">After M0</td><td>two testers</td></tr>
+<tr><td>M2</td><td>Session flow</td><td class="ok">Alongside M1</td><td>M0 (settings screen)</td></tr>
+<tr><td>M3</td><td>Excavation foundations</td><td class="warn">Alongside M1 if you agree</td><td>no player-visible change</td></tr>
+<tr><td>M4</td><td>Biological excavation</td><td class="bad">Blocked</td><td>M1 go decision, M3, control map</td></tr>
+<tr><td>M5</td><td>Digging validation (gate)</td><td class="bad">Blocked</td><td>M4</td></tr>
+<tr><td>M6</td><td>Sensory improvements, map memory prototype</td><td class="bad">Blocked</td><td>M5</td></tr>
+<tr><td>M7</td><td>Procedural expansion</td><td class="bad">Blocked</td><td>M1 go decision (vertical parts: M3, M4)</td></tr>
+<tr><td>M8</td><td>Gliding, wall and ceiling traversal</td><td class="bad">Blocked</td><td>M5</td></tr>
+<tr><td>M9</td><td>Ecosystem and environment</td><td class="bad">Blocked</td><td>M5, M7</td></tr>
+</table>
+<div class="box"><b>Independent of human validation:</b> M0, M2 and the technical groundwork of M3. <b>Must wait for it:</b> M4 and everything after, plus M7. The two human gates are M1 and M5.</div>
+
+<h2 class="pb">3. Milestones</h2>
+<h3>M0 &middot; Audio comfort and sensory readability</h3>
+<table><tr><th style="width:17%">Gate</th><td>Gate: none. Starts now.</td></tr>
+<tr><th>Scope</th><td>Master volume plus per-category sliders (steps, calls, sonar, ambience); quieter predator footsteps and cue density; fewer, cleaner contour lines. Sensory system kept, only tuned.</td></tr>
+<tr><th>Depends on</th><td>None.</td></tr>
+<tr><th>Main risks</th><td>Tuning can flatten the fear the sound creates; sliders must not hide the predator completely.</td></tr>
+<tr><th>Acceptance</th><td>Owner confirms in a solo session that volume is comfortable at default; sliders persist; predator still audible at default at the current detection range; all suites still pass.</td></tr></table><h3>M1 &middot; Human validation of the current caves</h3>
+<table><tr><th style="width:17%">Gate</th><td>Required gate. Needs two people on two machines.</td></tr>
+<tr><th>Scope</th><td>Two-player sessions on the handcrafted cave and on the generated cave with a fixed seed (1). Observer sheet filled per session; problems logged and triaged into fix-before-continuing and later.</td></tr>
+<tr><th>Depends on</th><td>M0 (so testers are not judged on discomfort we already know). Tester build 0.2.1 or newer.</td></tr>
+<tr><th>Main risks</th><td>Finding testers; one session is a small sample; network quality varies between machines.</td></tr>
+<tr><th>Acceptance</th><td>At least one full two-human session on each cave with a filled sheet; list of must-fix items agreed with the owner; written go or no-go on starting M4 and M7.</td></tr></table><h3>M2 &middot; Essential session flow</h3>
+<table><tr><th style="width:17%">Gate</th><td>Gate: may start in parallel with M1 (no new gameplay). Two players first.</td></tr>
+<tr><th>Scope</th><td>Lobby and ready state, host options, start and end screens, return to menu, pause, settings (including M0 audio), disconnect handling. Four-player kept possible in the data model but not tested.</td></tr>
+<tr><th>Depends on</th><td>M0 for the settings screen.</td></tr>
+<tr><th>Main risks</th><td>Disconnect and reconnect edge cases in the host-authoritative session; scope creep into ghost mode and four players (both excluded here).</td></tr>
+<tr><th>Acceptance</th><td>Two humans can launch, ready up, play, finish or lose, and return to the menu five times in a row without restarting the program; a dropped client does not freeze the host or the other player; automated net tests cover host and client leaving.</td></tr></table><h3>M3 &middot; Excavation foundations</h3>
+<table><tr><th style="width:17%">Gate</th><td>Technical groundwork may start before M1 ends if you agree (question 1); no player-visible digging.</td></tr>
+<tr><th>Scope</th><td>Wire TerrainSync into the playable world; navigation and creature movement on modified terrain; collision, camera and crawl validation in excavated passages; steep-surface climbing needed to use excavated routes. Shared creature abstractions only where the code actually needs them.</td></tr>
+<tr><th>Depends on</th><td>Existing terrain tests; M2 not required. Handcrafted cave stays untouched.</td></tr>
+<tr><th>Main risks</th><td>Player controller assumes a floor; steep climbing may disturb the camera and floor-snap fixes; navigation rebuild cost after edits; host and client desync.</td></tr>
+<tr><th>Acceptance</th><td>Scripted test edits applied on host replicate to a client with matching checksums; prey, predator and players path through an edited passage; the real player capsule passes a test tunnel at several inclinations, standing and crawling; edit-to-navigation update within a stated budget measured in the test; no regression in the 85 solo and 53 terrain checks.</td></tr></table><h3>M4 &middot; Player-controlled biological excavation</h3>
+<table><tr><th style="width:17%">Gate</th><td>Gate: M1 go decision and M3 done. Core mechanic.</td></tr>
+<tr><th>Scope</th><td>Claw digging with progressive removal; earth, sediment and soft rock; hard rock stays impassable; material-dependent sound and vibration; multiplayer sync; navigation and acoustics update. No cave-ins, stamina or progression. Hold-to-dig is a distinct, deliberate input so it cannot trigger while defending.</td></tr>
+<tr><th>Depends on</th><td>M1, M3, a one-page control map (question 2).</td></tr>
+<tr><th>Main risks</th><td>Dig feel; rate limit and sync under latency; sound propagation cost after edits; accidental digging during a fight.</td></tr>
+<tr><th>Acceptance</th><td>A player digs through soft material at a rate the owner calls reasonable; hard rock cannot be dug; the second player hears the dig and a newly opened passage changes what they hear; two clients end with identical terrain checksums under simulated latency; frame time during digging stays within the performance target agreed from the M3 measurements; automated tests added.</td></tr></table><h3>M5 &middot; Human validation of digging</h3>
+<table><tr><th style="width:17%">Gate</th><td>Required gate.</td></tr>
+<tr><th>Scope</th><td>One player digs while the other listens; check that material resistance is understood, that opening a passage changes sound, that digging creates cooperative decisions, and that predator reactions and sync hold.</td></tr>
+<tr><th>Depends on</th><td>M4.</td></tr>
+<tr><th>Main risks</th><td>Digging may turn out to be fun alone but not cooperative; findings may change M4.</td></tr>
+<tr><th>Acceptance</th><td>Two-human sessions with filled sheets; written verdict that excavation is meaningful (or a list of what to change) before M6 to M9 begin.</td></tr></table><h3>M6 &middot; Sensory perception improvements</h3>
+<table><tr><th style="width:17%">Gate</th><td>Gate: M5.</td></tr>
+<tr><th>Scope</th><td>Cleaner contour feedback, audio refinement, clearer source distinction, and a prototype of persistent explored-area memory: a simple per-player explored record that fades and does not update after the player leaves.</td></tr>
+<tr><th>Depends on</th><td>M5 findings.</td></tr>
+<tr><th>Main risks</th><td>Memory per player multiplies cost; may reduce tension. Kept as a switchable prototype.</td></tr>
+<tr><th>Acceptance</th><td>Memory can be switched on and off; a passage dug after the player left is not shown until revisited; owner and testers judge it in a session before it becomes permanent.</td></tr></table><h3>M7 &middot; Procedural world expansion</h3>
+<table><tr><th style="width:17%">Gate</th><td>Gate: M1 go decision (R4); vertical layouts also need M3 and M4.</td></tr>
+<tr><th>Scope</th><td>More chamber and passage shapes, larger interconnected caves, better placement of prey, predator and objectives, vertical layouts compatible with current movement. No water, fauna or new creatures.</td></tr>
+<tr><th>Depends on</th><td>M1; M4 for vertical content.</td></tr>
+<tr><th>Main risks</th><td>Navigation and acoustics cost on bigger maps; unreachable objectives; generator regressions.</td></tr>
+<tr><th>Acceptance</th><td>Generator tests over many seeds show every objective reachable and connected; bot sessions complete on a set of fixed seeds; performance on the largest cave within the target.</td></tr></table><h3>M8 &middot; Advanced traversal</h3>
+<table><tr><th style="width:17%">Gate</th><td>Gate: M5.</td></tr>
+<tr><th>Scope</th><td>Controlled descent and directional gliding with the vestigial wing membranes, no powered flight. Wall climbing, and ceiling traversal only if justified. Tested as separate capabilities.</td></tr>
+<tr><th>Depends on</th><td>M3, M5; M7 for chambers worth gliding in.</td></tr>
+<tr><th>Main risks</th><td>Gravity and camera assumptions throughout the player controller; interaction with sound and the sonar view; multiplayer sync of movement.</td></tr>
+<tr><th>Acceptance</th><td>Gliding works on its own with the camera stable; each capability can be disabled independently; a short human test of each before the next is started.</td></tr></table><h3>M9 &middot; Ecosystem and environment</h3>
+<table><tr><th style="width:17%">Gate</th><td>Gate: M5 and M7. Each item is its own task with its own test.</td></tr>
+<tr><th>Scope</th><td>Separately: prey respawn rule and population limit; ambient fauna; burrowing creature; water; throwable stones.</td></tr>
+<tr><th>Depends on</th><td>Chosen from what earlier tests reveal.</td></tr>
+<tr><th>Main risks</th><td>Different risks per item; water changes movement and sound propagation.</td></tr>
+<tr><th>Acceptance</th><td>Defined per item when it is scheduled; none is bundled with another.</td></tr></table>
+<h2>4. Answers to the open questions, as I will apply them</h2>
+<table>
+<tr><th style="width:22%">Question</th><th>Applied as</th></tr>
+<tr><td>Controls</td><td>I will write a one-page control map before M4 (F for pick up, push and revive; Z and X for calls) and send it for approval. Digging is hold-to-dig on its own input and never shares the attack action.</td></tr>
+<tr><td>Gliding</td><td>Controlled descent and directional gliding only.</td></tr>
+<tr><td>Water</td><td>Deferred to M9.</td></tr>
+<tr><td>Audio source</td><td>Properly licensed temporary assets; custom production decided after the sound direction is validated.</td></tr>
+<tr><td>Distribution</td><td>Private tester builds only; no online relay until the decision is made.</td></tr>
+<tr><td>Prey respawn</td><td>I propose a rule when longer expeditions are being tested (M9).</td></tr>
+<tr><td>Tunnel size</td><td>Tested with the real player capsule at several inclinations, standing and crawling (M3).</td></tr>
+<tr><td>Player count</td><td>Two-player human testing first; four later.</td></tr>
+</table>
+
+<h2>5. Questions</h2>
+<ol>
+<li>May M3 groundwork (terrain sync wired in, navigation and collision on edited terrain, no digging the player can trigger) proceed while we wait for testers in M1? If not, I will do only M0 and M2 until M1 is finished.</li>
+<li>Do you want to review the control map before M4 or only be informed?</li>
+</ol>
+<p class="small">I will start no gameplay work until the owner tells me to. The first step, once approved, is M0.</p>
+</body></html>
