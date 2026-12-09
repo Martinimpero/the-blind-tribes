@@ -31,6 +31,8 @@ var verify: bool = false                  # tests: client reports its checksum a
 ## Host-only hook: (peer_id, center) -> bool. The game plugs in "is that player close enough?".
 var reach_check: Callable = Callable()
 
+var adopted := false                      # game mode: the world belongs to TerrainCave, built from the seed on every peer
+
 var _tokens: float = MAX_EDITS_PER_SEC
 var _last_t: float = 0.0
 var _ready_flag := false
@@ -44,6 +46,43 @@ func start_host(seed: int) -> void:
 
 func start_client() -> void:
 	pass     # waits for _h_init
+
+## Game mode (M3): the playable TerrainCave already built the terrain from the seed on this peer.
+## The edit log then starts empty on both; the guest asks the host for any edit it missed
+## (the host may have dug before the guest's world finished loading).
+func adopt(w: TerrainWorld, seed: int) -> void:
+	adopted = true
+	world = w
+	world_seed = seed
+	edit_log.clear()
+	_ready_flag = true
+	if not multiplayer.is_server():
+		_request_catchup()
+	ready_to_use.emit()
+
+func _request_catchup() -> void:
+	var n := edit_log.size()
+	NetSession.later(func() -> void:
+		if NetSession.has_remote_peer():
+			_c_catchup.rpc_id(1, n))
+
+@rpc("any_peer", "call_remote", "reliable")
+func _c_catchup(have: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	var rest := edit_log.slice(have)
+	var h := have
+	NetSession.later(func() -> void:
+		if NetSession.has_remote_peer():
+			_h_catchup.rpc_id(peer, h, rest))
+
+@rpc("authority", "call_remote", "reliable")
+func _h_catchup(from: int, edits: Array) -> void:
+	if from != edit_log.size():
+		return          # we moved on in the meantime; a later request will fix any gap
+	for e in edits:
+		_apply(e[0], e[1], e[2], e[3], e[4])
 
 func _build(seed: int) -> void:
 	world_seed = seed
@@ -121,7 +160,10 @@ func _h_dig(seq: int, kind: String, a: Vector3, b: Vector3, radius: float, power
 		return                                  # the init message will include this edit
 	if seq != edit_log.size() + 1:
 		if seq > edit_log.size() + 1:                # a gap: ask for everything again
-			_c_resync_request()
+			if adopted:
+				_request_catchup()
+			else:
+				_c_resync_request()
 		return                                  # seq <= edit_log size: already contained in the init edit_log
 	_apply(kind, a, b, radius, power)
 	if verify:

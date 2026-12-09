@@ -99,3 +99,31 @@ mid-room. `tests/prey_route_test.gd` (every trip between feeding spots, flee nod
 failed on seed 1 before (161 and 158 on seeds 2 and 3, counted after a partial fix), 0 / 264 on all three seeds
 now. Prey on terrain follow the navigation path (as the predator does); the handcrafted cave is unchanged apart
 from a slide-along-the-wall fallback when a step is blocked.
+
+## M3 groundwork: terrain inside the playable game (2026-12-09)
+No digging input exists; this is plumbing and measurements, behind the generated cave only.
+- **Sync wired in**: `main.gd` adds a `TerrainSync` (host authoritative) to a generated-cave session and `adopt()`s the `TerrainCave` world, so both peers
+  rebuild the same terrain from the seed and the network carries only edits. A guest asks the host for any edit it missed while its world was loading
+  (`_c_catchup`). The host's reach check refuses a guest dig farther than 4 m from that guest's player.
+  Test: `tests/run_terrain_game_test.ps1` (two instances through the lobby: host digs a wide tunnel into the start chamber, guest digs near and far,
+  checksums equal after every edit, nav sees the tunnel on both peers, nav update 35 ms).
+- **Creatures on edited terrain**: the real predator cannot enter the start chamber (crawl tunnel only; closest 8.1 m in 20 s); after a 2 m tunnel is dug
+  it walks in (closest 0.1 m). `tests/terrain_creature_test.tscn`. Consequence for design: digging can destroy the start chamber's refuge.
+  Creatures still move on the flat y = 0 grid, so only floor-level digging works for them; vertical routes need the later traversal work.
+- **Collision smoothing only for generated rock**: the jitter fix smooths the collision mesh, but chunks touched by an edit keep the raw mesh. With smoothing a
+  1.4 m dug tunnel jammed a body at a bend (a 2 cm perturbation was enough), so a dug passage must stay as passable as it was dug (`TerrainWorld.dug`).
+- **Tunnel size probe** (`tests/tunnel_probe.tscn`, real player controller, round tunnel carved into solid rock, 3 m flat run then a 6 m incline;
+  `stand/crawl`, X = did not get through in 14 s):
+
+| angle | r 0.35 | r 0.45 | r 0.55 | r 0.70 | r 0.85 | r 1.0 |
+|---|---|---|---|---|---|---|
+| 0 | X / X | X / ok | ok / ok | ok / ok | | |
+| 10 | X / X | X / X | X / X | ok / ok | | |
+| 15 | | | | X (stand) | | |
+| 20 | X / X | X / X | X / X | X / X | ok (stand) | ok (stand) |
+| 30 | X / X | X / X | X / X | X / X | | X (stand, also X at r 1.4) |
+| 40-50 | X | X | X | X | | X (r 1.4) |
+
+  Reading: a level tunnel needs radius >= 0.55 (crawling alone: 0.45). Climbing needs a wider tunnel the steeper it is (0.7 up to 10 deg, 0.85 up to 20 deg) and
+  a plain round tunnel cannot be climbed at 30 deg at all: its floor is a V trough, so the sideways tilt adds to the slope and exceeds the controller's 40 deg floor limit.
+  So steep excavation needs a flatter dug floor profile or a real climbing mode (the planned steep-surface traversal), not just a bigger radius.

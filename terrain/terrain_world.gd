@@ -7,7 +7,10 @@ extends Node3D
 
 signal terrain_changed(aabb: AABB)
 
-const COLLISION_RELAX := true       # smooth the collision mesh only (see TerrainMesher.relax)
+## Smooth the collision mesh of the GENERATED rock only (see TerrainMesher.relax). Chunks that were
+## dug keep the raw mesh: smoothing perturbs narrow bends enough to jam a body in a 1.4 m tunnel
+## (tests/tunnel_probe.gd), and a dug passage must stay as passable as it was dug.
+const COLLISION_RELAX := true
 const CHUNK := 16                     # cells per chunk edge
 
 var volume: TerrainVolume
@@ -32,6 +35,8 @@ func setup(vol: TerrainVolume) -> void:
 				dirty[Vector3i(cx, cy, cz)] = true
 	rebuild_dirty()
 
+var dug := {}                     # chunks touched by an edit: raw collision mesh
+
 func chunk_count() -> Vector3i:
 	return Vector3i(ceili((volume.nx + 1) / float(CHUNK)), ceili((volume.ny + 1) / float(CHUNK)), ceili((volume.nz + 1) / float(CHUNK)))
 
@@ -49,7 +54,7 @@ func _after_edit(r: Dictionary, rebuild_now: bool) -> int:
 	if r["changed"] == 0:
 		return 0
 	var box: AABB = r["aabb"]
-	mark_dirty(box)
+	mark_dirty(box, true)
 	if rebuild_now:
 		rebuild_dirty()
 	terrain_changed.emit(box)
@@ -57,7 +62,7 @@ func _after_edit(r: Dictionary, rebuild_now: bool) -> int:
 
 ## A changed sample touches the cells around it, which belong to the chunks that own those
 ## cells' minimum samples, so extend the box by one sample on every side.
-func mark_dirty(box: AABB) -> void:
+func mark_dirty(box: AABB, by_edit: bool = false) -> void:
 	var lo := Vector3i((box.position / volume.voxel).floor()) - Vector3i.ONE
 	var hi := Vector3i(((box.position + box.size) / volume.voxel).ceil()) + Vector3i.ONE
 	var cc := chunk_count()
@@ -65,6 +70,8 @@ func mark_dirty(box: AABB) -> void:
 		for cy in range(maxi(lo.y / CHUNK if lo.y >= 0 else 0, 0), mini(hi.y / CHUNK, cc.y - 1) + 1):
 			for cx in range(maxi(lo.x / CHUNK if lo.x >= 0 else 0, 0), mini(hi.x / CHUNK, cc.x - 1) + 1):
 				dirty[Vector3i(cx, cy, cz)] = true
+				if by_edit:
+					dug[Vector3i(cx, cy, cz)] = true
 
 func rebuild_dirty() -> void:
 	var t0 := Time.get_ticks_usec()
@@ -109,7 +116,7 @@ func _build_chunk(c: Vector3i) -> void:
 	entry["mi"].mesh = mesh
 	var cs := CHUNK * volume.voxel
 	var lo := Vector3(c) * cs
-	var col_tris := TerrainMesher.relax(tris, lo, lo + Vector3.ONE * cs, volume.voxel, 2, 0.5) if COLLISION_RELAX else tris
+	var col_tris := TerrainMesher.relax(tris, lo, lo + Vector3.ONE * cs, volume.voxel, 2, 0.5) if COLLISION_RELAX and not dug.has(c) else tris
 	var cst := SurfaceTool.new()
 	cst.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for v in col_tris:

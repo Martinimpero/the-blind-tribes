@@ -57,10 +57,10 @@ static func surface_nets(vol: TerrainVolume, chunk: Vector3i, cs: int) -> Packed
 
 ## Collision-only smoothing: the surface-nets facets of generated rock are lumpy (normals vary
 ## 20-55 degrees between neighbours), which makes a sliding body stutter and flickers floor
-## contact. Relaxes each vertex toward the mean of its neighbours. Vertices within one voxel of
+## contact. Smooths each vertex against its neighbours without shrinking the surface (Taubin). Vertices within one voxel of
 ## the chunk bounds stay fixed so neighbouring chunks still meet without cracks. The visible
 ## mesh is not touched; the difference is a few centimetres.
-static func relax(tris: PackedVector3Array, lo: Vector3, hi: Vector3, band: float, iters: int, f: float) -> PackedVector3Array:
+static func relax(tris: PackedVector3Array, lo: Vector3, hi: Vector3, band: float, iters: int, f: float, max_move: float = 0.06) -> PackedVector3Array:
 	var ids := {}
 	var pos: Array[Vector3] = []
 	var idx := PackedInt32Array()
@@ -85,23 +85,32 @@ static func relax(tris: PackedVector3Array, lo: Vector3, hi: Vector3, band: floa
 				(nb[a] as Array).append(b)
 			if not (nb[b] as Array).has(a):
 				(nb[b] as Array).append(a)
+	var orig: Array[Vector3] = pos.duplicate()
 	var fixed := PackedByteArray()
 	fixed.resize(pos.size())
 	for i in pos.size():
 		var p := pos[i]
 		if p.x < lo.x + band or p.y < lo.y + band or p.z < lo.z + band 				or p.x > hi.x - band or p.y > hi.y - band or p.z > hi.z - band:
 			fixed[i] = 1
+	# Taubin smoothing: a shrinking pass (+f) followed by an inflating pass (-1.06 f). Plain Laplacian
+	# smoothing pulls a narrow tunnel's walls inward and a 0.7 m crawl tunnel would stop being passable.
 	for _it in iters:
-		var nxt: Array[Vector3] = pos.duplicate()
-		for i in pos.size():
-			if fixed[i] == 1 or (nb[i] as Array).is_empty():
-				continue
-			var m := Vector3.ZERO
-			for j in nb[i]:
-				m += pos[j]
-			m /= float((nb[i] as Array).size())
-			nxt[i] = pos[i].lerp(m, f)
-		pos = nxt
+		for factor in [f, -f * 1.06]:
+			var nxt: Array[Vector3] = pos.duplicate()
+			for i in pos.size():
+				if fixed[i] == 1 or (nb[i] as Array).is_empty():
+					continue
+				var m := Vector3.ZERO
+				for j in nb[i]:
+					m += pos[j]
+				m /= float((nb[i] as Array).size())
+				nxt[i] = pos[i] + (m - pos[i]) * factor
+			pos = nxt
+	# Never move a vertex far from where the data put it: tunnels must stay as wide as dug.
+	for i in pos.size():
+		var d: Vector3 = pos[i] - orig[i]
+		if d.length() > max_move:
+			pos[i] = orig[i] + d.normalized() * max_move
 	var out := PackedVector3Array()
 	out.resize(tris.size())
 	for i in tris.size():

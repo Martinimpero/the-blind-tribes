@@ -54,6 +54,17 @@ func _ready() -> void:
 		TremorGraph.load_from_cave(cave)
 
 	_cave = cave
+	if cave.has_method("is_terrain"):
+		# Terrain edits travel through TerrainSync (host authoritative). There is no digging input yet:
+		# the plumbing is ready and tested, the mechanic itself is milestone M4.
+		var ts := TerrainSync.new()
+		ts.name = "TerrainSync"
+		ts.add_to_group("terrain_sync")
+		add_child(ts)
+		ts.adopt(cave.terrain, cave.world_seed)
+		ts.reach_check = func(peer: int, center: Vector3) -> bool:
+			var who: Node = SensoryBus.entities.get(1 if peer == 1 else 2)
+			return who != null and is_instance_valid(who) and who.global_position.distance_to(cave._world(center)) <= 4.0
 	# Player 1 is the host's, player 2 the client's. Solo play has only player 1; a client
 	# builds both at once, the host adds player 2 when the client connects (NetSync).
 	var is_client := NetSession.mode == "client"
