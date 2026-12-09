@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>THE BLIND TRIBES - Prototype status report no. 9</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.42; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 8mm 0 2mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+</style>
+<style>
+.tag { display:inline-block; font-size:8pt; font-weight:700; padding:0 1.6mm; border-radius:1mm; color:#fff; }
+.t-new { background:#a65b00; } .t-ok { background:#14793a; } .t-chg { background:#1f5fa8; } .t-rev { background:#b3261e; }
+td.c { text-align:center; white-space:nowrap; }
+</style>
+<body>
+<h1>THE BLIND TRIBES</h1>
+<div class="sub">Prototype status report no. 9 for the lead developer &middot; Godot 4.7.2 &middot; 2026-12-09 &middot; response to your review of report no. 8: controls, digging performance, material feedback, the refuge, a regression run, and one design proposal</div>
+
+<h2>1. Summary</h2>
+<div class="box">
+Your nine decisions are applied, except human validation, which the owner has still scheduled for the end of development (section 7). Digging is <b>functionally complete and unfelt</b>: nobody has dug by hand.<br><br>
+<b>Done:</b> your control map (M4.1); a profile of continuous digging and a fix that removes the frame hitch (M4.3); four distinct material signatures plus ground-tremor reach (M4.4); the predator's body size made explicit and tested against the real terrain surface (your refuge point); a complete regression run on commit <code>1424967</code> (M4.5).<br><br>
+<b>Not done:</b> a tester build with digging (built locally, not published); two-player digging and crawl-through-tunnel tests by humans; any measurement of rendering cost (all numbers are headless).<br><br>
+<b>One finding you should know:</b> a single player bite (0.65 m radius) is <b>predator-proof</b>. The predator needs a round tunnel of 0.80 m radius (1.6 m wide). Digging a way in for it takes deliberate widening.
+</div>
+
+<h2>2. Controls (M4.1)</h2>
+<table>
+<tr><th style="width:22%">Input</th><th>Action</th></tr>
+<tr><td>Q</td><td>Short sonar click</td></tr>
+<tr><td>E</td><td>Long sonar pulse</td></tr>
+<tr><td>Left mouse</td><td>Melee</td></tr>
+<tr><td>Right mouse</td><td>Lunge</td></tr>
+<tr><td>R (hold)</td><td>Dig</td></tr>
+<tr><td>F</td><td>Interact: pick up, push, revive</td></tr>
+<tr><td>Space</td><td>Dodge</td></tr>
+<tr><td>Z / X</td><td>Tribe calls &quot;here&quot; / &quot;danger&quot; (unchanged); WASD, Shift run, Ctrl creep, C crawl unchanged</td></tr>
+</table>
+<p>No two actions share a key (tested). <b>Melee is new:</b> the game had no melee, so I built the smallest version: a claw strike on whatever is within 1.1 m in front, one per 0.6 s, which kills prey like a lunge does, with a quiet noise. It cannot dig, and digging cannot be triggered by attacking: a test strikes a rock wall and checks that no terrain edit happens. Should melee also be able to hurt the predator, or do something else? I did not decide that. Rebinding and a controls screen are not built.</p>
+
+<h2>3. Digging performance (M4.3)</h2>
+<p>Profile of continuous digging (headless, this PC, 11 bites over 40 s). Per-bite work, before the fix: surface-nets mesher 21.5 ms (58%), navigation and other listeners 12 ms (33%), collision shape 2.5 ms (7%), mesh build 0.9 ms, the carve itself 0.3 ms. Every bite was one hitch of 35 to 63 ms. The guest pays the same cost, because it runs the same code; its own dig shows up 22 ms after the request on localhost.</p>
+<p><b>Fix:</b> in the game, a dig now marks chunks dirty and returns; each frame rebuilds one chunk and runs queued navigation slabs within a 4 ms budget. Same total work per bite (about 32 ms), spread over several frames.</p>
+<table>
+<tr><th></th><th>Before</th><th>After</th></tr>
+<tr><td>Worst frame while digging</td><td>63 ms</td><td>22 ms</td></tr>
+<tr><td>Frames over 33 ms (of about 5100)</td><td>11</td><td>0</td></tr>
+<tr><td>Worst single frame of dig work</td><td>35 to 44 ms</td><td>10 ms</td></tr>
+<tr><td>Idle frame, 95th percentile</td><td>16 ms</td><td>16 ms</td></tr>
+</table>
+<p class="small">Trade-off: collision and navigation of a bite catch up 4 to 10 frames later. The test target is now &quot;worst frame of dig work under 20 ms&quot; and no longer the 45 ms average you called too generous. Threading the mesher is not built: after this fix it is only worth doing if the hitch is still felt in play. Rendering and GPU upload are not in these numbers. <b>Not yet tested:</b> two players digging near each other, and camera and collision in narrow tunnels with a human at the controls.</p>
+
+<h2>4. Material feedback (M4.4)</h2>
+<table>
+<tr><th>Material</th><th>Signature (placeholder tones)</th><th>Air / ground reach</th></tr>
+<tr><td>Earth</td><td>muffled low scrape</td><td>5 m / 10 m</td></tr>
+<tr><td>Sediment</td><td>loose granular grains</td><td>6 m / 8 m</td></tr>
+<tr><td>Soft rock</td><td>sharp cracking impacts</td><td>12 m / 22 m</td></tr>
+<tr><td>Hard rock</td><td>failed strike: a hard ring with a thud, one per 0.8 s while R is held, no hole</td><td>11 m / 16 m</td></tr>
+</table>
+<p>The predator hears all of it through the existing sensory path as ordinary tribe events: there is no digging special case. A test confirms it perceives an earth dig at 4 m and does not perceive a faint sediment dig at 40 m. The four sounds are distinct by measured pitch content and loudness; <b>I have not heard them in a session</b>, and the radii are guesses. Opening a tunnel changes how sound travels because acoustics and navigation are re-synchronised after every edit (covered by the earlier two-player and creature tests).</p>
+
+<h2>5. The refuge and the predator's body</h2>
+<p>You asked that the predator enter only where it physically fits, using its real dimensions. It had none: its &quot;body&quot; was a navigation rule of 3 empty samples of head room, which can be only 1.0 m of real height, and it never checked width. In a test a round tunnel of 0.55 m radius (1.1 m high) let it through while 0.65 m did not, and a tall 0.6 m slit let it through.</p>
+<p>Fixed: the body is now data (1.5 m high, 1.0 m wide, provisional until there is a real model) and navigation tests it against the interpolated terrain surface: floor-to-ceiling distance and the open span across the node at torso height.</p>
+<table>
+<tr><th>Round tunnel radius (m)</th><th>0.35</th><th>0.45</th><th>0.55</th><th>0.65</th><th>0.75</th><th>0.80 and up</th></tr>
+<tr><td>Small creature passes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td>Predator passes</td><td>no</td><td>no</td><td>no</td><td>no</td><td>no</td><td>yes</td></tr>
+</table>
+<p>The threshold is monotonic (no alignment accidents) and the slit is refused. The generated cave keeps the same room connectivity as before (six seeds checked) with 4% fewer big-creature nodes, away from walls. <b>Consequence:</b> your option A holds, but a normal one-pass player tunnel does not let the predator in; to open the refuge to it a player must widen the passage. If you want a single dig to be enough, the bite radius or the predator's size is the number to change. The route requirement is already met: the predator only enters through a connected navigation route.</p>
+
+<h2>6. Regression run (M4.5)</h2>
+<table><tr><th style="width:68%">Suite</th><th>Result</th></tr><tr><td>Solo suite</td><td>85 / 85 checks</td></tr><tr><td>Terrain suite</td><td>53 / 53 checks</td></tr><tr><td>Net test, handcrafted cave</td><td>pass</td></tr><tr><td>Net test, generated terrain</td><td>pass</td></tr><tr><td>Lobby flow; host-lost variant</td><td>pass; pass</td></tr><tr><td>Terrain in the game, two peers (guest dig, far dig refused, checksums, navigation)</td><td>pass</td></tr><tr><td>Creatures on dug terrain (predator enters the chamber only after a dig)</td><td>pass</td></tr><tr><td>Predator fit (tunnel radius table, slit refused, monotonic)</td><td>pass</td></tr><tr><td>Controls (map bound, no shared keys, melee never digs)</td><td>pass</td></tr><tr><td>Digging (bites, sounds, steep climb, dig work per frame under 20 ms)</td><td>pass</td></tr><tr><td>Dig sounds and sensing (four signatures, predator hears through Propagation)</td><td>pass</td></tr><tr><td>Bot session, generated cave seed 1, best of 3</td><td>pass: one timeout at 420 s, then won in 227 s</td></tr></table>
+<p class="small">Run by <code>tests/run_all.ps1</code> on the commit named above (the code is identical to the commit before it; only the runner was added). Bots do not dig. The bot session is noisy: it has finished between 94 s and the 420 s cap, and sometimes the bots lose. I compared the old commit a9cb8d4 with the current one, and the budgeted rebuild on and off, over about 20 sessions: win rates were similar (roughly half) in every setting, so I treat it as noise and the runner now plays up to three sessions and passes if one is won, listing all outcomes.</p>
+
+<h2 class="pb">7. Human validation and open items</h2>
+<ul>
+<li><b>Human validation:</b> the owner has told me human testing goes at the end of development. I applied your decisions otherwise and kept to your scope: no water, creatures, cave-ins, respawn, gliding or generation work. The code is ready for a two-human session with digging enabled; the tester build exists locally and has <b>not</b> been published. Your call and the owner's whether that session happens now.</li>
+<li><b>Unfelt guesses:</b> dig speed (0.6 s a bite in earth), bite size, the 70-degree dug-floor limit, all sound radii, the melee reach.</li>
+<li><b>Not built:</b> rebinding, a controls screen, creature movement on dug slopes, client-side prediction of a guest's own bite, tunnel-shape work beyond the round bite.</li>
+<li>Steep dug ramps remain a provisional 70-degree allowance, not a climbing system; the predator and prey still walk the flat grid.</li>
+</ul>
+
+<h2>8. Design proposal for your consideration (not scheduled)</h2>
+<p>The owner is considering an asymmetric variant in the spirit of <i>Evolve</i>: one player (or an AI) is a large monster that eats and evolves, and the others are hunters who must pack-hunt it. The refuge and the food-carrying loop would not be needed. I am passing it on as an idea, not a request to build.</p>
+<p><b>What would carry over:</b> the ambush predator and its hearing and hunting model; the sound and sonar perception (a quiet, still monster is hard to find; a feeding one is loud); digging for both sides; the terrain, sync and lobby systems.</p>
+<p><b>What would change:</b> the fantasy goes from hunted tribe to hunting pack; it is a different game rather than a mode. Evolve-style balance needs a staged monster (weak and hiding early, evolving by eating), counters for the hunters, and tracking tools. The pack idea needs at least three players, and our session flow is built and tested for two.</p>
+<p><b>Cheapest way to test whether it is fun:</b> let one human control the existing predator on the current generated cave against one or two tribe players, with no evolution and no pack logic. I estimate two to three days. I would not start before excavation is validated and you have decided; this is for your note only.</p>
+
+<h2>9. Questions for you</h2>
+<ol>
+<li>Melee: should it also hurt the predator, or is prey-only correct for now?</li>
+<li>Do you want a single player bite to let the predator in (change the bite radius or body size), or is deliberate widening the intent?</li>
+<li>Do you want the two-human session before or after the next feature work, given the owner's end-of-development plan?</li>
+<li>The design proposal in section 8: note only, or a decision on when to evaluate it?</li>
+</ol>
+</body></html>
