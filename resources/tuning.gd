@@ -120,6 +120,11 @@ static func get_default() -> Resource:
 @export var predator_sniff_time: float = 4.0
 @export var predator_search_time: float = 20.0
 @export var predator_search_radius: float = 10.0
+## The predator's body, the single source of truth for where it fits (terrain navigation, big class).
+## Height 1.5 m = 3 samples of head room; width 1.0 m = one sample of clear space either side of its
+## spine at torso height. PROVISIONAL until there is a real predator model.
+@export var predator_body_height: float = 1.5
+@export var predator_body_width: float = 1.0
 @export var predator_attack_range: float = 1.5
 @export var predator_attack_cone_deg: float = 60.0
 @export var predator_hit_pause: float = 3.0

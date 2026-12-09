@@ -13,8 +13,9 @@ extends Node
 ## Authority: only the host needs this (AI is host authoritative); every peer could build it
 ## because the volume is identical on all peers.
 
+const Tuning = preload("res://resources/tuning.gd")
 const CLEAR_SMALL := 1
-const CLEAR_BIG := 3
+const CLEAR_BIG := 3           # coarse prefilter (whole samples); the exact test is _predator_fits against Tuning body size
 const SLAB := 3                # z samples per time-sliced refresh job (budgeted mode)
 const NEIGH := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 	Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
@@ -68,7 +69,37 @@ func _clear(x: int, y: int, z: int, h: int) -> bool:
 	return true
 
 func _walkable(x: int, y: int, z: int, h: int) -> bool:
-	return y >= 1 and _clear(x, y, z, h) and volume.get_d(x, y - 1, z) >= 0.0
+	if not (y >= 1 and _clear(x, y, z, h) and volume.get_d(x, y - 1, z) >= 0.0):
+		return false
+	return h < CLEAR_BIG or _predator_fits(x, y, z)
+
+## Distance (m) from empty sample (x,y,z) along dir (one of the 6 axes) to the terrain surface, found
+## by interpolating the density between the last empty and the first solid sample (the same linear
+## zero crossing the mesher uses). Capped at `steps` samples.
+func _surface_dist(x: int, y: int, z: int, dx: int, dy: int, dz: int, steps: int) -> float:
+	var prev := volume.get_d(x, y, z)
+	for k in range(1, steps + 1):
+		var d := volume.get_d(x + dx * k, y + dy * k, z + dz * k)
+		if d >= 0.0:
+			return ((k - 1) + clampf(-prev / (d - prev), 0.0, 1.0)) * volume.voxel
+		prev = d
+	return steps * volume.voxel
+
+## The predator's body (Tuning.predator_body_height x predator_body_width) against the REAL surface, not
+## just whole samples: floor-to-ceiling distance at the node, and the open span across it at torso
+## height in both horizontal directions. A tall narrow slit fails on width, a low wide crawl on height.
+func _predator_fits(x: int, y: int, z: int) -> bool:
+	var T := Tuning.get_default() as Tuning
+	var floor_gap := (1.0 - clampf(volume.get_d(x, y - 1, z) / (volume.get_d(x, y - 1, z) - volume.get_d(x, y, z)), 0.0, 1.0)) * volume.voxel
+	var room := floor_gap + _surface_dist(x, y, z, 0, 1, 0, 6)
+	if room < T.predator_body_height:
+		return false
+	var ty := y + 1
+	if volume.get_d(x, ty, z) >= 0.0:
+		return false
+	var span_x := _surface_dist(x, ty, z, 1, 0, 0, 2) + _surface_dist(x, ty, z, -1, 0, 0, 2)
+	var span_z := _surface_dist(x, ty, z, 0, 0, 1, 2) + _surface_dist(x, ty, z, 0, 0, -1, 2)
+	return span_x >= T.predator_body_width and span_z >= T.predator_body_width
 
 func _edge_ok(x: int, y: int, z: int, nx_: int, ny_: int, nz_: int, h: int) -> bool:
 	var dy := ny_ - y
