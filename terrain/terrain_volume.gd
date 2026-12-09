@@ -10,6 +10,10 @@ enum Mat { EARTH, SEDIMENT, SOFT_ROCK, HARD_ROCK, MASONRY }
 
 ## Dig power needed to remove each material. A tool with less power leaves it untouched.
 const HARDNESS := [1, 1, 2, 99, 99]
+## Player edits keep the outer SHELL samples of the volume solid (`shell` argument of the carve calls,
+## passed by TerrainWorld): a hole there would open the cave to the void and let a player or creature
+## leave the map. Generation passes 0 (it never opens the shell, and its output must not change).
+const SHELL := 2
 const SOLID := 4.0          # density stored for untouched rock (clamped signed distance)
 
 var nx: int                 # cells per axis; samples per axis = n + 1
@@ -73,26 +77,26 @@ func is_empty_at(p: Vector3) -> bool:
 ## Carves every sample inside the sphere whose material the tool can dig (power >= hardness).
 ## Returns the dirty sample box as an AABB in metres (size zero = nothing changed) and the
 ## number of samples changed.
-func carve_sphere(center: Vector3, radius: float, power: int = 2) -> Dictionary:
-	return _carve(center - Vector3.ONE * (radius + voxel), center + Vector3.ONE * (radius + voxel), power,
+func carve_sphere(center: Vector3, radius: float, power: int = 2, shell: int = 0) -> Dictionary:
+	return _carve(center - Vector3.ONE * (radius + voxel), center + Vector3.ONE * (radius + voxel), power, shell,
 		func(p: Vector3) -> float: return p.distance_to(center) - radius)
 
 ## A capsule (tunnel segment) from a to b.
-func carve_capsule(a: Vector3, b: Vector3, radius: float, power: int = 2) -> Dictionary:
+func carve_capsule(a: Vector3, b: Vector3, radius: float, power: int = 2, shell: int = 0) -> Dictionary:
 	var lo := a.min(b) - Vector3.ONE * (radius + voxel)
 	var hi := a.max(b) + Vector3.ONE * (radius + voxel)
-	return _carve(lo, hi, power, func(p: Vector3) -> float:
+	return _carve(lo, hi, power, shell, func(p: Vector3) -> float:
 		var ab := b - a
 		var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
 		return p.distance_to(a + ab * t) - radius)
 
-func _carve(lo: Vector3, hi: Vector3, power: int, sdf: Callable) -> Dictionary:
-	var x0 := maxi(floori(lo.x / voxel), 0)
-	var y0 := maxi(floori(lo.y / voxel), 0)
-	var z0 := maxi(floori(lo.z / voxel), 0)
-	var x1 := mini(ceili(hi.x / voxel), nx)
-	var y1 := mini(ceili(hi.y / voxel), ny)
-	var z1 := mini(ceili(hi.z / voxel), nz)
+func _carve(lo: Vector3, hi: Vector3, power: int, shell: int, sdf: Callable) -> Dictionary:
+	var x0 := maxi(floori(lo.x / voxel), shell)
+	var y0 := maxi(floori(lo.y / voxel), shell)
+	var z0 := maxi(floori(lo.z / voxel), shell)
+	var x1 := mini(ceili(hi.x / voxel), nx - shell)
+	var y1 := mini(ceili(hi.y / voxel), ny - shell)
+	var z1 := mini(ceili(hi.z / voxel), nz - shell)
 	var changed := 0
 	var mn := Vector3i(1 << 20, 1 << 20, 1 << 20)
 	var mx := Vector3i(-1, -1, -1)

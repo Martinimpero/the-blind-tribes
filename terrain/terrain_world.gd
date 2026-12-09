@@ -94,12 +94,12 @@ func chunk_count() -> Vector3i:
 ## Excavation entry point: edits the data, marks the affected chunks, announces the change.
 ## Returns the number of samples removed (0 if the material resisted).
 func dig_sphere(center: Vector3, radius: float, power: int = 2, rebuild_now: bool = true) -> int:
-	var r: Dictionary = volume.carve_sphere(center, radius, power)
+	var r: Dictionary = volume.carve_sphere(center, radius, power, TerrainVolume.SHELL)
 	return _after_edit(r, rebuild_now)
 
 func dig_capsule(a: Vector3, b: Vector3, radius: float, power: int = 2, rebuild_now: bool = true) -> int:
 	var t0 := Time.get_ticks_usec()
-	var r: Dictionary = volume.carve_capsule(a, b, radius, power)
+	var r: Dictionary = volume.carve_capsule(a, b, radius, power, TerrainVolume.SHELL)
 	prof["carve"] = (Time.get_ticks_usec() - t0) / 1000.0
 	return _after_edit(r, rebuild_now)
 

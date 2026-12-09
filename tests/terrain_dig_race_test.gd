@@ -114,7 +114,8 @@ func _process(delta: float) -> void:
 				_report()
 				next(7)
 		7:
-			if t > 4.0:
+			# the host stays longest: a guest that finishes later (network delay) must not see it leave first
+			if t > (9.0 if role == "host" else 4.0):
 				_finish()
 
 func _guest_point() -> Vector3:

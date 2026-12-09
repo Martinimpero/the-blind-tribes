@@ -1,6 +1,6 @@
 # Terrain edits inside the playable game (M3 groundwork): two headless instances. Exit 0 = all checks passed.
 #   ./tests/run_terrain_game_test.ps1
-param([int]$Port = 24752)
+param([int]$Port = 24752, [int]$Latency = 0)
 $godot = $env:GODOT
 if (-not $godot) {
     $godot = (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter "*console.exe" -ErrorAction SilentlyContinue |
@@ -10,7 +10,7 @@ if (-not $godot) { Write-Error "Godot not found. Set `$env:GODOT."; exit 2 }
 $proj = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $tmp = Join-Path $env:TEMP "blindtribes_dr"
 New-Item -ItemType Directory -Force $tmp | Out-Null
-$extra = @()
+$extra = @(); if ($Latency -gt 0) { $extra = @("--latency=$Latency") }
 $hostArgs = @("--headless", "--path", "`"$proj`"", "res://tests/terrain_dig_race_test.tscn", "--", "host", "--port=$Port") + $extra
 $cliArgs  = @("--headless", "--path", "`"$proj`"", "res://tests/terrain_dig_race_test.tscn", "--", "client", "--port=$Port") + $extra
 $h = Start-Process $godot -ArgumentList $hostArgs -PassThru -NoNewWindow -RedirectStandardOutput "$tmp\host.txt" -RedirectStandardError "$tmp\host.err"
