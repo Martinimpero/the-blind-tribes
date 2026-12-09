@@ -1,7 +1,7 @@
 extends RefCounted
 ## One sensory event (Spec B). Created on the host, broadcast to peers as a Dictionary.
 
-enum Type { STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, CLICK, CALL, TRIBE_CALL, POUNCE, DODGE, SNIFF, PLANT, GROWL, DISTRESS, REVIVE, AMBIENT }
+enum Type { STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, CLICK, CALL, TRIBE_CALL, POUNCE, DODGE, SNIFF, PLANT, GROWL, DISTRESS, REVIVE, AMBIENT, DIG }
 enum Faction { TRIBE, PREY, PREDATOR, WORLD }
 enum Signature { TRIBE_RHYTHM, SMALL_QUICK, LARGE_HEAVY, WATER, DRIP }
 enum Size { S, M, L }
@@ -23,6 +23,8 @@ const PRESETS := {
 	"revive": [Type.REVIVE, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
 	"pounce": [Type.POUNCE, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
 	"dodge": [Type.DODGE, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
+	"player_dig_soft": [Type.DIG, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
+	"player_dig_hard": [Type.DIG, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 1],
 	"prey_feed": [Type.FEED, Faction.PREY, Signature.SMALL_QUICK, Size.S, 0],
 	"prey_step": [Type.STEP, Faction.PREY, Signature.SMALL_QUICK, Size.S, 0],
 	"prey_scrabble": [Type.SCRABBLE, Faction.PREY, Signature.SMALL_QUICK, Size.S, 0],

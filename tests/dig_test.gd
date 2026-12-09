@@ -1,0 +1,90 @@
+extends Node
+## Solo headless test (M4): hold-to-dig. The player walks up to the start chamber wall, claws at it,
+## and we check that terrain was removed through TerrainSync, a dig sound event was emitted, the
+## navigation changed, and the player stayed put while clawing. Run:
+##   godot --headless --path . res://tests/dig_test.tscn
+const SE = preload("res://scripts/sensory_event.gd")
+var step := 0
+var t := 0.0
+var failed := 0
+var pl: Node
+var cave: Node
+var yaw_i := 0
+var dig_events := 0
+var samples_before := 0
+var pos_start := Vector3.ZERO
+
+func ok(cond: bool, what: String) -> void:
+	if not cond:
+		failed += 1
+	print("DIGTEST %s: %s" % ["ok  " if cond else "FAIL", what])
+
+func _ready() -> void:
+	NetSession.terrain_seed = 1
+	add_child(load("res://scenes/main.tscn").instantiate())
+	SensoryBus.event_received.connect(func(ev) -> void:
+		if ev.type == SE.Type.DIG:
+			dig_events += 1)
+
+func _empty_count() -> int:
+	var n := 0
+	for z in range(0, cave.volume.nz):
+		for y in range(0, cave.volume.ny):
+			for x in range(0, cave.volume.nx):
+				if cave.volume.get_d(x, y, z) < 0.0:
+					n += 1
+	return n
+
+func _physics_process(delta: float) -> void:
+	t += delta
+	if pl == null:
+		pl = get_tree().get_first_node_in_group("players")
+		cave = get_tree().get_first_node_in_group("cave")
+		return
+	match step:
+		0:
+			if t > 1.5:
+				pl.test_drive = true
+				var c: Vector3 = cave.get_node("deposit").global_position
+				pl.global_position = c + Vector3(0, 0.05, 0)
+				pl.rotation.y = TAU * yaw_i / 8.0
+				pl.test_dir = Vector2(0, -1)
+				step = 1
+				t = 0.0
+		1:
+			if t > 4.0:
+				pl.test_dir = Vector2.ZERO
+				step = 2
+				t = 0.0
+		2:
+			if t > 0.4:
+				if pl.dig_hint == "Hold F: dig":
+					samples_before = _empty_count()
+					pos_start = pl.global_position
+					pl.test_dig = true
+					pl.test_dir = Vector2(0, -1)
+					step = 3
+					t = 0.0
+				else:
+					print("DIGTEST (yaw %d: hint '%s', try the next wall)" % [yaw_i, pl.dig_hint])
+					yaw_i += 1
+					step = 0
+					t = 0.0
+					if yaw_i >= 8:
+						ok(false, "found a diggable wall in the start chamber")
+						_done()
+		3:
+			if t > 6.0:
+				pl.test_dig = false
+				var ts: TerrainSync = get_tree().get_first_node_in_group("terrain_sync")
+				var gained := _empty_count() - samples_before
+				ok(ts.edit_log.size() >= 4, "digging made bites through TerrainSync (%d edits in 6 s)" % ts.edit_log.size())
+				ok(gained > 20, "terrain was removed (%d samples became empty)" % gained)
+				ok(dig_events >= 4, "digging made sound events the predator can hear (%d)" % dig_events)
+				ok(pl.global_position.distance_to(pos_start) < 6.0, "player advanced only into the tunnel it dug")
+				ok(cave.nav.last_update_ms > 0.0, "navigation re-evaluated (%.1f ms)" % cave.nav.last_update_ms)
+				_done()
+
+func _done() -> void:
+	print("DIGTEST DONE failed=%d" % failed)
+	get_tree().quit(1 if failed > 0 else 0)

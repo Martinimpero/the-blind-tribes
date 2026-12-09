@@ -50,6 +50,14 @@ var test_interact: bool = false
 var test_pounce: bool = false
 var test_mode: String = "walk"
 var test_crawl: bool = false
+var test_dig: bool = false
+## Digging (M4, provisional numbers): hold F to claw at the rock where you look.
+const DIG_REACH := 1.6          # m from the eyes
+const DIG_RADIUS := 0.65        # m: one bite; a tunnel of about 1.3 m (level tunnels need >= 0.55 to stand in, see tunnel_probe)
+const DIG_POWER := 2            # claws: earth, sediment, soft rock. Hard rock needs a stronger tool.
+const DIG_SECONDS := 0.35       # per bite in earth; times the material hardness
+var dig_hint: String = ""       # for the HUD: what F would do right now
+var _dig_acc: float = 0.0
 var _was_held: bool = false
 var _test_prev: bool = false
 
@@ -81,7 +89,7 @@ static func ensure_input_actions() -> void:
 		"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
 		"sprint": KEY_SHIFT, "creep": KEY_CTRL, "crawl_toggle": KEY_C,
 		"pounce": KEY_SPACE, "dodge": KEY_Q, "interact": KEY_E,
-		"tribe_here": KEY_Z, "tribe_danger": KEY_X,
+		"tribe_here": KEY_Z, "tribe_danger": KEY_X, "dig": KEY_F,
 	}
 	for action in binds:
 		if InputMap.has_action(action):
@@ -267,6 +275,9 @@ func _physics_process(delta: float) -> void:
 	elif captured and downed:
 		_handle_tribe_calls()  # a downed player can still warn teammates
 
+	var digging := _update_dig(delta, captured)
+	if digging:
+		wish = Vector3.ZERO     # clawing: you stay put
 	var lunging := _lunge_time > 0.0
 	var hv := Vector3(velocity.x, 0.0, velocity.z)
 	if _lunge_time > 0.0:
@@ -303,6 +314,51 @@ func _physics_process(delta: float) -> void:
 	else:
 		still_time = 0.0
 	is_moving = input_dir.length() >= 0.1 and Vector2(velocity.x, velocity.z).length() > 0.15
+
+## Digging. Finds the rock surface along the look direction, and every DIG_SECONDS x hardness
+## asks TerrainSync for one bite (host validates; the edit then reaches both peers). Returns true
+## while actively clawing so the caller can hold the body still.
+func _update_dig(delta: float, captured: bool) -> bool:
+	dig_hint = ""
+	var sync := get_tree().get_first_node_in_group("terrain_sync") as TerrainSync
+	var cave := get_tree().get_first_node_in_group("cave")
+	if sync == null or cave == null or not captured or incapacitated or carrying or _lunge_time > 0.0 or _dash_time > 0.0:
+		_dig_acc = 0.0
+		return false
+	var eye := camera.global_position
+	var dir := -camera.global_transform.basis.z
+	var vol: TerrainVolume = cave.volume
+	var hit := Vector3.ZERO
+	var found := false
+	var s := 0.0
+	while s <= DIG_REACH:
+		var p: Vector3 = cave._local(eye + dir * s)
+		if vol.sample(p) >= 0.0:
+			hit = p + dir * 0.15
+			found = true
+			break
+		s += 0.2
+	if not found:
+		_dig_acc = 0.0
+		return false
+	var cell := Vector3i((hit / vol.voxel).round())
+	cell = cell.clamp(Vector3i.ZERO, Vector3i(vol.nx, vol.ny, vol.nz))
+	var hardness := vol.hardness_at(cell.x, cell.y, cell.z)
+	if hardness > DIG_POWER:
+		dig_hint = "Too hard to dig with your claws"
+		_dig_acc = 0.0
+		return false
+	dig_hint = "Hold F: dig"
+	var held := Input.is_action_pressed("dig") or test_dig
+	if not held:
+		_dig_acc = 0.0
+		return false
+	_dig_acc += delta
+	if _dig_acc >= DIG_SECONDS * hardness:
+		_dig_acc = 0.0
+		sync.request_dig("sphere", hit, hit, DIG_RADIUS, DIG_POWER)
+		SensoryBus.request_action(entity_id, "dig_hard" if hardness > 1 else "dig_soft")
+	return true
 
 func _handle_tribe_calls() -> void:
 	if Input.is_action_just_pressed("tribe_here"):

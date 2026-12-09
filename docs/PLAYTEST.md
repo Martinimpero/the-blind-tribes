@@ -49,6 +49,7 @@ Add `-Latency 100` to both to simulate a slow connection. The host's port is 246
 | Q | Dodge |
 | Z / X | Tribe call "here" / "danger" |
 | E | Pick up or drop food. Hold to push food (while crawling) or to revive a teammate |
+| F (hold) | Dig into earth, sediment and soft rock where you look (generated cave only). Hard rock cannot be dug. Digging is loud, harder rock louder |
 | Esc | Menu (resume, audio, leave) |
 | F4 | Audio sliders |
 

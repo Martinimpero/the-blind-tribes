@@ -35,6 +35,7 @@ static func stream_for(ev) -> AudioStreamWAV:
 		SE.Type.GROWL: key = "predator_growl"
 		SE.Type.DISTRESS: key = "prey_chirp" if ev.faction == SE.Faction.PREY else "distress"
 		SE.Type.REVIVE: key = "revive"
+		SE.Type.DIG: key = "dig_hard" if ev.variant == 1 else "dig_soft"
 		SE.Type.AMBIENT:
 			match ev.signature:
 				SE.Signature.DRIP: key = "beacon" if ev.variant == 1 else "drip"
@@ -108,6 +109,10 @@ static func _build(key: String) -> AudioStreamWAV:
 			return _make(0.3, func(t): return 0.4 * (_tone(t, 0.0, 520.0, 14.0) + _tone(t, 0.12, 660.0, 14.0)))
 		"whoosh":
 			return _make(0.3, func(t): return 0.35 * _noise() * sin(PI * t / 0.3))
+		"dig_soft":
+			return _make(0.22, func(t): return 0.5 * _noise() * exp(-t * 14.0) * sin(TAU * 160.0 * t) + 0.25 * sin(TAU * 70.0 * t) * exp(-t * 18.0))
+		"dig_hard":
+			return _make(0.25, func(t): return 0.45 * _noise() * exp(-t * 22.0) + 0.5 * _tone(t, 0.0, 900.0, 30.0) + 0.3 * _tone(t, 0.04, 620.0, 40.0))
 		"whoosh_short":
 			return _make(0.15, func(t): return 0.3 * _noise() * sin(PI * t / 0.15))
 		"predator_sniff":

@@ -76,6 +76,8 @@ func _physics_process(_delta: float) -> void:
 				won = true
 			_refresh()
 	var lines: Array[String] = []
+	if player.get("dig_hint") != null and player.dig_hint != "":
+		lines.append(player.dig_hint)
 	var pounce := _pounce_hint()
 	if pounce != "":
 		lines.append(pounce)

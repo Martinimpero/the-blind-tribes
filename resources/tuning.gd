@@ -158,6 +158,9 @@ static func get_default() -> Resource:
 	"tribe_danger": Vector2(30, 0),
 	"distress": Vector2(20, 0),
 	"revive": Vector2(8, 0),
+	# Digging (M4, PROVISIONAL): earth and sediment are dull and quiet, soft rock cracks and carries further.
+	"player_dig_soft": Vector2(7, 12),
+	"player_dig_hard": Vector2(12, 20),
 	"pounce": Vector2(10, 12),
 	"dodge": Vector2(6, 10),
 	"prey_feed": Vector2(8, 2),
