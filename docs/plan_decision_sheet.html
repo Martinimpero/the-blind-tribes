@@ -1,0 +1,207 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>THE BLIND TRIBES - Development plan decision sheet</title><style>
+@page { size: A4; margin: 12mm 14mm 12mm 14mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 9pt; line-height: 1.38; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 13.5pt; margin: 7mm 0 1mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 3mm; }
+.small { font-size: 8.5pt; color: #555; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+code { font-family: Consolas, monospace; font-size: 8.6pt; background: #eef1f5; }
+.item { border: 1px solid #c9ced6; border-radius: 2mm; padding: 2mm 3mm 2.2mm 3mm; margin: 2.2mm 0; page-break-inside: avoid; }
+.hd { font-size: 10pt; font-weight: 600; margin-bottom: 0.8mm; }
+.id { display: inline-block; background: #1b1f24; color: #fff; border-radius: 1mm; padding: 0 1.6mm; margin-right: 1.5mm; font-size: 9pt; }
+.blk { color: #a65b00; font-size: 8pt; font-weight: 600; margin-left: 2mm; }
+.q { margin: 0.5mm 0; } .q b { font-weight: 600; }
+.ctx { margin: 0.5mm 0; color: #444; font-size: 8.6pt; }
+.sg { margin: 0.8mm 0 1.2mm 0; background: #eef6ee; border-left: 2.5px solid #14793a; padding: 0.8mm 2mm; }
+.dec { margin: 1mm 0 1mm 0; font-weight: 600; }
+.dec span.o { margin-left: 3mm; margin-right: 1mm; }
+.rb { display: inline-block; width: 10pt; height: 10pt; border: 1px solid #555; border-radius: 50%; vertical-align: -2pt; position: relative; overflow: visible; }
+.tk, .tf { color: #fff; font-size: 4pt; line-height: 4pt; position: absolute; left: 1pt; top: 1pt; white-space: nowrap; font-weight: 400; }
+.nt { border: 1px solid #8a93a0; height: 15mm; position: relative; background: #fffdf2; }
+.nt .tk { left: 1.5pt; top: 1.5pt; }
+.fld { display: inline-block; border: 1px solid #8a93a0; height: 6.5mm; position: relative; background: #fffdf2; vertical-align: middle; }
+.big { height: 28mm; display: block; }
+.pb { page-break-before: always; }
+td { vertical-align: middle; padding: 1mm 2mm 1mm 0; }
+</style></head><body>
+<h1>Development plan: decision sheet</h1>
+<div class="sub">THE BLIND TRIBES &middot; fillable form &middot; one decision per item</div>
+<table style="width:100%"><tr><td style="width:14%"><b>Reviewer</b></td><td><span class="fld" style="width:62mm"><span class="tf">tname</span></span></td><td style="width:10%"><b>Date</b></td><td><span class="fld" style="width:36mm"><span class="tf">tdate</span></span></td></tr></table>
+<div class="box"><b>How to use this sheet</b><ul style="margin:1mm 0 0 4mm;padding:0"><li>Each item has a <b>question</b>, the <b>context</b> (what exists today), and <b>my suggestion</b> (green).</li><li>Pick <b>Approve</b> (go with my suggestion), <b>Change</b> (write what you want instead) or <b>Deny</b> (we do not do this). The notes box is yours: answers to my questions go there too.</li><li>Items marked <span class="blk" style="margin:0">BLOCKS</span> hold up the next piece of implementation; answer those first if you are short of time.</li><li>Nothing is built from this sheet until you save it and send it back. I read the fields directly, so type in the boxes rather than writing on top.</li><li>Where I wrote "Your preferred ...?", I need a value from you, not just a yes.</li></ul></div>
+<div class="box small"><b>What exists today</b> (so the suggestions make sense): menu with solo / host / join and generated-cave option; core loop with 3 prey, 1 ambush predator, food carcass push and carry, injury / downed / revive, win by depositing food; handcrafted and generated caves; terrain stack with carving and a tested but unwired edit sync; camera now smooth on bumpy floors; release <code>alpha-demo-0.2.1</code>. Not built: lobby, end flow, pause, settings, digging, entity framework.</div>
+<h2>A. Direction and process</h2><div class="small">Where we are going and how we tell the lead.</div>
+<div class="item"><div class="hd"><span class="id">A1</span>What is the next milestone?<span class="blk">BLOCKS NEXT STEP</span></div>
+<div class="q"><b>Question:</b> Is the next milestone a complete playable loop (menu, lobby, session, end, back to lobby) before any new mechanic?</div><div class="ctx"><b>Today:</b> Menu and core loop exist; there is no lobby, the end banner leads nowhere, and there is no way to leave a session cleanly.</div><div class="sg"><b>Suggestion:</b> Yes. Call it <b>Session Flow</b>. It is small, and every later feature (digging, new creatures) needs the flow to be testable by a human.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dA1</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nA1</span></div></div>
+<div class="item"><div class="hd"><span class="id">A2</span>Telling the lead</div>
+<div class="q"><b>Question:</b> The lead asked for human validation first and for no new design documents. How do we report this change of order?</div><div class="ctx"><b>Today:</b> This sheet is a decision record, not a design document. Report No. 5 and the excavation proposal are already approved.</div><div class="sg"><b>Suggestion:</b> Summarise the approved order in two lines in the next status report and say validation moved to after Session Flow.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dA2</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nA2</span></div></div>
+<div class="item"><div class="hd"><span class="id">A3</span>When do humans test?</div>
+<div class="q"><b>Question:</b> When should the first two-human session happen?</div><div class="ctx"><b>Today:</b> You want testing deferred until there is a playable loop. The observer sheet and tester zip already exist.</div><div class="sg"><b>Suggestion:</b> First session right after Session Flow (both caves, current mechanics). Second session after digging ships. Nothing else is tested by humans in between.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dA3</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nA3</span></div></div>
+<div class="item"><div class="hd"><span class="id">A4</span>Project scope statement</div>
+<div class="q"><b>Question:</b> Is the product still a 2-player cooperative, sound-and-pulse stealth game in caves, where players are blind and hunted?</div><div class="ctx"><b>Today:</b> The README spec describes a prototype. Features below assume this stays true.</div><div class="sg"><b>Suggestion:</b> Yes. Write it as one paragraph in the README so every later decision can be checked against it.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dA4</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nA4</span></div></div>
+<h2>B. Session flow: start screen, lobby, play, end</h2><div class="small">What a complete session looks like from launch to exit.</div>
+<div class="item"><div class="hd"><span class="id">B1</span>Lobby scope<span class="blk">BLOCKS NEXT STEP</span></div>
+<div class="q"><b>Question:</b> What must the lobby do?</div><div class="ctx"><b>Today:</b> Now: Host starts straight into the cave, the guest joins mid-game, the IP is typed or comes from the menu.</div><div class="sg"><b>Suggestion:</b> Minimum lobby: host chooses cave (handcrafted / generated + seed) and options (digging on/off), guest connects and sees the host, both press <b>Ready</b>, host presses <b>Start</b>. Solo skips the lobby.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dB1</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nB1</span></div></div>
+<div class="item"><div class="hd"><span class="id">B2</span>Player count</div>
+<div class="q"><b>Question:</b> Stay at exactly 2 players, or design for 3 to 4?</div><div class="ctx"><b>Today:</b> AI, food goal, rescue timing and the perception budget are tuned for two. More players multiplies network and balance work.</div><div class="sg"><b>Suggestion:</b> Stay at 2. Keep the player list generic in code so more is possible later, but do not tune for it.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dB2</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nB2</span></div></div>
+<div class="item"><div class="hd"><span class="id">B3</span>Player identity</div>
+<div class="q"><b>Question:</b> Do players need names or colours?</div><div class="ctx"><b>Today:</b> Currently the two players are only Player 1 and Player 2.</div><div class="sg"><b>Suggestion:</b> A name field in the menu, shown in the lobby and on the end screen. Skip colours (players are blind; the world is not drawn for them to see each other).</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dB3</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nB3</span></div></div>
+<div class="item"><div class="hd"><span class="id">B4</span>Win and lose rules<span class="blk">BLOCKS NEXT STEP</span></div>
+<div class="q"><b>Question:</b> Confirm the end conditions.</div><div class="ctx"><b>Today:</b> Today: Win = food goal deposited in the start chamber (goal is 2). Lose = both players dead. No timer.</div><div class="sg"><b>Suggestion:</b> Keep both, no timer. Add: a player who leaves is out; the other continues. If the host leaves, the guest returns to the menu with a message.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dB4</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nB4</span></div></div>
+<div class="item"><div class="hd"><span class="id">B5</span>End screen and what follows</div>
+<div class="q"><b>Question:</b> What happens after Won or Lost?</div><div class="ctx"><b>Today:</b> Today: a banner and nothing else.</div><div class="sg"><b>Suggestion:</b> End screen with result, time, food, deaths and hits. Buttons: <b>Back to lobby</b> (host also: new seed) and <b>Main menu</b>. Both peers see the same result (host sends it).</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dB5</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nB5</span></div></div>
+<div class="item"><div class="hd"><span class="id">B6</span>Pause and leaving</div>
+<div class="q"><b>Question:</b> What does Esc do?</div><div class="ctx"><b>Today:</b> Esc only frees the mouse today. The world cannot pause in multiplayer.</div><div class="sg"><b>Suggestion:</b> Esc opens an overlay: Resume, Settings, Leave session, Quit. The world keeps running while it is open (in solo too, to match multiplayer).</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dB6</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nB6</span></div></div>
+<div class="item"><div class="hd"><span class="id">B7</span>Dead players</div>
+<div class="q"><b>Question:</b> What does a dead player do for the rest of the session?</div><div class="ctx"><b>Today:</b> Spectator mode was deferred. Perception is per-player, so spectating is not free.</div><div class="sg"><b>Suggestion:</b> Dead player sees black and hears what the teammate's sound events produce, with a message. No camera follow. Cheap, thematic, and avoids new rendering work.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dB7</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nB7</span></div></div>
+<div class="item"><div class="hd"><span class="id">B8</span>Online play</div>
+<div class="q"><b>Question:</b> How will two people on different networks connect?</div><div class="ctx"><b>Today:</b> Direct IP over UDP 24680 needs port forwarding. A relay or platform service would remove that.</div><div class="sg"><b>Suggestion:</b> Keep direct IP until the loop is validated. Revisit a relay only if testers cannot connect. Which platform do you target (itch.io, Steam, none yet)?</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dB8</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nB8</span></div></div>
+<h2>C. Digging and terrain deformation</h2><div class="small">The mechanic itself, its consequences, and what it needs underneath.</div>
+<div class="item"><div class="hd"><span class="id">C1</span>Dig scope<span class="blk">BLOCKS NEXT STEP</span></div>
+<div class="q"><b>Question:</b> Confirm the approved scope for digging.</div><div class="ctx"><b>Today:</b> Approved by the lead: horizontal or gently sloping tunnels (about 15 degrees up or down), earth, sediment and soft rock diggable, hard rock never. No cave-ins, no stamina, no progression.</div><div class="sg"><b>Suggestion:</b> Keep exactly this for version 1. Vertical shafts are out. Revisit ramps only after a human test of version 1.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dC1</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nC1</span></div></div>
+<div class="item"><div class="hd"><span class="id">C2</span>How the player digs<span class="blk">BLOCKS NEXT STEP</span></div>
+<div class="q"><b>Question:</b> What is the control and feel of digging?</div><div class="ctx"><b>Today:</b> LMB is the sonar click, E is interact, C is crawl, Space is pounce. A dig must not clash with these.</div><div class="sg"><b>Suggestion:</b> Hold <b>F</b> while facing diggable material within 1.2 m. Works standing or crawling, but not while moving fast. Carves a 0.9 m tunnel at about 0.4 m/s in soft material, slower in harder. The brush follows the camera direction, clamped to the slope limit.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dC2</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nC2</span></div></div>
+<div class="item"><div class="hd"><span class="id">C3</span>What digging costs</div>
+<div class="q"><b>Question:</b> If there is no stamina, what stops digging from being free?</div><div class="ctx"><b>Today:</b> The lead ruled out stamina and progression.</div><div class="sg"><b>Suggestion:</b> Time and noise. Every second digging is a loud, localised sound and ground vibration the predator can hear. The cost is risk, not a meter.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dC3</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nC3</span></div></div>
+<div class="item"><div class="hd"><span class="id">C4</span>Digging sensory feedback</div>
+<div class="q"><b>Question:</b> How loud and what sounds?</div><div class="ctx"><b>Today:</b> Terrain has material types, a sound-propagation module (TerrainAcoustics) and the tremor system.</div><div class="sg"><b>Suggestion:</b> Scrape sound per material (earth soft, soft rock loud, sediment gritty), falling grains, dust particles, ground vibration at about walking-run level. Predator hears it like any other loud action. All cosmetic, nothing damages the player.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dC4</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nC4</span></div></div>
+<div class="item"><div class="hd"><span class="id">C5</span>Multiplayer digging<span class="blk">BLOCKS NEXT STEP</span></div>
+<div class="q"><b>Question:</b> Who can dig and how is it kept in sync?</div><div class="ctx"><b>Today:</b> TerrainSync exists and passed tests (seed plus ordered edit log, host validation, rate limit 8 per second, checksums) but is not yet wired into the playable game.</div><div class="sg"><b>Suggestion:</b> Both players can dig; the host validates and orders edits, clients see them after the host confirms. Carving only removes material, so simultaneous digs commute. Digging off by default; lobby checkbox turns it on.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dC5</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nC5</span></div></div>
+<div class="item"><div class="hd"><span class="id">C6</span>Creatures and dug tunnels<span class="blk">BLOCKS NEXT STEP</span></div>
+<div class="q"><b>Question:</b> Do creatures use tunnels the players dig?</div><div class="ctx"><b>Today:</b> Creatures move on a 2D grid at height 0. Digging can open slopes and tunnels that grid cannot represent.</div><div class="sg"><b>Suggestion:</b> Yes, by moving creatures onto the 3D navigation graph already built in TerrainNav. The predator needs 1.2 m clearance, so a 0.9 m tunnel is a player-only refuge. Prey use anything they fit in. This is the biggest technical prerequisite of digging.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dC6</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nC6</span></div></div>
+<div class="item"><div class="hd"><span class="id">C7</span>Handcrafted cave</div>
+<div class="q"><b>Question:</b> Should the handcrafted cave stay long-term?</div><div class="ctx"><b>Today:</b> It uses a separate cave class and cannot be dug. It is also the baseline for validation.</div><div class="sg"><b>Suggestion:</b> Keep as the baseline and tutorial until digging is validated. Decide retirement after the second human session. Digging only in generated caves.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dC7</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nC7</span></div></div>
+<div class="item"><div class="hd"><span class="id">C8</span>Other terrain changes</div>
+<div class="q"><b>Question:</b> Any deformation beyond digging: filling or sealing tunnels, creatures breaking walls, water?</div><div class="ctx"><b>Today:</b> Lead forbade collapse, and the generator is frozen.</div><div class="sg"><b>Suggestion:</b> None in version 1. Back-filling (sealing a tunnel behind you) is the most promising next candidate; park it.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dC8</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nC8</span></div></div>
+<div class="item"><div class="hd"><span class="id">C9</span>Persistence and performance</div>
+<div class="q"><b>Question:</b> Do edits last, and what is the performance budget?</div><div class="ctx"><b>Today:</b> The engine coalesces rebuilds per frame; the F2 HUD shows worst frame time.</div><div class="sg"><b>Suggestion:</b> Edits last for the session only and reset on Play again. Budget: no frame above 25 ms during active digging on the test PC, 60 FPS steady.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dC9</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nC9</span></div></div>
+<div class="item"><div class="hd"><span class="id">C10</span>Generator status</div>
+<div class="q"><b>Question:</b> Keep the cave generator frozen?</div><div class="ctx"><b>Today:</b> The lead said not to expand it.</div><div class="sg"><b>Suggestion:</b> Yes: bug fixes only until digging has been human-tested. New cave types or features wait.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dC10</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nC10</span></div></div>
+<h2>D. Entities in the world</h2><div class="small">What kinds of things live in the cave and how we build them.</div>
+<div class="item"><div class="hd"><span class="id">D1</span>Entity categories<span class="blk">BLOCKS NEXT STEP</span></div>
+<div class="q"><b>Question:</b> Which kinds of entities should the world have, and which do we build next?</div><div class="ctx"><b>Today:</b> Exist: players, prey (3), one ambush predator, food carcass, ambient emitters (drip, stream).</div><div class="sg"><b>Suggestion:</b> Categories: <b>Tribe</b> (players), <b>Prey</b>, <b>Predators</b>, <b>Ambient fauna</b> (harmless sound sources that add texture and false leads), <b>Objects</b> (food, throwable stones as sound decoys), <b>Environment</b> (water, drip). Next: ambient fauna and throwable stones, before any new predator.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dD1</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nD1</span></div></div>
+<div class="item"><div class="hd"><span class="id">D2</span>Shared entity framework<span class="blk">BLOCKS NEXT STEP</span></div>
+<div class="q"><b>Question:</b> Introduce a common Creature base before adding more creature types?</div><div class="ctx"><b>Today:</b> Prey, predator and players each carry their own movement, senses and sound signature code.</div><div class="sg"><b>Suggestion:</b> Yes. One base: identity, faction, size, sound signature, senses, mover on the navigation graph, data-driven tuning. Refactor prey and predator onto it with the existing tests as the safety net.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dD2</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nD2</span></div></div>
+<div class="item"><div class="hd"><span class="id">D3</span>Second predator</div>
+<div class="q"><b>Question:</b> Build a second predator archetype (for example the loud, slow, territorial one noted for the lead)?</div><div class="ctx"><b>Today:</b> Current predator is a quiet ambusher. Notes for the lead mention a loud heavy territorial type as possible later.</div><div class="sg"><b>Suggestion:</b> Defer until digging is in and tested; a second predator changes balance and should be tuned with human data.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dD3</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nD3</span></div></div>
+<div class="item"><div class="hd"><span class="id">D4</span>Burrowing creatures</div>
+<div class="q"><b>Question:</b> Creatures that dig their own tunnels?</div><div class="ctx"><b>Today:</b> The carve operation is generic (position, radius, tool power) and any entity can call it.</div><div class="sg"><b>Suggestion:</b> Not now. Keep the dig API entity-neutral so a burrower is possible later without rework.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dD4</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nD4</span></div></div>
+<div class="item"><div class="hd"><span class="id">D5</span>Prey and food loop</div>
+<div class="q"><b>Question:</b> Should prey respawn and how scarce is food?</div><div class="ctx"><b>Today:</b> Three prey, goal of two food. Bot sessions win in 1 to 6 minutes.</div><div class="sg"><b>Suggestion:</b> No respawn for now. Tune count and goal from human session data, not guesses.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dD5</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nD5</span></div></div>
+<div class="item"><div class="hd"><span class="id">D6</span>Population targets</div>
+<div class="q"><b>Question:</b> How many of each entity per cave?</div><div class="ctx"><b>Today:</b> Currently 3 prey, 1 predator, 2 to 3 ambient emitters.</div><div class="sg"><b>Suggestion:</b> Keep. Add 2 to 4 ambient fauna after D1. Your preferred numbers?</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dD6</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nD6</span></div></div>
+<div class="item"><div class="hd"><span class="id">D7</span>Data-driven entities</div>
+<div class="q"><b>Question:</b> Define entity types (sounds, speeds, senses) in resource files rather than code?</div><div class="ctx"><b>Today:</b> Tuning already lives in one resource script.</div><div class="sg"><b>Suggestion:</b> Yes, one resource per entity type, so adding a creature is mostly data.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dD7</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nD7</span></div></div>
+<h2>E. Perception, presentation, settings</h2><div class="small">How the player reads the world.</div>
+<div class="item"><div class="hd"><span class="id">E1</span>Reading smooth terrain</div>
+<div class="q"><b>Question:</b> Keep the contour-ring rendering of smooth rock?</div><div class="ctx"><b>Today:</b> It was added so generated caves read as shapes. Humans have not judged it yet.</div><div class="sg"><b>Suggestion:</b> Keep, judge it at the first human session, and change only on evidence.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dE1</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nE1</span></div></div>
+<div class="item"><div class="hd"><span class="id">E2</span>Audio source</div>
+<div class="q"><b>Question:</b> Keep procedural placeholder sounds or move to recorded assets?</div><div class="ctx"><b>Today:</b> Sound is the main information channel, so quality matters, but assets cost time and money.</div><div class="sg"><b>Suggestion:</b> Keep procedural through digging v1; decide on assets after the first human session shows which sounds matter most.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dE2</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nE2</span></div></div>
+<div class="item"><div class="hd"><span class="id">E3</span>Settings</div>
+<div class="q"><b>Question:</b> What settings must exist for a tester?</div><div class="ctx"><b>Today:</b> Mouse sensitivity is fixed in tuning; volume is not exposed.</div><div class="sg"><b>Suggestion:</b> Menu and pause overlay: sensitivity, master volume, field of view, show HUD. Saved to a local file.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dE3</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nE3</span></div></div>
+<div class="item"><div class="hd"><span class="id">E4</span>Accessibility</div>
+<div class="q"><b>Question:</b> Plan for players who cannot hear well (visual cues for sound)?</div><div class="ctx"><b>Today:</b> The game depends on hearing; pulses already give a visual version of some sounds.</div><div class="sg"><b>Suggestion:</b> Not in the next three milestones. Note it as a known gap in the README.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dE4</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nE4</span></div></div>
+<h2>F. Quality and process</h2><div class="small">How we keep it working while it grows.</div>
+<div class="item"><div class="hd"><span class="id">F1</span>Tests</div>
+<div class="q"><b>Question:</b> Keep headless suites plus bot sessions as the gate for every release, and add new ones per feature?</div><div class="ctx"><b>Today:</b> Now: solo 85, terrain 53, net tests, bot sessions on both caves.</div><div class="sg"><b>Suggestion:</b> Yes. Add lobby-to-end-to-lobby runs (solo and two peers), and for digging: edit commutation, sync checksums, nav updates, and a real-capsule 0.9 m tunnel run.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dF1</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nF1</span></div></div>
+<div class="item"><div class="hd"><span class="id">F2</span>Code structure</div>
+<div class="q"><b>Question:</b> Split the session rules out of the HUD script?</div><div class="ctx"><b>Today:</b> <code>start_chamber.gd</code> holds deposit logic, win/lose and the HUD in one script.</div><div class="sg"><b>Suggestion:</b> Yes, before Session Flow: a session-state script (host authoritative) and a thin HUD.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dF2</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nF2</span></div></div>
+<div class="item"><div class="hd"><span class="id">F3</span>Reporting rhythm</div>
+<div class="q"><b>Question:</b> One PDF report to the lead per milestone, plus tagged release?</div><div class="ctx"><b>Today:</b> Reports 1 to 5 followed this rhythm.</div><div class="sg"><b>Suggestion:</b> Yes. The report lists what changed, tests run, and open risks.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dF3</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nF3</span></div></div>
+<h2>G. Roadmap order</h2><div class="small">Milestones in the order I would build them.</div>
+<div class="item"><div class="hd"><span class="id">G1</span>M1: Session Flow<span class="blk">BLOCKS NEXT STEP</span></div>
+<div class="q"><b>Question:</b> Lobby, end screen, pause and leave, settings, session-state refactor.</div><div class="ctx"><b>Today:</b> Covers sections A, B, E3, F2.</div><div class="sg"><b>Suggestion:</b> Build first. Then first human session.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dG1</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nG1</span></div></div>
+<div class="item"><div class="hd"><span class="id">G2</span>M2: Digging foundations<span class="blk">BLOCKS NEXT STEP</span></div>
+<div class="q"><b>Question:</b> Wire TerrainSync into TerrainCave, creatures onto the 3D navigation graph, real-capsule tunnel test.</div><div class="ctx"><b>Today:</b> Prerequisites for C5 and C6; no player-visible change.</div><div class="sg"><b>Suggestion:</b> Build after the first human session.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dG2</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nG2</span></div></div>
+<div class="item"><div class="hd"><span class="id">G3</span>M3: Digging v1<span class="blk">BLOCKS NEXT STEP</span></div>
+<div class="q"><b>Question:</b> Claw digging with sounds, particles, vibration, lobby toggle (off by default).</div><div class="ctx"><b>Today:</b> Covers C1 to C4, C9.</div><div class="sg"><b>Suggestion:</b> Build after M2, then second human session.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dG3</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nG3</span></div></div>
+<div class="item"><div class="hd"><span class="id">G4</span>M4: Entity framework and first content</div>
+<div class="q"><b>Question:</b> Creature base, ambient fauna, throwable stones, data-driven entities.</div><div class="ctx"><b>Today:</b> Covers D1, D2, D7.</div><div class="sg"><b>Suggestion:</b> Build after digging is validated.</div>
+<div class="dec">Your decision: <span class="fld" style="width:46mm"><span class="tf">dG4</span></span> <span class="small" style="font-weight:400">&nbsp;click the box and choose Approve, Change or Deny; notes below</span></div>
+<div class="nt"><span class="tk">nG4</span></div></div>
+<h2 class="pb">Things I did not think of</h2>
+<p><b>What did I miss (features, entities, rules, risks)?</b></p><span class="fld big" style="width:178mm"><span class="tf">xmissing</span></span>
+<p><b>What should be cut or postponed that I proposed?</b></p><span class="fld big" style="width:178mm"><span class="tf">xcut</span></span>
+<p><b>Vision notes: how should the game feel, what must never change?</b></p><span class="fld big" style="width:178mm"><span class="tf">xvision</span></span>
+<h2>Overall</h2>
+<div class="dec">Overall: <span class="fld" style="width:90mm"><span class="tf">dALL</span></span></div>
+<p class="small">Saving the file keeps what you typed. Send it back or drop it in the project's <code>docs</code> folder and say so; I will read the fields and write the plan from your answers.</p>
+</body></html>
