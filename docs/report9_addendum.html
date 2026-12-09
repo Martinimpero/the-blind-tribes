@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>THE BLIND TRIBES - Prototype status report no. 9, addendum</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.42; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 8mm 0 2mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+</style>
+<style>
+.tag { display:inline-block; font-size:8pt; font-weight:700; padding:0 1.6mm; border-radius:1mm; color:#fff; }
+.t-new { background:#a65b00; } .t-ok { background:#14793a; } .t-chg { background:#1f5fa8; } .t-rev { background:#b3261e; }
+td.c { text-align:center; white-space:nowrap; }
+</style>
+<body>
+<h1>THE BLIND TRIBES</h1>
+<div class="sub">Prototype status report no. 9, addendum &middot; 2026-12-09 &middot; what changed after report 9 was written: two published tester builds, a world-edge bug found and fixed, and the two-player digging test you asked for</div>
+
+<h2>1. Corrections to report 9</h2>
+<ul>
+<li>Report 9 said the tester build was local and not published. <b>Two builds are now published</b> on the private repository: <code>alpha-demo-0.4.0</code> (built from commit e24f3dc) and <code>alpha-demo-0.4.1</code> (built from 32f5c91). Both are marked as not validated by human play. 0.4.1 replaces 0.4.0; <b>0.4.0 contains the bug in section 2</b> and should not be used for testing.</li>
+<li>Nobody has played either build yet, so everything in report 9 about feel (dig speed, sounds, melee reach, the 70-degree ramp limit) is still unfelt.</li>
+</ul>
+
+<h2>2. World-edge bug (found and fixed)</h2>
+<p>Nothing stopped a dig, or a request from the guest inside the map bounds, from carving the outermost samples of the world volume. That opens the cave to the void, so a player or creature could leave the map. A new test showed 2,146 empty samples in the outer shell after carving through all faces and corners.</p>
+<p><b>Fix:</b> the outer 1 m (2 samples) of the world is never carved by player or network edits. Generation is untouched: the generated caves for four seeds are byte-identical before and after (my first version of the fix changed them, because the generator legitimately writes density values into the shell without opening it, so the protection applies only to digging). Test: <code>dig_bounds_test</code>, which also checks that digging inside the cave still works and that the world-level and volume-level paths both respect the shell.</p>
+
+<h2>3. Two players digging at once (your M4.3 test list)</h2>
+<p>Two headless instances: host and guest each request 24 bites (one per 0.2 s) around the guest player, aimed at the nearest wall within reach, while the host also cuts a capsule across a chunk border. All 48 edits reach both peers, no bite is refused, the guest sends 48 checksum reports with no desync, and the two final terrains have the same checksum. The worst frame of dig work is about 12 ms on each peer (one chunk rebuild is about 10 ms; budget 4 ms, limit 20 ms). It also passes under simulated network delay of 100, 250 and 400 ms. A first version of this test passed vacuously (the bites landed in empty chamber air and carved nothing); it now checks that rock is really removed. <b>Not covered:</b> more than two peers, and crawling or turning in narrow tunnels, which need a human.</p>
+
+<h2>4. Regression run on commit 32f5c91 (the 0.4.1 build)</h2>
+<table>
+<tr><th style="width:68%">Suite</th><th>Result</th></tr>
+<tr><td>Solo suite</td><td>85 / 85</td></tr>
+<tr><td>Terrain suite</td><td>53 / 53</td></tr>
+<tr><td>Net test, handcrafted cave; net test, generated terrain</td><td>pass; pass</td></tr>
+<tr><td>Lobby flow; host-lost variant</td><td>pass; pass</td></tr>
+<tr><td>Terrain in the game, two peers</td><td>pass</td></tr>
+<tr><td>Two players digging at once (new)</td><td>pass</td></tr>
+<tr><td>Digging cannot open the world edge (new)</td><td>pass</td></tr>
+<tr><td>Creatures on dug terrain; predator fit; controls; digging; dig sounds and sensing</td><td>pass (each)</td></tr>
+<tr><td>Bot session, generated cave seed 1, best of 3</td><td>pass: one timeout at 420 s, then won in 134 s</td></tr>
+</table>
+<p class="small">Run with <code>tests/run_all.ps1</code>, which now covers 15 suites. The bot session is noisy (94 s to the 420 s cap, sometimes the bots lose): comparing the earlier commit a9cb8d4 with the current one, and the budgeted rebuild on and off, gave similar win rates of roughly half in every setting, so it is treated as a noisy check with a best-of-3 rule.</p>
+
+<h2>5. State and what I need</h2>
+<ul>
+<li>All automated work in your excavation list is done. What remains needs a human: crawling and turning in narrow tunnels, camera and collision in dug tunnels, passing another player, and the feel of dig speed and sounds.</li>
+<li>I am holding scope as you instructed: nothing new started (no water, creatures, cave-ins, respawn, gliding or generation work).</li>
+<li>The four questions at the end of report 9 are still open (melee against the predator, whether one bite should let the predator in, when the two-human session happens, and what to do with the design note).</li>
+</ul>
+</body></html>
