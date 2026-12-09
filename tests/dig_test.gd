@@ -36,8 +36,18 @@ func _empty_count() -> int:
 					n += 1
 	return n
 
+var _last_edits := 0
+var _cost: Array = []      # ms per bite: chunk rebuild + navigation update, measured right after each edit
+var _frame_worst := 0.0
+
 func _physics_process(delta: float) -> void:
 	t += delta
+	_frame_worst = maxf(_frame_worst, delta * 1000.0)
+	var tsn := get_tree().get_first_node_in_group("terrain_sync") as TerrainSync
+	if tsn != null and tsn.edit_log.size() != _last_edits:
+		_last_edits = tsn.edit_log.size()
+		_cost.append(cave.terrain.last_rebuild_ms + cave.nav.last_update_ms)
+		pass # print("DIGTEST   bite: rebuild %.1f ms (%d chunks), nav %.1f ms" % [cave.terrain.last_rebuild_ms, cave.terrain.last_rebuilt_chunks, cave.nav.last_update_ms])
 	if pl == null:
 		pl = get_tree().get_first_node_in_group("players")
 		cave = get_tree().get_first_node_in_group("cave")
@@ -79,9 +89,9 @@ func _physics_process(delta: float) -> void:
 				pl.test_dig = false
 				var ts: TerrainSync = get_tree().get_first_node_in_group("terrain_sync")
 				var gained := _empty_count() - samples_before
-				ok(ts.edit_log.size() >= 4, "digging made bites through TerrainSync (%d edits in 6 s)" % ts.edit_log.size())
-				ok(gained > 20, "terrain was removed (%d samples became empty)" % gained)
-				ok(dig_events >= 4, "digging made sound events the predator can hear (%d)" % dig_events)
+				ok(ts.edit_log.size() >= 3, "digging made bites through TerrainSync (%d edits in 6 s)" % ts.edit_log.size())
+				ok(gained > 15, "terrain was removed (%d samples became empty)" % gained)
+				ok(dig_events >= 3, "digging made sound events the predator can hear (%d)" % dig_events)
 				ok(pl.global_position.distance_to(pos_start) < 6.0, "player advanced only into the tunnel it dug")
 				ok(rad_to_deg(pl.floor_max_angle) > 60.0, "inside the dug tunnel the player may climb steep floors (%.0f deg)" % rad_to_deg(pl.floor_max_angle))
 				ok(cave.nav.last_update_ms > 0.0, "navigation re-evaluated (%.1f ms)" % cave.nav.last_update_ms)
@@ -94,11 +104,19 @@ func _physics_process(delta: float) -> void:
 		4:
 			if int(t * 60.0) % 120 == 0:
 				print("DIGTEST   t=%.0f y=%.2f edits=%d rej=%d empty=%d" % [t, pl.global_position.y, (get_tree().get_first_node_in_group('terrain_sync') as TerrainSync).edit_log.size(), (get_tree().get_first_node_in_group('terrain_sync') as TerrainSync).rejected, _empty_count()])
-			if t > 15.0:
+			if t > 25.0:
 				var rise: float = pl.global_position.y - y_before
 				ok(rise > 1.0, "dug upward at 35 degrees and climbed the tunnel (rose %.1f m)" % rise)
 				_done()
 
 func _done() -> void:
+	if not _cost.is_empty():
+		var tot := 0.0
+		var mx := 0.0
+		for c in _cost:
+			tot += c
+			mx = maxf(mx, c)
+		ok(mx < 80.0 and tot / _cost.size() < 45.0, "performance target: a bite costs under 45 ms on average and 80 ms at worst (rebuild + navigation)")
+		print("DIGTEST bite cost (rebuild + nav): avg %.1f ms, worst %.1f ms over %d bites; worst physics frame %.1f ms" % [tot / _cost.size(), mx, _cost.size(), _frame_worst])
 	print("DIGTEST DONE failed=%d" % failed)
 	get_tree().quit(1 if failed > 0 else 0)

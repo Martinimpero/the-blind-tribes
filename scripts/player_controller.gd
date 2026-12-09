@@ -56,7 +56,7 @@ const DUG_SLOPE_DEG := 70.0      # in tunnels the player dug, any incline can be
 const DIG_REACH := 1.6          # m from the eyes
 const DIG_RADIUS := 0.65        # m: one bite; a tunnel of about 1.3 m (level tunnels need >= 0.55 to stand in, see tunnel_probe)
 const DIG_POWER := 2            # claws: earth, sediment, soft rock. Hard rock needs a stronger tool.
-const DIG_SECONDS := 0.35       # per bite in earth; times the material hardness
+const DIG_SECONDS := 0.6        # per bite in earth; times the material hardness (about 0.8 m of tunnel per second in earth, half that in soft rock)
 var dig_hint: String = ""       # for the HUD: what F would do right now
 var _dig_acc: float = 0.0
 var _was_held: bool = false
