@@ -43,26 +43,27 @@ Add `-Latency 100` to both to simulate a slow connection. The host's port is 246
 | W A S D | Move |
 | Shift / Ctrl (hold) | Run (loud) / creep (quiet) |
 | C | Crawl on or off (needed for tunnels and crevices) |
-| Left mouse | Click: a short sonar pulse |
-| Right mouse | Call: a longer, louder pulse |
-| Space | Pounce (a 3 m lunge; your whole body hurts what it touches) |
-| Q | Dodge |
+| Q | Short sonar click |
+| E | Long sonar pulse: longer and louder |
+| Left mouse | Melee: a short claw strike at what is right in front of you |
+| Right mouse | Lunge (3 m; your whole body hurts what it touches) |
+| R (hold) | Dig into earth, sediment and soft rock where you look (generated cave only). Hard rock cannot be dug. Digging is loud, harder rock louder |
+| F | Pick up or drop food. Hold to push food (while crawling) or to revive a teammate |
+| Space | Dodge |
 | Z / X | Tribe call "here" / "danger" |
-| E | Pick up or drop food. Hold to push food (while crawling) or to revive a teammate |
-| F (hold) | Dig into earth, sediment and soft rock where you look (generated cave only). Hard rock cannot be dug. Digging is loud, harder rock louder |
 | Esc | Menu (resume, audio, leave) |
 | F4 | Audio sliders |
 
 ## Bringing food home
 
-The tunnel to the start chamber is a crawlspace, and you cannot crawl while carrying. So: carry the carcass to the tunnel mouth (E picks up and drops), drop it there, press C to crawl, get behind it facing the tunnel, then **hold E and crawl forward** to push it through. Holding E and pressing S pulls it back toward you. A teammate can do the pushing while you watch for the predator.
+The tunnel to the start chamber is a crawlspace, and you cannot crawl while carrying. So: carry the carcass to the tunnel mouth (F picks up and drops), drop it there, press C to crawl, get behind it facing the tunnel, then **hold F and crawl forward** to push it through. Holding F and pressing S pulls it back toward you. A teammate can do the pushing while you watch for the predator.
 
 ## What to know
 
 - Everything makes sound, and the predator hears you. Running and calling are loud; creeping is quiet.
 - The tunnel out of the start chamber is a crawlspace. The predator is too big to enter it.
 - Food can be carried standing (slow, loud) or pushed while crawling. A carcass can only be pushed through a crawlspace.
-- Two predator hits down you; a downed player bleeds out in 60 s and can be revived by a teammate holding E within 1.2 m for 4 s. One hit injures you (slower, louder, drops food); 10 s resting in the start chamber heals you.
+- Two predator hits down you; a downed player bleeds out in 60 s and can be revived by a teammate holding F within 1.2 m for 4 s. One hit injures you (slower, louder, drops food); 10 s resting in the start chamber heals you.
 
 ## What we want to learn
 

@@ -2,9 +2,9 @@ extends CharacterBody3D
 ## Player movement (Spec G): creep / walk / run / crawl, pounce, dodge, pulses.
 ## Choosing a speed means choosing a loudness. Solo play runs as a host with no client.
 ##
-## Controls: WASD move, Shift run, Ctrl creep (hold), C crawl (toggle), LMB click,
-## RMB call, Space pounce, Q dodge, Z / X tribe calls "here" / "danger", E interact
-## (Week 2), Esc release mouse.
+## Controls (lead's M4.1 map): WASD move, Shift run, Ctrl creep (hold), C crawl (toggle),
+## Q short sonar click, E long sonar pulse, LMB melee, RMB lunge, R (hold) dig, F interact,
+## Space dodge, Z / X tribe calls "here" / "danger", Esc release mouse.
 
 const Tuning = preload("res://resources/tuning.gd")
 const SE = preload("res://scripts/sensory_event.gd")
@@ -75,6 +75,8 @@ var _capsule := CapsuleShape3D.new()
 var _col := CollisionShape3D.new()
 var _eye_height: float = 0.5
 var _pounce_cd: float = 0.0
+var _melee_cd: float = 0.0
+var test_melee: bool = false
 var _dodge_cd: float = 0.0
 var _lunge_time: float = 0.0
 var _lunge_dir: Vector3 = Vector3.FORWARD
@@ -89,8 +91,8 @@ static func ensure_input_actions() -> void:
 	var binds := {
 		"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
 		"sprint": KEY_SHIFT, "creep": KEY_CTRL, "crawl_toggle": KEY_C,
-		"pounce": KEY_SPACE, "dodge": KEY_Q, "interact": KEY_E,
-		"tribe_here": KEY_Z, "tribe_danger": KEY_X, "dig": KEY_F,
+		"click": KEY_Q, "call": KEY_E, "dodge": KEY_SPACE, "interact": KEY_F,
+		"tribe_here": KEY_Z, "tribe_danger": KEY_X, "dig": KEY_R,
 	}
 	for action in binds:
 		if InputMap.has_action(action):
@@ -99,7 +101,7 @@ static func ensure_input_actions() -> void:
 		var k := InputEventKey.new()
 		k.physical_keycode = binds[action]
 		InputMap.action_add_event(action, k)
-	var mouse := {"click": MOUSE_BUTTON_LEFT, "call": MOUSE_BUTTON_RIGHT}
+	var mouse := {"melee": MOUSE_BUTTON_LEFT, "pounce": MOUSE_BUTTON_RIGHT}
 	for action in mouse:
 		if InputMap.has_action(action):
 			continue
@@ -247,6 +249,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_pounce_cd = maxf(_pounce_cd - delta, 0.0)
+	_melee_cd = maxf(_melee_cd - delta, 0.0)
 	_dodge_cd = maxf(_dodge_cd - delta, 0.0)
 	if not is_local:
 		if multiplayer.is_server():
@@ -361,7 +364,7 @@ func _update_dig(delta: float, captured: bool) -> bool:
 		dig_hint = "Too hard to dig with your claws"
 		_dig_acc = 0.0
 		return false
-	dig_hint = "Hold F: dig"
+	dig_hint = "Hold R: dig"
 	var held := Input.is_action_pressed("dig") or test_dig
 	if not held:
 		_dig_acc = 0.0
@@ -433,6 +436,14 @@ func _handle_actions(input_dir: Vector2, wish: Vector3, forward: Vector3) -> voi
 		SensoryBus.request_action(entity_id, "tribe_here")
 	if Input.is_action_just_pressed("tribe_danger"):
 		SensoryBus.request_action(entity_id, "tribe_danger")
+	# Melee (left mouse): a short claw strike on whatever is right in front. Separate from digging
+	# (hold R), so defending yourself can never start an excavation.
+	var want_melee := Input.is_action_just_pressed("melee") or test_melee
+	test_melee = false
+	if want_melee and _melee_cd <= 0.0 and not carrying and _lunge_time <= 0.0 and _dash_time <= 0.0:
+		_melee_cd = 0.6
+		_check_melee_hit(forward)   # strike first, then the noise (the noise would make prey bolt)
+		SensoryBus.request_action(entity_id, "melee")
 	var want_pounce := Input.is_action_just_pressed("pounce") or test_pounce
 	test_pounce = false
 	if want_pounce and _pounce_cd <= 0.0 and not crawling \
@@ -451,6 +462,20 @@ func _handle_actions(input_dir: Vector2, wish: Vector3, forward: Vector3) -> voi
 ## Pounce hit: for the whole lunge your body is the weapon. Every physics frame the path
 ## travelled since the last frame is swept, and any prey within pounce_hit_radius of that
 ## path is hit (any direction, so no aiming cone). The lunge carries on through a hit.
+func _check_melee_hit(forward: Vector3) -> void:
+	if not multiplayer.is_server():
+		return
+	var f := Vector2(forward.x, forward.z).normalized()
+	for p in get_tree().get_nodes_in_group("prey"):
+		if not p.has_method("on_pounced"):
+			continue
+		var q := Vector2(p.global_position.x - global_position.x, p.global_position.z - global_position.z)
+		var along := q.dot(f)
+		var lateral := absf(q.x * f.y - q.y * f.x)
+		if along > -0.1 and along <= 1.1 and lateral <= 0.6:
+			p.on_pounced(self)
+			return
+
 func _check_pounce_hit(from: Vector3) -> void:
 	if not multiplayer.is_server():
 		return  # the host decides what a pounce hits
@@ -468,7 +493,7 @@ func _check_pounce_hit(from: Vector3) -> void:
 func take_hit(source: Node) -> void:
 	health.take_hit(source)
 
-## Food (G, C5): E picks up / drops while standing; while crawling, hold E to push a carcass
+## Food (G, C5): F picks up / drops while standing; while crawling, hold E to push a carcass
 ## that is within push range in front of you.
 func _update_interact(captured: bool) -> void:
 	if not multiplayer.is_server():

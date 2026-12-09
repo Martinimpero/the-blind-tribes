@@ -163,6 +163,7 @@ static func get_default() -> Resource:
 	"player_dig_hard": Vector2(12, 20),
 	"pounce": Vector2(10, 12),
 	"dodge": Vector2(6, 10),
+	"melee": Vector2(5, 6),
 	"prey_feed": Vector2(8, 2),
 	"prey_step": Vector2(3, 6),
 	"prey_scrabble": Vector2(12, 15),

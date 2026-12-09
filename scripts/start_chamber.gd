@@ -104,15 +104,15 @@ func _hint_text() -> String:
 		return "Reviving... %.1f / %d s (a hit on you cancels it)" % [player.rescuing.health.revive_progress, int(T.revive_s)]
 	for p in get_tree().get_nodes_in_group("players"):
 		if p != player and p.downed and not p.dead 				and p.global_position.distance_to(player.global_position) <= T.interact_range + 0.3:
-			return "Hold E: revive teammate (%d s)" % int(T.revive_s)
+			return "Hold F: revive teammate (%d s)" % int(T.revive_s)
 	if player.carrying:
-		var t := "E: drop    (carrying: slower and loud; you cannot crawl while carrying)"
+		var t := "F: drop    (carrying: slower and loud; you cannot crawl while carrying)"
 		var mouth := Vector3(6.0, 0.0, -12.0)  # the crawl tunnel home
 		if cave.get("mouth") != null:
 			mouth = cave.get("mouth")
 		if Vector2(player.global_position.x - mouth.x, player.global_position.z - mouth.z).length() < 9.0:
 			t += "
-The way home is a crawlspace: drop it at the tunnel mouth, crawl (C), then hold E to push it through"
+The way home is a crawlspace: drop it at the tunnel mouth, crawl (C), then hold F to push it through"
 		return t
 	var fwd: Vector3 = -player.global_transform.basis.z
 	fwd.y = 0.0
@@ -123,10 +123,10 @@ The way home is a crawlspace: drop it at the tunnel mouth, crawl (C), then hold 
 		var d: float = to.length()
 		if player.crawling and d <= T.push_range + 0.3:
 			if d > 0.1 and fwd.dot(to / d) < 0.3:
-				return "Turn to face the carcass, then hold E to push it (hold E and S to pull it back)"
-			return "Hold E: push food (keep crawling forward)   |   hold E and S: pull it back"
+				return "Turn to face the carcass, then hold F to push it (hold F and S to pull it back)"
+			return "Hold F: push food (keep crawling forward)   |   hold F and S: pull it back"
 		if not player.crawling and d <= 1.2:
-			return "E: pick up    (or crawl with C and hold E to push it)"
+			return "F: pick up    (or crawl with C and hold F to push it)"
 	return ""
 
 ## Why a pounce would or would not land right now (the lunge is 3 m and only hits within
@@ -149,11 +149,11 @@ func _pounce_hint() -> String:
 	var along: float = to.dot(fwd.normalized())
 	var lateral: float = absf(to.x * fwd.z - to.z * fwd.x) / maxf(fwd.length(), 0.001)
 	var reach := T.pounce_distance + T.pounce_hit_radius
-	var verdict := "SPACE to pounce (your whole body hurts during the lunge)"
+	var verdict := "Right mouse to lunge (your whole body hurts during the lunge)"
 	if player.crawling:
 		verdict = "crawling: press C to stand first"
 	elif player.carrying:
-		verdict = "carrying food: drop it first (E)"
+		verdict = "carrying food: drop it first (F)"
 	elif along < -T.pounce_hit_radius or along > reach:
 		verdict = "out of lunge reach (%.1f m ahead; reaches %.1f m)" % [along, reach]
 	elif lateral > T.pounce_hit_radius:

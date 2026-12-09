@@ -129,7 +129,7 @@ No digging input exists; this is plumbing and measurements, behind the generated
   So steep excavation needs a flatter dug floor profile or a real climbing mode (the planned steep-surface traversal), not just a bigger radius.
 
 ## M4: digging (first version, 2026-12-09)
-Hold **F** (placeholder key, see the control map pending with the lead; the owner's C2 answer wants left mouse near terrain) to claw at rock where you look, any direction.
+Hold **R** (lead-approved control map, M4.1; left mouse is melee and never digs) to claw at rock where you look, any direction.
 - A bite is a capsule from the body to the surface point (so digging up or down leaves a walkable ramp), radius 0.65 m, one per 0.6 s x material hardness (earth, sediment 1; soft rock 2). Claws have power 2: hard rock cannot be dug and the HUD says so. Material is read from the solid sample nearest the bite point (empty samples also carry a material).
 - Requests go through `TerrainSync` (host validates; both peers apply). Each bite also emits a `DIG` sensory event: dull and short-range in earth, sharp and farther in soft rock (radii and the placeholder sounds are provisional).
 - Steep floors: inside dug terrain the player's floor limit is 70 degrees (generated rock keeps 40), because a round dug tunnel has a V floor that adds sideways tilt (see the tunnel probe). `TerrainWorld.is_dug_near` tracks dug 1 m cells.

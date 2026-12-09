@@ -22,6 +22,7 @@ const PRESETS := {
 	"distress": [Type.DISTRESS, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
 	"revive": [Type.REVIVE, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
 	"pounce": [Type.POUNCE, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
+	"melee": [Type.POUNCE, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 1],
 	"dodge": [Type.DODGE, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
 	"player_dig_soft": [Type.DIG, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
 	"player_dig_hard": [Type.DIG, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 1],
