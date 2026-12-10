@@ -73,6 +73,10 @@ func _check(sd: int) -> void:
 	ok(small_ok == gen.rooms.size() - 1, "%s: small creatures reach every room from the start chamber (%d of %d)" % [tag, small_ok, gen.rooms.size() - 1])
 	if prof["name"] != "classic":
 		ok(big_ok == big_total, "%s: the predator reaches every non-refuge room from the den (%d of %d)" % [tag, big_ok, big_total])
+	for t in gen.tunnels:
+		if t["a"] == 0 or t["b"] == 0:
+			var other: int = t["b"] if t["a"] == 0 else t["a"]
+			ok(gen.rooms[other]["kind"] != "refuge", "%s: the start chamber's tunnel does not lead into the refuge" % tag)
 	var leaves := true
 	for i in range(1, gen.rooms.size()):
 		if nav.reachable(a, _at(gen.rooms[i]), true):

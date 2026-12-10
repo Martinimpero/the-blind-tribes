@@ -143,8 +143,19 @@ func _carve_niches(vol: TerrainVolume, rng: RandomNumberGenerator) -> void:
 			var end_ok := vol.get_d(roundi(b.x / vol.voxel), roundi(b.y / vol.voxel), roundi(b.z / vol.voxel)) > 1.0 				and vol.get_d(roundi((b.x + dir.x * 1.5) / vol.voxel), roundi(b.y / vol.voxel), roundi((b.z + dir.z * 1.5) / vol.voxel)) > 1.0
 			if end_ok:
 				vol.carve_capsule(a, b, 0.55, 99)
-				niches.append(Vector3(b.x, fy, b.z))
-				break
+				# styles: mark the pocket a little inside its end and keep it only if that spot really has
+				# standing room (the navigation grid reads the sample below-left of a point)
+				var m := b - dir * 0.6
+				var cx := floori(m.x / vol.voxel)
+				var cz := floori(m.z / vol.voxel)
+				var cy := roundi((fy + 0.5) / vol.voxel)
+				var standing := vol.get_d(cx, cy, cz) < -0.1
+				if profile.get("name", "classic") == "classic":
+					niches.append(Vector3(b.x, fy, b.z))
+					break
+				if standing:
+					niches.append(Vector3(m.x, fy, m.z))
+					break
 
 
 # ---- cave styles (M7) -------------------------------------------------------------------------
@@ -218,8 +229,10 @@ func _generate_profile(vol: TerrainVolume, rng: RandomNumberGenerator, prof: Dic
 			refuges += 1
 	# the start chamber: a leaf joined by ONE crawl tunnel to its nearest room
 	var nb := 1
+	while rooms[nb]["kind"] == "refuge" and nb < rooms.size() - 1:
+		nb += 1
 	for j in range(1, rooms.size()):
-		if rooms[0]["pos"].distance_to(rooms[j]["pos"]) < rooms[0]["pos"].distance_to(rooms[nb]["pos"]):
+		if rooms[j]["kind"] != "refuge" and rooms[0]["pos"].distance_to(rooms[j]["pos"]) < rooms[0]["pos"].distance_to(rooms[nb]["pos"]):
 			nb = j
 	tunnels.append({"a": 0, "b": nb, "r": 0.7, "tree": false})
 	# extra loops between non-adjacent rooms: a mix of wide shortcuts and crawl-only passages
@@ -306,7 +319,7 @@ func _carve_tunnel(vol: TerrainVolume, rng: RandomNumberGenerator, t: Dictionary
 	var pts: Array = []
 	for attempt in 12:
 		pts = [a]
-		var n: int = prof["winding"]
+		var n: int = 0 if (t["a"] == 0 or t["b"] == 0) else int(prof["winding"])   # the start tunnel stays straight: carcasses are pushed through it
 		var wob := 2.0 + 0.6 * attempt
 		for k in n:
 			var f := (k + 1.0) / (n + 1.0)

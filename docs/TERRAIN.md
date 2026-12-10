@@ -162,3 +162,7 @@ Rules every style keeps (checked by `tests/cave_styles_test` over 20 seeds and `
 - every marker (spawns, deposit, feeding spots, flee nodes, hiding crevices, predator waypoints) is on open ground; the predator waypoints are on ground the big class can stand on.
 
 `TerrainCave` reads the world size from the style (`GW`, `GH` are now per-cave), and the perception renderer already read them from the cave. `TerrainVolume.fill_cylinder` makes the pillars. Generation cost is 0.7 s (classic) to 1.2 s (caverns).
+
+The tunnel out of the start chamber is always straight (carcasses are pushed through it and jam on bends) and never leads into the refuge. Hiding pockets in the new styles are kept only if their marked spot has standing room. Classic seeds (1, 5, 9 ...) generate byte-identical terrain to before M7.
+
+Bot sessions in the new styles are not validated: of 11 sessions on seeds 2, 3, 4, 6, 7, 8 and 10, one was won (seed 3). Most recent runs on seeds 6, 8 and 10 end with the predator killing the bots in 45 to 112 s. Classic seed 1 also fails some sessions (best-of-3 is needed), so these results say little about human play.
