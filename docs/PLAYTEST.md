@@ -48,6 +48,7 @@ Add `-Latency 100` to both to simulate a slow connection. The host's port is 246
 | Left mouse | Melee: a short claw strike at what is right in front of you |
 | Right mouse | Lunge (3 m; your whole body hurts what it touches) |
 | R (hold) | Dig into earth, sediment and soft rock where you look (generated cave only). Hard rock cannot be dug. Each material sounds different (dull earth scrape, grainy sediment, sharp rock cracks) and shakes the ground a different distance; holding R on hard rock is a failed strike: a loud ring, no hole |
+| V (toggle) | Cling to the nearest rock surface within about 1 m (generated cave only) and walk along it: walls and the ceiling included. Look and move as normal; the world turns with you. Press V again, or walk off the end of the surface, to let go and fall (provisional: first version, no sounds yet) |
 | F | Pick up or drop food. Hold to push food (while crawling) or to revive a teammate |
 | Space | Dodge |
 | Z / X | Tribe call "here" / "danger" |

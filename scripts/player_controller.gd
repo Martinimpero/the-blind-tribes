@@ -4,7 +4,7 @@ extends CharacterBody3D
 ##
 ## Controls (lead's M4.1 map): WASD move, Shift run, Ctrl creep (hold), C crawl (toggle),
 ## Q short sonar click, E long sonar pulse, LMB melee, RMB lunge, R (hold) dig, F interact,
-## Space dodge, Z / X tribe calls "here" / "danger", Esc release mouse.
+## Space dodge, Z / X tribe calls "here" / "danger", V (toggle) cling to walls and ceilings, Esc release mouse.
 
 const Tuning = preload("res://resources/tuning.gd")
 const SE = preload("res://scripts/sensory_event.gd")
@@ -59,6 +59,19 @@ const DIG_POWER := 2            # claws: earth, sediment, soft rock. Hard rock n
 const DIG_SECONDS := 0.6        # per bite in earth; times the material hardness (about 0.8 m of tunnel per second in earth, half that in soft rock)
 var dig_hint: String = ""       # for the HUD: what F would do right now
 var _dig_acc: float = 0.0
+## Clinging (M8.1, provisional numbers): V sticks you to the nearest rock surface and you walk on it,
+## walls and ceilings included. The body's up vector follows the surface; the camera follows the body.
+const CLING_REACH := 1.1         # m: how far from the body a surface can be grabbed
+const CLING_SPEED := 0.6         # share of the normal mode speed while clinging
+const CLING_TURN := 6.0          # 1/s: how fast the up vector follows the surface (corners)
+var clinging: bool = false
+var cling_up: Vector3 = Vector3.UP
+var test_cling: bool = false     # test driver: want to cling
+var _cling_on: bool = false      # the toggle
+var _cling_target: Vector3 = Vector3.UP
+var _last_yaw: float = 0.0
+var _cam_basis := Basis.IDENTITY
+var _cam_blend: float = 0.0
 var _was_held: bool = false
 var _test_prev: bool = false
 
@@ -92,7 +105,7 @@ static func ensure_input_actions() -> void:
 		"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
 		"sprint": KEY_SHIFT, "creep": KEY_CTRL, "crawl_toggle": KEY_C,
 		"click": KEY_Q, "call": KEY_E, "dodge": KEY_SPACE, "interact": KEY_F,
-		"tribe_here": KEY_Z, "tribe_danger": KEY_X, "dig": KEY_R,
+		"tribe_here": KEY_Z, "tribe_danger": KEY_X, "dig": KEY_R, "cling": KEY_V,
 	}
 	for action in binds:
 		if InputMap.has_action(action):
@@ -214,6 +227,14 @@ func _process(delta: float) -> void:
 	_cam_xz = _cam_xz.lerp(flat, 1.0 - exp(-delta / 0.04))
 	pos.x = _cam_xz.x
 	pos.z = _cam_xz.y
+	var target := global_transform.basis * Basis(Vector3.RIGHT, _pitch)
+	if clinging or _cam_blend > 0.0:
+		# a clinging camera follows the body's up vector; after grabbing or letting go it eases there
+		_cam_blend = maxf(_cam_blend - delta, 0.0)
+		_cam_basis = _cam_basis.slerp(target, 1.0 - exp(-10.0 * delta)).orthonormalized() if _cam_blend > 0.0 else target
+		camera.global_transform = Transform3D(_cam_basis, global_position + global_transform.basis.y * _eye_height)
+		return
+	_cam_basis = target
 	camera.global_transform = Transform3D(
 		Basis.from_euler(Vector3(_pitch, rotation.y, 0.0)), pos + Vector3.UP * _eye_height)
 
@@ -241,7 +262,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_local:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotation.y -= event.relative.x * T.mouse_sensitivity
+		if clinging:
+			global_transform.basis = (Basis(cling_up, -event.relative.x * T.mouse_sensitivity) * global_transform.basis).orthonormalized()
+		else:
+			rotation.y -= event.relative.x * T.mouse_sensitivity
 		_pitch = clampf(_pitch - event.relative.y * T.mouse_sensitivity, -1.4, 1.4)
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -283,6 +307,9 @@ func _physics_process(delta: float) -> void:
 	var digging := _update_dig(delta, captured)
 	if digging:
 		wish = Vector3.ZERO     # clawing: you stay put
+	if _cling_step(delta, captured, input_dir):
+		_after_move(delta, input_dir)
+		return
 	var lunging := _lunge_time > 0.0
 	var hv := Vector3(velocity.x, 0.0, velocity.z)
 	if _lunge_time > 0.0:
@@ -312,13 +339,114 @@ func _physics_process(delta: float) -> void:
 			if absf(n.y) < 0.5 and n.dot(_lunge_dir) < -0.5:
 				_lunge_time = 0.0  # lunge stops early on hitting a wall (C1)
 
+	_after_move(delta, input_dir)
+
+func _after_move(delta: float, input_dir: Vector2) -> void:
 	_prev_pos = _curr_pos
 	_curr_pos = global_position
 	if input_dir.length() < 0.1:
 		still_time += delta
 	else:
 		still_time = 0.0
-	is_moving = input_dir.length() >= 0.1 and Vector2(velocity.x, velocity.z).length() > 0.15
+	var along := velocity - up_direction * velocity.dot(up_direction)     # speed along the surface (ignores gravity and the stick)
+	is_moving = input_dir.length() >= 0.1 and along.length() > 0.15
+
+## Clinging. Returns true on a tick spent clinging (the body has been moved here).
+func _cling_step(delta: float, captured: bool, input_dir: Vector2) -> bool:
+	if captured and not test_drive and Input.is_action_just_pressed("cling"):
+		_cling_on = not _cling_on
+	if test_drive:
+		_cling_on = test_cling
+	if _cling_on and not clinging:
+		var grab := _cling_ray(global_position + Vector3.UP * 0.5, _grab_dirs(), CLING_REACH)
+		if grab.is_empty() or incapacitated:
+			_cling_on = false
+			return false
+		clinging = true
+		cling_up = Vector3.UP
+		_cling_target = grab["normal"]
+		_cam_blend = 0.4
+		_cam_basis = camera.global_transform.basis
+	elif clinging and (not _cling_on or incapacitated or carrying):
+		_cling_release()
+		return false
+	if not clinging:
+		return false
+	_lunge_time = 0.0
+	_dash_time = 0.0
+	var b := global_transform.basis
+	var wish := b * Vector3(input_dir.x, 0.0, input_dir.y)
+	wish -= cling_up * wish.dot(cling_up)
+	var wl := wish.length()
+	wish = wish.normalized() * _mode_speed() * CLING_SPEED * input_dir.length() if wl > 0.01 else Vector3.ZERO
+	# find the surface to follow: a wall ahead (inside corner), the ground underfoot, or the face
+	# beyond the edge (outside corner). Nothing in reach means the grip is lost.
+	var center := global_position + cling_up * 0.5
+	var hit := {}
+	if wish != Vector3.ZERO:
+		var ahead := _cling_ray(center, [wish], 0.75)
+		if not ahead.is_empty() and (ahead["normal"] as Vector3).dot(cling_up) < 0.5:
+			hit = ahead
+	if hit.is_empty():
+		hit = _cling_ray(center, [-cling_up], 1.3)
+	if hit.is_empty() and wish != Vector3.ZERO:
+		var dirn := wish.normalized()
+		hit = _cling_ray(center + dirn * 0.6, [(-cling_up - dirn * 0.9).normalized()], 1.5)
+	if hit.is_empty():
+		_cling_release()
+		_cling_on = false
+		return false
+	_cling_target = hit["normal"]
+	var tg := _cling_target
+	if cling_up.dot(tg) < -0.98:
+		tg = (tg + b.x * 0.5).normalized()      # straight reversal: turn through the side
+	var new_up := cling_up.slerp(tg, 1.0 - exp(-CLING_TURN * delta)).normalized()
+	if cling_up.dot(new_up) < 0.99999:
+		global_transform.basis = (Basis(Quaternion(cling_up, new_up)) * global_transform.basis).orthonormalized()
+	cling_up = new_up
+	up_direction = cling_up
+	floor_max_angle = deg_to_rad(100.0)
+	floor_snap_length = 0.5
+	var vp := velocity - cling_up * velocity.dot(cling_up)
+	vp = vp.move_toward(wish, T.accel * delta)
+	velocity = vp - cling_up * 1.5
+	move_and_slide()
+	var fw := -global_transform.basis.z
+	if Vector2(fw.x, fw.z).length() > 0.3:
+		_last_yaw = atan2(-fw.x, -fw.z)
+	return true
+
+func _cling_release() -> void:
+	# the origin is at the feet: keep the body's centre where it is, so letting go on a ceiling
+	# drops you from where you hung and does not leave the capsule inside the rock
+	var centre := global_position + cling_up * (T.capsule_height * 0.5)
+	global_position = centre - Vector3.UP * (T.capsule_height * 0.5)
+	velocity = Vector3.ZERO
+	clinging = false
+	cling_up = Vector3.UP
+	up_direction = Vector3.UP
+	floor_snap_length = 0.4
+	global_transform.basis = Basis.from_euler(Vector3(0.0, _last_yaw, 0.0))
+	_cam_blend = 0.4
+
+func _grab_dirs() -> Array:
+	var f := -global_transform.basis.z
+	var r := global_transform.basis.x
+	return [f, -f, r, -r, Vector3.UP, Vector3.DOWN, (f + Vector3.UP).normalized(), (f + Vector3.DOWN).normalized()]
+
+func _cling_ray(from: Vector3, dirs: Array, length: float) -> Dictionary:
+	var space := get_world_3d().direct_space_state
+	var best := {}
+	var bd := INF
+	for d in dirs:
+		var q := PhysicsRayQueryParameters3D.create(from, from + (d as Vector3).normalized() * length, 1)
+		var h := space.intersect_ray(q)
+		if not h.is_empty():
+			var dist := from.distance_to(h["position"])
+			if dist < bd:
+				bd = dist
+				best = h
+	return best
 
 ## Digging. Finds the rock surface along the look direction, and every DIG_SECONDS x hardness
 ## asks TerrainSync for one bite (host validates; the edit then reaches both peers). Returns true

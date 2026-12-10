@@ -166,3 +166,12 @@ Rules every style keeps (checked by `tests/cave_styles_test` over 20 seeds and `
 The tunnel out of the start chamber is always straight (carcasses are pushed through it and jam on bends) and never leads into the refuge. Hiding pockets in the new styles are kept only if their marked spot has standing room. Classic seeds (1, 5, 9 ...) generate byte-identical terrain to before M7.
 
 Bot sessions in the new styles are not validated: of 11 sessions on seeds 2, 3, 4, 6, 7, 8 and 10, one was won (seed 3). Most recent runs on seeds 6, 8 and 10 end with the predator killing the bots in 45 to 112 s. Classic seed 1 also fails some sessions (best-of-3 is needed), so these results say little about human play.
+
+## M8.1: clinging to walls and ceilings
+
+V toggles clinging (`PlayerController._cling_step`). It grabs the nearest rock surface within 1.1 m (rays in eight directions from the body), and from then on the body's up vector is the surface normal: movement, mouse yaw and the camera all use it. Each tick it picks the surface to follow: a wall ahead that turns away from the current up (inside corner), else the surface under the feet, else the face beyond the edge (outside corner); with none in reach the grip is lost. The up vector follows the surface at 6 per second, so corners are taken in a smooth turn, and the camera eases over for 0.4 s after grabbing or letting go. Speed is 0.6 of the current mode. Letting go keeps the body's centre in place (so a ceiling drop starts where you hung) and resets the up vector. Collision uses the normal CharacterBody3D with `up_direction` set to the surface normal and a floor angle of 100 degrees.
+
+Test: `tests/climb_test` (all eight wall directions of the start chamber, `CLIMB_YAW=0..7`): grab, climb up the wall, reach the ceiling (up.y below -0.4), never inside rock, let go, fall to the floor.
+
+Not done yet (M8.2 to M8.5): the other peer still sees a clinging player upright (no orientation in the movement packet), no claw sounds and the predator treats clinging like walking, creatures cannot cling, digging while clinging is untested, and there is no gliding.
+
