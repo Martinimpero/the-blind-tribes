@@ -71,12 +71,15 @@ func _send_own_state() -> void:
 	flags |= 4 if p.is_lunging() else 0
 	flags |= 8 if p.interact_held() else 0
 	flags |= ["creep", "walk", "run", "crawl"].find(p.current_mode) << 4
+	flags |= 64 if p.clinging else 0
 	var pos: Vector3 = p.global_position
 	var yaw: float = p.rotation.y
 	var pitch: float = p._pitch
+	var up: Vector3 = p.cling_up
+	var fwd: Vector3 = -p.global_transform.basis.z
 	NetSession.later(func() -> void:
 		if NetSession.has_remote_peer():
-			_c_state.rpc_id(1, pos, yaw, pitch, flags))
+			_c_state.rpc_id(1, pos, yaw, pitch, flags, up, fwd))
 
 ## Interact press is an edge, so it is reliable.
 func send_interact_press() -> void:
@@ -85,7 +88,7 @@ func send_interact_press() -> void:
 			_c_interact.rpc_id(1))
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func _c_state(pos: Vector3, yaw: float, pitch: float, flags: int) -> void:
+func _c_state(pos: Vector3, yaw: float, pitch: float, flags: int, up: Vector3 = Vector3.UP, fwd: Vector3 = Vector3.FORWARD) -> void:
 	if not multiplayer.is_server():
 		return
 	var puppet := _player_by_id(2)
@@ -105,14 +108,15 @@ func _c_state(pos: Vector3, yaw: float, pitch: float, flags: int) -> void:
 		_send_correction(from)
 		return
 	# Walls: the step may not cross solid cave geometry (layer 1).
-	var q := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 0.3, pos + Vector3.UP * 0.3, 1)
+	var lift := (up.normalized() if (flags & 64) != 0 and up.length() > 0.5 else Vector3.UP) * 0.3   # a clinger's body stands on its surface, not on the floor
+	var q := PhysicsRayQueryParameters3D.create(from + lift, pos + lift, 1)
 	if not puppet.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 		corrections += 1
 		wall_rejections += 1
 		_send_correction(from)
 		return
 	puppet.global_position = pos
-	puppet.rotation.y = yaw
+	puppet.apply_net_orientation((flags & 64) != 0, up, fwd, yaw)
 	puppet.net_pitch = pitch
 	puppet.is_moving = (flags & 1) != 0
 	puppet.crawling = (flags & 2) != 0
@@ -156,7 +160,7 @@ func _send_snapshot() -> void:
 		var held_id: int = p.held_food.net_id if p.held_food != null and is_instance_valid(p.held_food) else 0
 		players[p.entity_id] = [p.global_position, p.rotation.y, h.state, p.hits, h.bleed_left,
 			h.revive_progress, h.rest_progress, p.carrying, held_id, rescuing_id, p.pushing,
-			p.is_moving, p.crawling, p.current_mode]
+			p.is_moving, p.crawling, p.current_mode, p.clinging, p.cling_up, -p.global_transform.basis.z]
 	var foods := {}
 	for f in get_tree().get_nodes_in_group("food"):
 		foods[f.net_id] = f.global_position
@@ -206,7 +210,7 @@ func _h_snapshot(s: Dictionary) -> void:
 		p.rescuing = _player_by_id(e[9]) if e[9] != 0 else null
 		p.pushing = e[10]
 		if not p.is_local:
-			_targets[p] = [e[0], e[1]]
+			_targets[p] = [e[0], e[1], e[14], e[15], e[16]]
 			p.is_moving = e[11]
 			p.crawling = e[12]
 			p.current_mode = e[13]
@@ -230,7 +234,9 @@ func _process(delta: float) -> void:
 			n.global_position = pos
 		else:
 			n.global_position = n.global_position.lerp(pos, k)
-		if n is Node3D and not (n.is_in_group("food")):
+		if n.is_in_group("players") and t.size() > 4:
+			n.apply_net_orientation(t[2], t[3], t[4], t[1], k)
+		elif n is Node3D and not (n.is_in_group("food")):
 			n.rotation.y = lerp_angle(n.rotation.y, t[1], k)
 
 # ---- spawn / remove (reliable) -------------------------------------------------------------

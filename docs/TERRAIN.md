@@ -173,5 +173,7 @@ V toggles clinging (`PlayerController._cling_step`). It grabs the nearest rock s
 
 Test: `tests/climb_test` (all eight wall directions of the start chamber, `CLIMB_YAW=0..7`): grab, climb up the wall, reach the ceiling (up.y below -0.4), never inside rock, let go, fall to the floor.
 
-Not done yet (M8.2 to M8.5): the other peer still sees a clinging player upright (no orientation in the movement packet), no claw sounds and the predator treats clinging like walking, creatures cannot cling, digging while clinging is untested, and there is no gliding.
+M8.3 (network): the guest's state packet carries the clinging flag, the up vector and the facing; the host applies them to its copy of the guest (the position check offsets along the up vector, so a ceiling step is not mistaken for a wall crossing) and the snapshot carries the same three values for every player, which the other side eases into (`PlayerController.apply_net_orientation`). Test: `tests/run_net_cling_test.ps1` (two instances; each side watches the other climb to the ceiling and let go; no position corrections).
+
+Not done yet (M8.4, M8.5): no claw sounds and the predator treats clinging like walking, creatures cannot cling, digging while clinging is untested, and there is no gliding.
 

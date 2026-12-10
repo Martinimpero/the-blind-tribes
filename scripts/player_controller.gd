@@ -67,6 +67,9 @@ const CLING_TURN := 6.0          # 1/s: how fast the up vector follows the surfa
 var clinging: bool = false
 var cling_up: Vector3 = Vector3.UP
 var test_cling: bool = false     # test driver: want to cling
+var net_clinging: bool = false   # a puppet's state, set by NetSync
+var net_up: Vector3 = Vector3.UP
+var net_fwd: Vector3 = Vector3.FORWARD
 var _cling_on: bool = false      # the toggle
 var _cling_target: Vector3 = Vector3.UP
 var _last_yaw: float = 0.0
@@ -340,6 +343,27 @@ func _physics_process(delta: float) -> void:
 				_lunge_time = 0.0  # lunge stops early on hitting a wall (C1)
 
 	_after_move(delta, input_dir)
+
+## Puppets: take the other peer's body orientation (up vector and facing) while it clings,
+## or plain yaw otherwise. `blend` 1 snaps, a smaller value eases (client side snapshots).
+func apply_net_orientation(is_clinging: bool, up: Vector3, fwd: Vector3, yaw: float, blend: float = 1.0) -> void:
+	net_clinging = is_clinging
+	if is_clinging and up.length() > 0.5 and fwd.length() > 0.5:
+		net_up = up.normalized()
+		var f := (fwd - net_up * fwd.dot(net_up)).normalized()
+		if f.length() < 0.5:
+			return
+		net_fwd = f
+		var target := Basis(f.cross(net_up).normalized(), net_up, -f).orthonormalized()
+		global_transform.basis = target if blend >= 1.0 else global_transform.basis.slerp(target, blend).orthonormalized()
+		up_direction = net_up
+	else:
+		net_up = Vector3.UP
+		up_direction = Vector3.UP
+		if blend >= 1.0 or global_transform.basis.y.dot(Vector3.UP) < 0.999:
+			global_transform.basis = Basis.from_euler(Vector3(0.0, yaw, 0.0))
+		else:
+			rotation.y = lerp_angle(rotation.y, yaw, blend)
 
 func _after_move(delta: float, input_dir: Vector2) -> void:
 	_prev_pos = _curr_pos
