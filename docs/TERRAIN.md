@@ -175,5 +175,7 @@ Test: `tests/climb_test` (all eight wall directions of the start chamber, `CLIMB
 
 M8.3 (network): the guest's state packet carries the clinging flag, the up vector and the facing; the host applies them to its copy of the guest (the position check offsets along the up vector, so a ceiling step is not mistaken for a wall crossing) and the snapshot carries the same three values for every player, which the other side eases into (`PlayerController.apply_net_orientation`). Test: `tests/run_net_cling_test.ps1` (two instances; each side watches the other climb to the ceiling and let go; no position corrections).
 
-Not done yet (M8.4, M8.5): no claw sounds and the predator treats clinging like walking, creatures cannot cling, digging while clinging is untested, and there is no gliding.
+M8.4 (sound): a clinging player who moves emits `player_cling` events (`Type.CLING`, own claw-scrape sound, every 0.55 s, radii 4 m in the air and 9 m through the rock; PROVISIONAL) in place of footsteps; hanging still only breathes. The predator hears it through `Propagation` like everything else (no special case). Test: `tests/cling_sense_test`.
+
+Not done yet (M8.5): creatures cannot cling, digging while clinging is untested, and there is no gliding.
 

@@ -170,6 +170,8 @@ static func get_default() -> Resource:
 	"player_dig_sediment": Vector2(6, 8),
 	"player_dig_rock": Vector2(12, 22),
 	"player_dig_fail": Vector2(11, 16),
+	# Clinging and moving on a wall or ceiling (M8.4, PROVISIONAL): claws on stone, quieter in the air than a walk, strong in the rock.
+	"player_cling": Vector2(4, 9),
 	"pounce": Vector2(10, 12),
 	"dodge": Vector2(6, 10),
 	"melee": Vector2(5, 6),
@@ -198,6 +200,7 @@ static func get_default() -> Resource:
 	"player_walk": 0.5,
 	"player_run": 0.3,
 	"player_crawl": 0.6,
+	"player_cling": 0.55,
 	"carry_drag": 0.5,
 	"push_drag": 0.5,
 	"player_breath": 0.5,

@@ -16,7 +16,10 @@ func _physics_process(delta: float) -> void:
 	if player.downed or player.dead:
 		return  # Health emits distress while downed
 	var mult := T.injured_radius_mult if player.injured else 1.0
-	if player.is_moving:
+	var clinging: bool = player.clinging or player.net_clinging
+	if player.is_moving and clinging:
+		_tick("player_cling", delta, mult)      # claws on stone replace footsteps
+	elif player.is_moving:
 		_tick("player_" + player.current_mode, delta, mult)
 		if player.pushing:
 			_tick("push_drag", delta, 1.0)

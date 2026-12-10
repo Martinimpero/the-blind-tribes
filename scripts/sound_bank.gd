@@ -35,6 +35,7 @@ static func stream_for(ev) -> AudioStreamWAV:
 		SE.Type.GROWL: key = "predator_growl"
 		SE.Type.DISTRESS: key = "prey_chirp" if ev.faction == SE.Faction.PREY else "distress"
 		SE.Type.REVIVE: key = "revive"
+		SE.Type.CLING: key = "cling"
 		SE.Type.DIG: key = ["dig_earth", "dig_sediment", "dig_rock", "dig_fail"][clampi(ev.variant, 0, 3)]
 		SE.Type.AMBIENT:
 			match ev.signature:
@@ -119,6 +120,9 @@ static func _build(key: String) -> AudioStreamWAV:
 			return _make(0.28, func(t): return 0.6 * _noise() * exp(-t * 45.0) + 0.5 * _tone(t, 0.0, 1500.0, 55.0) + 0.45 * _noise() * exp(-(t - 0.09) * 60.0) * (1.0 if t > 0.09 else 0.0) + 0.3 * _tone(t, 0.09, 2100.0, 70.0))
 		"dig_fail":
 			return _make(0.45, func(t): return 0.55 * (_tone(t, 0.0, 2300.0, 11.0) + 0.7 * _tone(t, 0.0, 3150.0, 14.0)) + 0.6 * _tone(t, 0.0, 120.0, 25.0))
+		# Clinging (temporary): a fast scratchy rasp of claws on stone, two short strokes.
+		"cling":
+			return _make(0.3, func(t): return 0.5 * _noise() * (exp(-t * 28.0) + 0.8 * exp(-(t - 0.14) * 30.0) * (1.0 if t > 0.14 else 0.0)) * (0.55 + 0.45 * sin(TAU * 170.0 * t)) + 0.15 * _tone(t, 0.0, 2600.0, 40.0))
 		"whoosh_short":
 			return _make(0.15, func(t): return 0.3 * _noise() * sin(PI * t / 0.15))
 		"predator_sniff":
