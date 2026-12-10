@@ -33,6 +33,8 @@ Run-Scene "cave styles, markers on open ground" "res://tests/cave_markers_test.t
 Run-Script "clinging seen by the other peer" "run_net_cling_test.ps1" @() "NET CLING TEST PASSED"
 Run-Scene "clinging to walls and ceilings" "res://tests/climb_test.tscn" "CLIMBTEST DONE failed=0"
 Run-Scene "clinging sounds and sensing" "res://tests/cling_sense_test.tscn" "CLINGSENSE DONE failed=0"
+Run-Scene "camera smooth while clinging" "res://tests/cling_camera_test.tscn" "CAMTEST DONE failed=0"
+Run-Scene "gliding" "res://tests/glide_test.tscn" "GLIDETEST DONE failed=0"
 Run-Scene "predator fit" "res://tests/predator_fit_test.tscn" "FITTEST DONE failed=0"
 Run-Scene "controls" "res://tests/controls_test.tscn" "CTRLTEST DONE failed=0"
 Run-Scene "digging" "res://tests/dig_test.tscn" "DIGTEST DONE failed=0"

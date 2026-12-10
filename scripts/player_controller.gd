@@ -4,7 +4,7 @@ extends CharacterBody3D
 ##
 ## Controls (lead's M4.1 map): WASD move, Shift run, Ctrl creep (hold), C crawl (toggle),
 ## Q short sonar click, E long sonar pulse, LMB melee, RMB lunge, R (hold) dig, F interact,
-## Space dodge, Z / X tribe calls "here" / "danger", V (toggle) cling to walls and ceilings, Esc release mouse.
+## Space dodge, Z / X tribe calls "here" / "danger", V (toggle) cling to walls and ceilings, G (hold, in the air) glide, Esc release mouse.
 
 const Tuning = preload("res://resources/tuning.gd")
 const SE = preload("res://scripts/sensory_event.gd")
@@ -67,6 +67,14 @@ const CLING_TURN := 6.0          # 1/s: how fast the up vector follows the surfa
 var clinging: bool = false
 var cling_up: Vector3 = Vector3.UP
 var test_cling: bool = false     # test driver: want to cling
+## Gliding (M8.5, provisional numbers): hold G in the air to slow the fall and carry your speed forward.
+## It is a glide, not flight: there is no lift, so you can never gain height, only trade it for distance.
+const GLIDE_SPEED := 5.5         # m/s forward in a level glide
+const GLIDE_SINK := 1.6          # m/s of sinking in a level glide (free fall reaches 8 m/s after a 3 m drop)
+const GLIDE_STEER := 0.5         # strafe speed as a share of the glide speed
+var gliding: bool = false
+var test_glide: bool = false
+var net_gliding: bool = false    # a puppet's state, set by NetSync
 var net_clinging: bool = false   # a puppet's state, set by NetSync
 var net_up: Vector3 = Vector3.UP
 var net_fwd: Vector3 = Vector3.FORWARD
@@ -75,6 +83,8 @@ var _cling_target: Vector3 = Vector3.UP
 var _last_yaw: float = 0.0
 var _cam_basis := Basis.IDENTITY
 var _cam_blend: float = 0.0
+var _prev_up: Vector3 = Vector3.UP     # body up vector at the last two physics ticks (the camera interpolates it)
+var _curr_up: Vector3 = Vector3.UP
 var _was_held: bool = false
 var _test_prev: bool = false
 
@@ -108,7 +118,7 @@ static func ensure_input_actions() -> void:
 		"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
 		"sprint": KEY_SHIFT, "creep": KEY_CTRL, "crawl_toggle": KEY_C,
 		"click": KEY_Q, "call": KEY_E, "dodge": KEY_SPACE, "interact": KEY_F,
-		"tribe_here": KEY_Z, "tribe_danger": KEY_X, "dig": KEY_R, "cling": KEY_V,
+		"tribe_here": KEY_Z, "tribe_danger": KEY_X, "dig": KEY_R, "cling": KEY_V, "glide": KEY_G,
 	}
 	for action in binds:
 		if InputMap.has_action(action):
@@ -216,6 +226,7 @@ func _process(delta: float) -> void:
 	var pos := _curr_pos
 	if _prev_pos.distance_to(_curr_pos) < 2.0:
 		pos = _prev_pos.lerp(_curr_pos, Engine.get_physics_interpolation_fraction())
+	var ipos := pos          # the plain interpolated body position (the floor camera below damps it further)
 	# Bumpy floors move the body up and down in small steps; the eye follows that with a short
 	# damping so the picture glides instead of ticking. Big changes (teleport, snap) pass through.
 	if absf(pos.y - _cam_y) > 0.6:
@@ -230,12 +241,18 @@ func _process(delta: float) -> void:
 	_cam_xz = _cam_xz.lerp(flat, 1.0 - exp(-delta / 0.04))
 	pos.x = _cam_xz.x
 	pos.z = _cam_xz.y
-	var target := global_transform.basis * Basis(Vector3.RIGHT, _pitch)
+	# the body turns onto a surface in physics ticks; the picture interpolates that turn between ticks.
+	# Mouse yaw stays instant (it is already in the current basis and does not change the up vector).
+	var up_i := _prev_up.slerp(_curr_up, Engine.get_physics_interpolation_fraction()) if _prev_up.dot(_curr_up) < 0.99999 else _curr_up
+	var body_basis := global_transform.basis
+	if up_i.dot(body_basis.y) < 0.99999:
+		body_basis = (Basis(Quaternion(body_basis.y, up_i.normalized())) * body_basis).orthonormalized()
+	var target := body_basis * Basis(Vector3.RIGHT, _pitch)
 	if clinging or _cam_blend > 0.0:
 		# a clinging camera follows the body's up vector; after grabbing or letting go it eases there
 		_cam_blend = maxf(_cam_blend - delta, 0.0)
 		_cam_basis = _cam_basis.slerp(target, 1.0 - exp(-10.0 * delta)).orthonormalized() if _cam_blend > 0.0 else target
-		camera.global_transform = Transform3D(_cam_basis, global_position + global_transform.basis.y * _eye_height)
+		camera.global_transform = Transform3D(_cam_basis, ipos + up_i * _eye_height)
 		return
 	_cam_basis = target
 	camera.global_transform = Transform3D(
@@ -313,6 +330,7 @@ func _physics_process(delta: float) -> void:
 	if _cling_step(delta, captured, input_dir):
 		_after_move(delta, input_dir)
 		return
+	gliding = _glide_wanted(captured) and not is_on_floor() and _lunge_time <= 0.0 and _dash_time <= 0.0
 	var lunging := _lunge_time > 0.0
 	var hv := Vector3(velocity.x, 0.0, velocity.z)
 	if _lunge_time > 0.0:
@@ -321,12 +339,17 @@ func _physics_process(delta: float) -> void:
 	elif _dash_time > 0.0:
 		_dash_time -= delta
 		hv = _dash_dir * (T.dodge_distance / T.dodge_time)
+	elif gliding:
+		hv = hv.move_toward(_glide_target(input_dir), 6.0 * delta)
 	else:
 		hv = hv.move_toward(wish, T.accel * delta)
 	velocity.x = hv.x
 	velocity.z = hv.z
 	if is_on_floor():
 		velocity.y = -0.5
+	elif gliding:
+		# sink towards a steady rate; looking down dives (faster, steeper), looking up flares (slower)
+		velocity.y = minf(move_toward(velocity.y, -_glide_sink(), 14.0 * delta), 0.0)
 	else:
 		velocity.y -= 9.8 * delta
 	move_and_slide()
@@ -343,6 +366,30 @@ func _physics_process(delta: float) -> void:
 				_lunge_time = 0.0  # lunge stops early on hitting a wall (C1)
 
 	_after_move(delta, input_dir)
+
+func _glide_wanted(captured: bool) -> bool:
+	if clinging or incapacitated or carrying or pushing:
+		return false
+	if test_drive:
+		return test_glide
+	return captured and Input.is_action_pressed("glide")
+
+func _glide_sink() -> float:
+	var k := clampf(-_pitch / 0.8, -1.0, 1.0)       # 1 looking down, -1 looking up, 0 level
+	return GLIDE_SINK * (1.0 + k * (1.5 if k > 0.0 else 0.4))
+
+## Where the horizontal velocity heads while gliding: forward along the facing, strafing a little.
+func _glide_target(input_dir: Vector2) -> Vector3:
+	var f := -global_transform.basis.z
+	f.y = 0.0
+	f = f.normalized()
+	var r := global_transform.basis.x
+	r.y = 0.0
+	r = r.normalized()
+	var k := clampf(-_pitch / 0.8, -1.0, 1.0)
+	var speed := GLIDE_SPEED * (1.0 + k * (0.3 if k > 0.0 else 0.25))
+	var back := maxf(input_dir.y, 0.0)          # S brakes
+	return f * speed * (1.0 - 0.8 * back) + r * input_dir.x * speed * GLIDE_STEER
 
 ## Puppets: take the other peer's body orientation (up vector and facing) while it clings,
 ## or plain yaw otherwise. `blend` 1 snaps, a smaller value eases (client side snapshots).
@@ -368,12 +415,14 @@ func apply_net_orientation(is_clinging: bool, up: Vector3, fwd: Vector3, yaw: fl
 func _after_move(delta: float, input_dir: Vector2) -> void:
 	_prev_pos = _curr_pos
 	_curr_pos = global_position
+	_prev_up = _curr_up
+	_curr_up = global_transform.basis.y
 	if input_dir.length() < 0.1:
 		still_time += delta
 	else:
 		still_time = 0.0
 	var along := velocity - up_direction * velocity.dot(up_direction)     # speed along the surface (ignores gravity and the stick)
-	is_moving = input_dir.length() >= 0.1 and along.length() > 0.15
+	is_moving = input_dir.length() >= 0.1 and along.length() > 0.15 and not gliding
 
 ## Clinging. Returns true on a tick spent clinging (the body has been moved here).
 func _cling_step(delta: float, captured: bool, input_dir: Vector2) -> bool:
@@ -398,6 +447,7 @@ func _cling_step(delta: float, captured: bool, input_dir: Vector2) -> bool:
 		return false
 	_lunge_time = 0.0
 	_dash_time = 0.0
+	gliding = false
 	var b := global_transform.basis
 	var wish := b * Vector3(input_dir.x, 0.0, input_dir.y)
 	wish -= cling_up * wish.dot(cling_up)

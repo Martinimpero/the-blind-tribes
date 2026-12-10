@@ -36,6 +36,7 @@ static func stream_for(ev) -> AudioStreamWAV:
 		SE.Type.DISTRESS: key = "prey_chirp" if ev.faction == SE.Faction.PREY else "distress"
 		SE.Type.REVIVE: key = "revive"
 		SE.Type.CLING: key = "cling"
+		SE.Type.GLIDE: key = "glide"
 		SE.Type.DIG: key = ["dig_earth", "dig_sediment", "dig_rock", "dig_fail"][clampi(ev.variant, 0, 3)]
 		SE.Type.AMBIENT:
 			match ev.signature:
@@ -123,6 +124,9 @@ static func _build(key: String) -> AudioStreamWAV:
 		# Clinging (temporary): a fast scratchy rasp of claws on stone, two short strokes.
 		"cling":
 			return _make(0.3, func(t): return 0.5 * _noise() * (exp(-t * 28.0) + 0.8 * exp(-(t - 0.14) * 30.0) * (1.0 if t > 0.14 else 0.0)) * (0.55 + 0.45 * sin(TAU * 170.0 * t)) + 0.15 * _tone(t, 0.0, 2600.0, 40.0))
+		# Gliding (temporary): soft rushing air, a slow swell.
+		"glide":
+			return _make(0.5, func(t): return 0.28 * _noise() * sin(PI * t / 0.5) * (0.6 + 0.4 * sin(TAU * 9.0 * t)))
 		"whoosh_short":
 			return _make(0.15, func(t): return 0.3 * _noise() * sin(PI * t / 0.15))
 		"predator_sniff":

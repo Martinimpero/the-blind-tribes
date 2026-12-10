@@ -72,6 +72,7 @@ func _send_own_state() -> void:
 	flags |= 8 if p.interact_held() else 0
 	flags |= ["creep", "walk", "run", "crawl"].find(p.current_mode) << 4
 	flags |= 64 if p.clinging else 0
+	flags |= 128 if p.gliding else 0
 	var pos: Vector3 = p.global_position
 	var yaw: float = p.rotation.y
 	var pitch: float = p._pitch
@@ -118,11 +119,12 @@ func _c_state(pos: Vector3, yaw: float, pitch: float, flags: int, up: Vector3 = 
 	puppet.global_position = pos
 	puppet.apply_net_orientation((flags & 64) != 0, up, fwd, yaw)
 	puppet.net_pitch = pitch
+	puppet.net_gliding = (flags & 128) != 0
 	puppet.is_moving = (flags & 1) != 0
 	puppet.crawling = (flags & 2) != 0
 	puppet.net_lunging = (flags & 4) != 0
 	puppet.net_interact_held = (flags & 8) != 0
-	puppet.current_mode = ["creep", "walk", "run", "crawl"][clampi(flags >> 4, 0, 3)]
+	puppet.current_mode = ["creep", "walk", "run", "crawl"][(flags >> 4) & 3]
 
 func _maybe_correct(puppet: Node, pos: Vector3, tol: float) -> void:
 	if Vector2(pos.x - puppet.global_position.x, pos.z - puppet.global_position.z).length() > tol:

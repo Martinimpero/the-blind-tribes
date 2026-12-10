@@ -1,7 +1,7 @@
 extends RefCounted
 ## One sensory event (Spec B). Created on the host, broadcast to peers as a Dictionary.
 
-enum Type { STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, CLICK, CALL, TRIBE_CALL, POUNCE, DODGE, SNIFF, PLANT, GROWL, DISTRESS, REVIVE, AMBIENT, DIG, CLING }
+enum Type { STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, CLICK, CALL, TRIBE_CALL, POUNCE, DODGE, SNIFF, PLANT, GROWL, DISTRESS, REVIVE, AMBIENT, DIG, CLING, GLIDE }
 enum Faction { TRIBE, PREY, PREDATOR, WORLD }
 enum Signature { TRIBE_RHYTHM, SMALL_QUICK, LARGE_HEAVY, WATER, DRIP }
 enum Size { S, M, L }
@@ -32,6 +32,8 @@ const PRESETS := {
 	# Clinging to rock and moving along it (M8.4): claws scraping stone, one signature, quieter than walking
 	# in the air but with a strong tremor in the rock.
 	"player_cling": [Type.CLING, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
+	# Gliding (M8.5): air rushing past, only heard in the air.
+	"player_glide": [Type.GLIDE, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
 	"prey_feed": [Type.FEED, Faction.PREY, Signature.SMALL_QUICK, Size.S, 0],
 	"prey_step": [Type.STEP, Faction.PREY, Signature.SMALL_QUICK, Size.S, 0],
 	"prey_scrabble": [Type.SCRABBLE, Faction.PREY, Signature.SMALL_QUICK, Size.S, 0],

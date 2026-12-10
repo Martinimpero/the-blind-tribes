@@ -177,5 +177,9 @@ M8.3 (network): the guest's state packet carries the clinging flag, the up vecto
 
 M8.4 (sound): a clinging player who moves emits `player_cling` events (`Type.CLING`, own claw-scrape sound, every 0.55 s, radii 4 m in the air and 9 m through the rock; PROVISIONAL) in place of footsteps; hanging still only breathes. The predator hears it through `Propagation` like everything else (no special case). Test: `tests/cling_sense_test`.
 
-Not done yet (M8.5): creatures cannot cling, digging while clinging is untested, and there is no gliding.
+M8.5 (gliding): hold G in the air. The fall slows to a steady sink (1.6 m/s level; looking down dives to 4 m/s and faster forward, looking up flares to 1 m/s and slower) and the horizontal speed heads to 5.5 m/s along the facing (A/D strafe at half, S brakes). There is no lift: vertical speed is never positive, so a glide can only trade height for distance and there is no free flight. It does nothing on the floor, is refused while clinging, carrying or pushing, ends on landing, and makes `player_glide` wind events (air only, 5 m, no footsteps). The flag travels in the state packet (bit 128) for the host's sound. Fixed on the way: the guest's movement-mode bits were being read wrong whenever the clinging bit was set. Test: `tests/glide_test` (a 4 m drop lasts 0.87 s in free fall and 2.4 s gliding, carrying 3.5 m forward, never above the drop point).
+
+Still open in M8: creatures cannot cling or glide (players only), and digging while clinging or gliding is untested. All the M8 numbers and keys (V, G) are first guesses that nobody has tried by hand.
+
+Camera while clinging (jitter fix): the clinging camera first followed the raw physics position and basis, so at 240 frames per second half the frames showed the same picture as the one before (60 physics ticks a second) and the view stuttered. It now interpolates the body position and the up vector between ticks like the floor camera, while mouse turning stays instant. `tests/cling_camera_test` counts identical consecutive frames (50 % before, 0 % after).
 
