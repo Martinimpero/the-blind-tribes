@@ -142,3 +142,23 @@ Hold **R** (lead-approved control map, M4.1; left mouse is melee and never digs)
 - Where the predator fits (refuge check, `tests/predator_fit_test.tscn`): the predator's body is now data (`Tuning.predator_body_height` 1.5 m, `predator_body_width` 1.0 m, provisional) and the big navigation class tests it against the real surface (`TerrainNav._predator_fits`: floor-to-ceiling distance and the open span across the node at torso height, from the interpolated density zero crossings), after the old whole-sample prefilter. Before this, 3 empty samples could be only 1.0 m of real height (a 0.55 m radius tunnel passed, 0.65 did not) and width was never checked (a tall 0.6 m slit passed). Now, for a round tunnel at floor level: the predator needs a radius of 0.80 m (1.6 m wide), monotonic above that; small creatures pass from 0.35 m. **A single player bite (radius 0.65) is predator-proof; a second pass or a wider bite is needed to let the predator in.** The generated cave keeps the same room connectivity as before (seeds 1-6: identical rooms reachable; 4% fewer big nodes, away from walls). Creature, terrain (53), two-peer and net tests pass.
 - Simultaneous digging (`tests/run_dig_race_test.ps1`, two headless instances): host and guest each request 24 bites (one per 0.2 s) around the guest player, aimed at the nearest wall within the 4 m reach, and the host cuts a capsule across a chunk border. Passes (3 of 3 runs): all 48 edits reach both peers, no bite refused, 48 guest checksum reports with no desync, the two final terrains have the same checksum, all queued work finishes, worst frame of dig work about 12 ms on each peer (budget 4 ms; one chunk rebuild is about 10 ms). Not covered: simulated network latency, and more than two peers.
 - World edge (found 2026-12-09, `tests/dig_bounds_test.tscn`): nothing used to stop a dig (or a hostile client request inside the volume's bounds) from carving the outermost samples, which opens the cave to the void; the test showed 2146 empty samples in the outer shell after carving through all faces. Fix: `TerrainVolume.SHELL` = 2 samples (1 m); `TerrainWorld.dig_sphere/dig_capsule` pass it to the carve calls, so player and network edits never touch it. Generation passes 0 and its output is unchanged (checksums for seeds 1, 2, 3, 42 identical before and after, and its shell was already closed). Also: `tests/run_dig_race_test.ps1 -Latency N` plays the two-player simultaneous dig under simulated delay (passes at 100, 250 and 400 ms; the host now waits longer at the end so a delayed guest finishes first).
+
+## M7: cave styles
+
+The cave style is a function of the seed (`TerrainGenerator.profile_for(seed)`, `(seed - 1) mod 4`), so every peer builds the same cave from the seed alone. Seed 1 is the classic cave and generates exactly as before.
+
+| Style | Seeds | World | Rooms | What is different |
+|---|---|---|---|---|
+| classic | 1, 5, 9 ... | 50 x 50 m | 8 | the original algorithm, unchanged |
+| warren | 2, 6, 10 ... | 60 x 60 m | 10 | many small rooms, winding tunnels, 3 loops, softer rock |
+| caverns | 3, 7, 11 ... | 65 x 65 m | 7 | a few very big rooms (radius 4.6 to 6 m) with rock pillars, wide halls, harder rock |
+| galleries | 4, 8, 12 ... | 70 x 50 m | 8 | long gallery rooms and lobed rooms, three-bend tunnels, harder rock |
+
+Rules every style keeps (checked by `tests/cave_styles_test` over 20 seeds and `tests/cave_markers_test` over 12):
+- the start chamber is a leaf joined to the rest only by one crawl tunnel (the predator cannot enter), and no other tunnel passes within a body width of it;
+- every room is an open spot inside the world and every room is reachable for small creatures;
+- the predator reaches every non-refuge room from its den;
+- one **refuge** room per non-classic cave: a leaf room whose only passage is a 0.55 to 0.65 m crawl tunnel (the predator cannot follow). It is never the den or the exit beacon;
+- every marker (spawns, deposit, feeding spots, flee nodes, hiding crevices, predator waypoints) is on open ground; the predator waypoints are on ground the big class can stand on.
+
+`TerrainCave` reads the world size from the style (`GW`, `GH` are now per-cave), and the perception renderer already read them from the cave. `TerrainVolume.fill_cylinder` makes the pillars. Generation cost is 0.7 s (classic) to 1.2 s (caverns).

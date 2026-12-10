@@ -132,6 +132,23 @@ func fill_below(center_xz: Vector2, radius: float, level: float) -> void:
 				var i := idx(x, y, z)
 				density[i] = maxf(density[i], level - wy)
 
+## Makes a vertical rock column solid again between two heights (metres): pillars inside big rooms.
+## Generation only. Smooth: the density rises towards the axis like a signed distance.
+func fill_cylinder(center_xz: Vector2, radius: float, y_lo: float, y_hi: float) -> void:
+	var x0 := maxi(floori((center_xz.x - radius) / voxel) - 1, 0)
+	var x1 := mini(ceili((center_xz.x + radius) / voxel) + 1, nx)
+	var z0 := maxi(floori((center_xz.y - radius) / voxel) - 1, 0)
+	var z1 := mini(ceili((center_xz.y + radius) / voxel) + 1, nz)
+	var y0 := maxi(floori(y_lo / voxel), 0)
+	var y1 := mini(ceili(y_hi / voxel), ny)
+	for z in range(z0, z1 + 1):
+		for y in range(y0, y1 + 1):
+			for x in range(x0, x1 + 1):
+				var d := radius - Vector2(x * voxel, z * voxel).distance_to(center_xz)
+				if d > -voxel:
+					var i := idx(x, y, z)
+					density[i] = maxf(density[i], minf(d, SOLID))
+
 ## Flood fill over empty samples (6-neighbourhood). Navigation reads the world through this:
 ## "can a creature get from A to B" is a question about the data, not about any mesh.
 func reachable(from: Vector3, to: Vector3) -> bool:

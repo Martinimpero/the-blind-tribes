@@ -28,6 +28,8 @@ Run-Script "terrain in the game, two peers" "run_terrain_game_test.ps1" @() "TER
 Run-Script "two players digging at once" "run_dig_race_test.ps1" @() "DIG RACE TEST PASSED"
 Run-Scene "digging cannot open the world edge" "res://tests/dig_bounds_test.tscn" "BOUNDSTEST DONE failed=0"
 Run-Scene "creatures on dug terrain" "res://tests/terrain_creature_test.tscn" "TCTEST DONE failed=0"
+Run-Scene "cave styles, 20 seeds (layout, reachability, refuges)" "res://tests/cave_styles_test.tscn" "STYLETEST DONE failed=0"
+Run-Scene "cave styles, markers on open ground" "res://tests/cave_markers_test.tscn" "MARKERTEST DONE failed=0"
 Run-Scene "predator fit" "res://tests/predator_fit_test.tscn" "FITTEST DONE failed=0"
 Run-Scene "controls" "res://tests/controls_test.tscn" "CTRLTEST DONE failed=0"
 Run-Scene "digging" "res://tests/dig_test.tscn" "DIGTEST DONE failed=0"

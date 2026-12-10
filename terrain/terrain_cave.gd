@@ -18,8 +18,8 @@ const FLOOR := 2.0                  # volume-space floor height (flat in game mo
 const CELL := 0.5
 const X0 := 0.0
 const Z0 := 0.0
-const GW := 100
-const GH := 100
+var GW := 100                        # world size in cells; the cave style (seed) decides it
+var GH := 100
 const SIMPLE_MAP := false
 const ROOMS := 8
 const STAND_Y := 5                  # sample index just above the floor plane (FLOOR / voxel + 1)
@@ -43,9 +43,12 @@ func is_terrain() -> bool:
 func _ready() -> void:
 	add_to_group("cave")
 	var t0 := Time.get_ticks_msec()
+	var prof := TerrainGenerator.profile_for(world_seed)
+	GW = prof["gw"]
+	GH = prof["gh"]
 	volume = TerrainVolume.new(Vector3i(GW, 32, GH), CELL)
 	generator = TerrainGenerator.new()
-	generator.generate(volume, world_seed, ROOMS, true)
+	generator.generate(volume, world_seed, int(prof["rooms"]), true)
 	_material.albedo_color = Color(0.12, 0.12, 0.12)
 	_material.roughness = 1.0
 	terrain = TerrainWorld.new()
