@@ -70,6 +70,8 @@ func _ready() -> void:
 		ts.add_to_group("terrain_sync")
 		add_child(ts)
 		ts.adopt(cave.terrain, cave.world_seed)
+		if cave.has_method("pool_zones"):
+			ts.protected_zones = cave.pool_zones()       # no digging into or under the pools
 		ts.reach_check = func(peer: int, center: Vector3) -> bool:
 			var who: Node = SensoryBus.entities.get(1 if peer == 1 else 2)
 			return who != null and is_instance_valid(who) and who.global_position.distance_to(cave._world(center)) <= 4.0
@@ -252,6 +254,12 @@ func _spawn_ambient(cave: Node3D) -> void:
 		stream.preset = "ambient_stream"
 		add_child(stream)
 		stream.global_position = (cave.get_node("stream_sound") as Node3D).global_position + Vector3.UP * 0.3
+	if cave.has_method("water_depth_at"):
+		for p in cave.pools:
+			var lap: Node3D = AmbientEmitter.new()
+			lap.preset = "ambient_lap"
+			add_child(lap)
+			lap.global_position = (p["pos"] as Vector3) + Vector3(0, 0.1, 0)
 	# Test-only marked exit (C3): AMBIENT beacon hum, debug builds only.
 	if OS.is_debug_build():
 		var beacon: Node3D = AmbientEmitter.new()

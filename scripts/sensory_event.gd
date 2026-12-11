@@ -50,6 +50,11 @@ const PRESETS := {
 	"ambient_stream": [Type.AMBIENT, Faction.WORLD, Signature.WATER, Size.M, 0],
 	"ambient_beacon": [Type.AMBIENT, Faction.WORLD, Signature.DRIP, Size.S, 1],
 	"ambient_cricket": [Type.AMBIENT, Faction.WORLD, Signature.CRICKET, Size.S, 0],
+	"ambient_lap": [Type.AMBIENT, Faction.WORLD, Signature.WATER, Size.S, 2],
+	"player_wade_creep": [Type.STEP, Faction.TRIBE, Signature.WATER, Size.M, 0],
+	"player_wade_walk": [Type.STEP, Faction.TRIBE, Signature.WATER, Size.M, 0],
+	"player_wade_run": [Type.STEP, Faction.TRIBE, Signature.WATER, Size.M, 0],
+	"player_splash": [Type.STEP, Faction.TRIBE, Signature.WATER, Size.L, 1],
 }
 
 var id: int = 0

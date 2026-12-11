@@ -76,6 +76,7 @@ const GLIDE_STEER := 0.5         # strafe speed as a share of the glide speed
 var gliding: bool = false
 var test_glide: bool = false
 var test_capture: bool = false   # test driver: behave as if the mouse were captured (real input actions count, headless)
+var water_depth: float = 0.0     # m of water over the feet (0 on dry ground), from the cave's pools
 var test_jump: bool = false      # test driver: one jump press
 const JUMP_SPEED := 4.2          # m/s upward: about 0.9 m of height
 const DOUBLE_TAP_S := 0.6        # a second Space press within this time while airborne = cling
@@ -313,6 +314,7 @@ func _physics_process(delta: float) -> void:
 			_lunge_from = global_position
 		return
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or test_drive or test_capture
+	water_depth = _cave_water_depth()
 	var input_dir := Vector2.ZERO
 	if not incapacitated and captured:
 		input_dir = test_dir if test_drive else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -355,7 +357,7 @@ func _physics_process(delta: float) -> void:
 	velocity.z = hv.z
 	var jump_now := test_jump or (captured and not test_drive and Input.is_action_just_pressed("jump"))
 	test_jump = false
-	if jump_now and not _space_used and is_on_floor() and not crawling and not carrying and not pushing and not incapacitated:
+	if jump_now and not _space_used and is_on_floor() and water_depth <= T.swim_depth and not crawling and not carrying and not pushing and not incapacitated:
 		velocity.y = JUMP_SPEED
 		_last_space_t = Time.get_ticks_msec() / 1000.0
 	elif is_on_floor():
@@ -591,6 +593,10 @@ func _update_dig(delta: float, captured: bool) -> bool:
 						best_d = d
 						hardness = vol.hardness_at(c.x, c.y, c.z)
 						mat = vol.material[vol.idx(c.x, c.y, c.z)]
+	if sync.blocked_by_water(cave._local(global_position), hit, DIG_RADIUS):
+		dig_hint = "Water: you cannot dig here"
+		_dig_acc = 0.0
+		return false
 	if hardness > DIG_POWER:
 		dig_hint = "Too hard to dig with your claws"
 		if not (Input.is_action_pressed("dig") or test_dig):
@@ -867,6 +873,18 @@ func _update_mode(captured: bool) -> void:
 	else:
 		current_mode = "walk"
 
+func _cave_water_depth() -> float:
+	var cave := get_tree().get_first_node_in_group("cave")
+	if cave != null and cave.has_method("water_depth_at"):
+		return cave.water_depth_at(global_position)
+	return 0.0
+
+func is_wading() -> bool:
+	return water_depth > T.wade_depth
+
+func is_swimming() -> bool:
+	return water_depth > T.swim_depth
+
 func _mode_speed() -> float:
 	var s: float
 	match current_mode:
@@ -878,4 +896,8 @@ func _mode_speed() -> float:
 		s *= T.injured_speed_mult
 	if pushing:
 		s = minf(s, T.push_speed)
+	if water_depth > T.swim_depth:
+		s = minf(s, T.speed_walk) * T.swim_speed_mult      # deep water: no sprint, slow
+	elif water_depth > T.wade_depth:
+		s *= T.wade_speed_mult
 	return s

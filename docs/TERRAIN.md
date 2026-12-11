@@ -203,3 +203,23 @@ Not covered: the chirp sound and radius have never been heard by a person; the s
 - **Crickets were inaudible:** their radius was 7 m and a quiet walk within mid range hushed them, so they were silent whenever the player was near. Now 16 m, +6 dB, only loud things (run, call, lunge, dig, the predator) hush them from mid range and a quiet walk only when almost on top of them, and the two nearest spots to the start always get a cricket.
 - **Sounds:** the procedural sounds were all pure-sine beeps. Rebuilt from filtered noise and soft thumps (steps are pads and thuds, the sonar click is a dry tongue knock with a dark echo instead of a 1.3 kHz ping, the drip is a falling-water bloop, digging and clawing are scrapes and cracks, calls are breathy hoots, the growl is a rattling low voice), with a gentle low-pass and edge fades, and default volumes lowered (steps 0.55, voices 0.55, sonar 0.5). They are still synthesised placeholders: real recordings are the next step and need files (licence and download to be agreed).
 
+
+## M9.3: water (PROVISIONAL)
+
+Grotto pools. `TerrainCave._build_pools()` runs after the generator, from the seed alone (so both peers build the same
+pools and the generator's own output is unchanged). `pool_count` (2) ordinary rooms, never the start, a refuge, the den
+or the exit room, each get a small side chamber (radius 3 m, a 2 m wide tunnel from the room, kept clear of every other
+room, tunnel and niche), and the chamber floor is dug into a smooth basin (depth `pool_depth` 1 m, radius 55% of the
+chamber). A dark water disc sits at world y `pool_surface` (-0.15 m). The lowered floor is closed to the creatures'
+path-finding by itself, and the chamber is a dead end, so nothing they need is under water.
+
+* **Wading** (`water_depth` on the player, from `cave.water_depth_at`): over `wade_depth` the speed is ×0.8; over
+  `swim_depth` (0.55 m) it is at most walking speed ×0.55, with no sprint and no jump.
+* **Sound:** stepping in makes a splash (`player_splash`, radius 20 m air); moving in water makes `player_wade_*`
+  events instead of footsteps (a creep, walk or run in water, so the predator's and prey's mode rules still apply);
+  each pool has a quiet lap (`ambient_lap`, 9 m). All synthesised, none heard yet.
+* **Digging:** `TerrainSync.protected_zones` (a cylinder per pool, radius + 1.2 m) refuses every edit that touches it
+  on the host; the player sees "Water: you cannot dig here".
+* Tests: `water_gen_test` (8 seeds: pools exist, basin dug, closed to path-finding, rim reachable, every room still
+  reachable, same seed = same pools), `water_test` (depth, speeds, splash, no jump, dig refused).
+* Not done: creatures do not swim or wade; no dedicated two-peer pool test; sonar look of the water not checked by eye.

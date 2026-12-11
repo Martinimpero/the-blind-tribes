@@ -60,7 +60,11 @@ func emit_preset(preset: String, origin: Vector3, source_id: int, radius_mult: f
 	ev.signature = p[2]
 	ev.size_class = p[3]
 	ev.variant = p[4]
-	if preset.begins_with("player_"):
+	if preset.begins_with("player_wade_"):
+		ev.mode = preset.trim_prefix("player_wade_")     # a wade is a creep, walk or run in water
+	elif preset == "player_splash":
+		ev.mode = "run"
+	elif preset.begins_with("player_"):
 		ev.mode = preset.trim_prefix("player_")
 	elif preset == "carry_drag":
 		ev.mode = "carry"

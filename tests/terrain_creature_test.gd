@@ -67,9 +67,16 @@ func _physics_process(delta: float) -> void:
 			var b: Vector3 = cave.generator.rooms[k]["pos"]
 			var ts: TerrainSync = get_tree().get_first_node_in_group("terrain_sync")
 			ts.request_dig("capsule", Vector3(a.x, 3.0, a.z), Vector3(b.x, 3.0, b.z), 1.0, 99)
-			_hunt(_room_world(k), chamber)
+			pred.global_position = Vector3(1000, 0, 1000)   # parked out of the way until the edit has reached the navigation
+			set_meta("k", k)
 			step = 2
 			t = 0.0
+	elif step == 2 and not has_meta("hunted") and t < 1.5:
+		pred.global_position = Vector3(1000, 0, 1000)
+	elif step == 2 and not has_meta("hunted"):
+		set_meta("hunted", true)
+		_hunt(_room_world(int(get_meta("k"))), chamber)
+		t = 0.0
 	elif step == 2:
 		pred.target = chamber
 		pred.has_target = true

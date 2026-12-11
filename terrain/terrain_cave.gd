@@ -26,6 +26,7 @@ const STAND_Y := 5                  # sample index just above the floor plane (F
 
 var world_seed: int = 1
 var demo := false                    # the dev demo level: one example of every cave style side by side, joined by corridors
+var pools: Array = []                # water: [{pos (world, y 0), r (waterline basin radius), depth, surface (world y)}]
 var demo_regions: Array = []         # [{name, start: Vector3 (world), centre: Vector3}] for the demo
 var volume: TerrainVolume
 var generator: TerrainGenerator
@@ -41,6 +42,140 @@ var _offset := Vector3(0.0, FLOOR, 0.0)   # world -> volume
 
 func is_terrain() -> bool:
 	return true
+
+# ---- water (M9.3) --------------------------------------------------------------------------
+
+## Grotto pools: a small side chamber is cut off an ordinary room (a short tunnel, away from every other tunnel), and
+## its floor is dug into a smooth basin that the water fills. Dead ends, so nothing the creatures need is ever under
+## water; the lowered floor closes the basin to their path-finding by itself. Built from the seed alone, identically on
+## both peers, after the generator (so the generator's output is unchanged).
+func _build_pools() -> void:
+	var T := Tuning.get_default() as Tuning
+	pools.clear()
+	var want: int = 4 if demo else T.pool_count
+	if want <= 0:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = world_seed * 7919 + 13
+	var rooms: Array[Dictionary] = generator.rooms
+	var start: Vector3 = rooms[0]["pos"]
+	var order: Array = range(1, rooms.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return (rooms[a]["pos"] as Vector3).distance_to(start) > (rooms[b]["pos"] as Vector3).distance_to(start))
+	var skip := {}
+	if order.size() > 0:
+		skip[order[0]] = true          # the den
+	if order.size() > 1:
+		skip[order[1]] = true          # the exit beacon
+	var cand: Array = []
+	for i in range(1, rooms.size()):
+		if skip.has(i) or String(rooms[i]["kind"]) in ["start", "refuge", "den"]:
+			continue
+		cand.append(i)
+	for i in range(cand.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = cand[i]
+		cand[i] = cand[j]
+		cand[j] = tmp
+	var g_r := 3.0
+	var size := volume.size_m()
+	for room_i in cand:
+		if pools.size() >= want:
+			break
+		var rm: Dictionary = rooms[room_i]
+		var c: Vector3 = rm["pos"]
+		for attempt in 16:
+			var ang := rng.randf() * TAU
+			var dirv := Vector3(cos(ang), 0.0, sin(ang))
+			var gc: Vector3 = c + dirv * (float(rm["r"]) + g_r + 1.5)
+			if gc.x < g_r + 4.0 or gc.z < g_r + 4.0 or gc.x > size.x - g_r - 4.0 or gc.z > size.z - g_r - 4.0:
+				continue
+			var clear := true
+			for k in rooms.size():
+				if k != room_i and Vector2(gc.x - rooms[k]["pos"].x, gc.z - rooms[k]["pos"].z).length() < g_r + float(rooms[k]["r"]) + 2.0:
+					clear = false
+			for p2 in pools:
+				if Vector2(gc.x - p2["pos"].x, gc.z - p2["pos"].z).length() < 2.0 * g_r + 3.0:
+					clear = false
+			for t in generator.tunnels:
+				var pa: Vector3 = rooms[t["a"]]["pos"]
+				var pb: Vector3 = rooms[t["b"]]["pos"]
+				if _seg_dist_xz(gc, pa, pb) < g_r + float(t["r"]) + 2.0:
+					clear = false
+				if t["a"] != room_i and t["b"] != room_i and _seg_dist_xz(c + dirv * float(rm["r"]), pa, pb) < 3.0:
+					clear = false      # the new door would open onto another tunnel
+			for nich in generator.niches:
+				if Vector2(gc.x - nich.x, gc.z - nich.z).length() < g_r + 2.0:
+					clear = false
+			if not clear:
+				continue
+			_carve_grotto(c, gc, g_r)
+			var rc := g_r * 0.55
+			_carve_basin(gc, rc, T.pool_depth)
+			pools.append({"pos": Vector3(gc.x, 0.0, gc.z), "r": rc, "depth": T.pool_depth, "surface": T.pool_surface})
+			break
+	_build_pool_surfaces()
+
+static func _seg_dist_xz(p: Vector3, a: Vector3, b: Vector3) -> float:
+	var ab := Vector2(b.x - a.x, b.z - a.z)
+	var ap := Vector2(p.x - a.x, p.z - a.z)
+	var t := clampf(ap.dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+	return (ap - ab * t).length()
+
+func _carve_grotto(room_c: Vector3, gc: Vector3, g_r: float) -> void:
+	volume.carve_sphere(Vector3(gc.x, 2.0 + 0.55 * g_r, gc.z), g_r, 99)
+	volume.fill_below(Vector2(gc.x, gc.z), g_r * 1.6, 2.0)
+	volume.carve_capsule(Vector3(room_c.x, 3.0, room_c.z), Vector3(gc.x, 3.0, gc.z), 1.0, 99)
+
+## A smooth basin dug into the floor (volume space: the floor is at 2.0): depth `depth` at the centre, flat rim at radius rc.
+func _carve_basin(gc: Vector3, rc: float, depth: float) -> void:
+	var v := volume.voxel
+	var x0 := maxi(floori((gc.x - rc) / v), 0)
+	var x1 := mini(ceili((gc.x + rc) / v), volume.nx)
+	var z0 := maxi(floori((gc.z - rc) / v), 0)
+	var z1 := mini(ceili((gc.z + rc) / v), volume.nz)
+	for z in range(z0, z1 + 1):
+		for x in range(x0, x1 + 1):
+			var d := Vector2(x * v - gc.x, z * v - gc.z).length()
+			if d >= rc:
+				continue
+			var ys := 2.0 - depth * 0.5 * (1.0 + cos(PI * d / rc))
+			for y in range(0, volume.ny + 1):
+				var py := y * v
+				if py > 2.25:
+					break
+				var i := volume.idx(x, y, z)
+				volume.density[i] = minf(volume.density[i], ys - py)
+
+func _build_pool_surfaces() -> void:
+	for p in pools:
+		var mi := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = p["r"] + 0.3
+		cyl.bottom_radius = p["r"] + 0.3
+		cyl.height = 0.02
+		cyl.radial_segments = 32
+		mi.mesh = cyl
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.05, 0.1, 0.16)
+		m.roughness = 0.2
+		mi.material_override = m
+		mi.name = "Water_%d" % get_child_count()
+		add_child(mi)
+		mi.position = Vector3(p["pos"].x, p["surface"], p["pos"].z)
+
+## Depth of the water over a point's feet (0 on dry ground).
+func water_depth_at(p: Vector3) -> float:
+	for pl in pools:
+		if Vector2(p.x - pl["pos"].x, p.z - pl["pos"].z).length() < float(pl["r"]) + 0.3 and p.y < float(pl["surface"]):
+			return float(pl["surface"]) - p.y
+	return 0.0
+
+## Volume-space cylinders where digging is refused (the pools and a margin around them).
+func pool_zones() -> Array:
+	var out: Array = []
+	for p in pools:
+		out.append({"c": Vector3(p["pos"].x, 0.0, p["pos"].z), "r": float(p["r"]) + 1.2})
+	return out
 
 ## The demo level (dev menu): classic, warren, caverns and galleries, each generated exactly as in a game with seeds
 ## 1 to 4, placed in a 2 x 2 block with a 5 m rock wall between them and one corridor joining each neighbouring pair.
@@ -118,6 +253,7 @@ func _ready() -> void:
 		volume = TerrainVolume.new(Vector3i(GW, 32, GH), CELL)
 		generator = TerrainGenerator.new()
 		generator.generate(volume, world_seed, int(prof["rooms"]), true)
+	_build_pools()
 	_material.albedo_color = Color(0.12, 0.12, 0.12)
 	_material.roughness = 1.0
 	terrain = TerrainWorld.new()

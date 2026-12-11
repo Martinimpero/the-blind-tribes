@@ -30,6 +30,7 @@ var checksum_reports: int = 0
 var verify: bool = false                  # tests: client reports its checksum after every edit
 ## Host-only hook: (peer_id, center) -> bool. The game plugs in "is that player close enough?".
 var reach_check: Callable = Callable()
+var protected_zones: Array = []     # [{c: Vector3 (volume space), r}]: no edit may come within `r` (plus its own radius) of these in the floor plan (the pools)
 
 var adopted := false                      # game mode: the world belongs to TerrainCave, built from the seed on every peer
 
@@ -127,6 +128,7 @@ func _host_accept(sender: int, kind: String, a: Vector3, b: Vector3, radius: flo
 	ok = ok and AABB(Vector3.ZERO, size).has_point(a) and AABB(Vector3.ZERO, size).has_point(b)
 	if kind == "capsule":
 		ok = ok and a.distance_to(b) <= 12.0
+	ok = ok and not blocked_by_water(a, b, radius)
 	if from_client:
 		ok = ok and radius <= MAX_CLIENT_RADIUS and power <= MAX_CLIENT_POWER and power >= 1
 		ok = ok and (_tokens >= 1.0)
@@ -143,6 +145,17 @@ func _host_accept(sender: int, kind: String, a: Vector3, b: Vector3, radius: flo
 		NetSession.later(func() -> void:
 			if NetSession.has_remote_peer():
 				_h_dig.rpc(seq, kind, a, b, radius, power))
+
+## True when the edit (a capsule from a to b, or a sphere at a) would touch a protected zone.
+func blocked_by_water(a: Vector3, b: Vector3, radius: float) -> bool:
+	for z in protected_zones:
+		var c: Vector3 = z["c"]
+		var ab := Vector2(b.x - a.x, b.z - a.z)
+		var ap := Vector2(c.x - a.x, c.z - a.z)
+		var t := clampf(ap.dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		if (ap - ab * t).length() < float(z["r"]) + radius:
+			return true
+	return false
 
 var last_apply_ms: float = 0.0   # profiling: the whole cost of the latest edit on this peer
 

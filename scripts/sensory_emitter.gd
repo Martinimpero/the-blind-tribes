@@ -8,6 +8,7 @@ var player: Node3D  # PlayerController
 
 var _acc: Dictionary = {}
 var _last_key: String = ""
+var _was_wet := false
 
 func _physics_process(delta: float) -> void:
 	if player == null or not multiplayer.is_server():
@@ -17,10 +18,25 @@ func _physics_process(delta: float) -> void:
 		return  # Health emits distress while downed
 	var mult := T.injured_radius_mult if player.injured else 1.0
 	var clinging: bool = player.clinging or player.net_clinging
+	var depth := 0.0
+	var cave := player.get_tree().get_first_node_in_group("cave")
+	if cave != null and cave.has_method("water_depth_at"):
+		depth = cave.water_depth_at(player.global_position)
+	var wet: bool = depth > T.wade_depth and not clinging and not (player.gliding or player.net_gliding)
+	if wet and not _was_wet:
+		SensoryBus.emit_preset("player_splash", player.global_position, player.entity_id, mult)   # stepping into the water
+	_was_wet = wet
 	if player.gliding or player.net_gliding:
 		_tick("player_glide", delta, mult)      # wind in the air, no footsteps
 	elif player.is_moving and clinging:
 		_tick("player_cling", delta, mult)      # claws on stone replace footsteps
+	elif player.is_moving and depth > T.wade_depth:
+		var wm: String = player.current_mode if player.current_mode in ["creep", "walk", "run"] else "creep"
+		_tick("player_wade_" + wm, delta, mult)         # sloshing instead of footsteps
+		if player.pushing:
+			_tick("push_drag", delta, 1.0)
+		elif player.carrying:
+			_tick("carry_drag", delta, 1.0)
 	elif player.is_moving:
 		_tick("player_" + player.current_mode, delta, mult)
 		if player.pushing:

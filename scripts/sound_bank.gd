@@ -14,6 +14,9 @@ static func stream_for(ev) -> AudioStreamWAV:
 	var key := "beacon"
 	match ev.type:
 		SE.Type.STEP:
+			if ev.signature == SE.Signature.WATER:
+				key = "splash" if ev.variant == 1 else "wade"
+				return get_stream(key)
 			match ev.faction:
 				SE.Faction.PREY: key = "prey_step"
 				SE.Faction.PREDATOR: key = "predator_step"
@@ -42,7 +45,7 @@ static func stream_for(ev) -> AudioStreamWAV:
 		SE.Type.AMBIENT:
 			match ev.signature:
 				SE.Signature.DRIP: key = "beacon" if ev.variant == 1 else "drip"
-				SE.Signature.WATER: key = "stream"
+				SE.Signature.WATER: key = "lap" if ev.variant == 2 else "stream"
 				SE.Signature.CRICKET: key = "cricket"
 	return get_stream(key)
 
@@ -64,7 +67,7 @@ static func playback_for(ev) -> Dictionary:
 		_prng.randomize()
 	var pb := {"stream": stream_for(ev), "pitch": 1.0, "from": 0.0, "length": 0.0}
 	var r: AudioStream = null
-	if ev.type == SE.Type.STEP:
+	if ev.type == SE.Type.STEP and ev.signature != SE.Signature.WATER:
 		match ev.faction:
 			SE.Faction.PREY:                                   # small light feet: dry leaves, pitched up
 				r = real("leaves01.ogg" if _prng.randf() < 0.5 else "leaves02.ogg")
@@ -372,6 +375,29 @@ static func _build(key: String) -> AudioStreamWAV:
 					return (sin(ph2) + 0.25 * sin(ph2 * 2.0) + 0.08 * _noise()) * pow(sin(PI * t / 0.07), 1.6))
 				_add(a, p, 1.0, 0.09 * k)
 			return _out(a, 0.28, 6500.0)
+		# Water (M9.3): wading is a sloshing of bubbly low noise, a splash is a bigger burst with a body thump, a lap is a soft slap.
+		"wade":
+			var a := _burst(0.25, 180.0, 1800.0, 10.0, 0.01)
+			_mul(a, func(t): return 0.6 + 0.4 * sin(TAU * 17.0 * t))
+			var ph := 0.0
+			var bub := _arr(0.09, func(t):
+				ph += TAU * (320.0 + 1800.0 * t) / RATE
+				return sin(ph) * exp(-t * 38.0))
+			_add(a, bub, 0.25, 0.06)
+			return _out(a, 0.4, 2600.0)
+		"splash":
+			var a := _burst(0.5, 250.0, 4200.0, 7.0, 0.004)
+			_add(a, _thump(0.2, 140.0, 70.0, 22.0), 0.6)
+			_add(a, _burst(0.3, 200.0, 1500.0, 9.0, 0.03), 0.5, 0.12)
+			return _out(a, 0.7, 4500.0)
+		"lap":
+			var a := _burst(0.5, 120.0, 900.0, 5.0, 0.06)
+			_mul(a, func(t): return pow(sin(PI * minf(t / 0.5, 1.0)), 1.5))
+			var ph2 := 0.0
+			_add(a, _arr(0.07, func(t):
+				ph2 += TAU * (450.0 + 1500.0 * t) / RATE
+				return sin(ph2) * exp(-t * 45.0)), 0.18, 0.2)
+			return _out(a, 0.22, 1800.0)
 		"stream":
 			var a := _bp(_arr(1.0, func(t): return _noise()), 300.0, 2500.0)
 			_mul(a, func(t): return 0.7 + 0.3 * sin(TAU * 3.0 * t) * sin(TAU * 1.3 * t))
