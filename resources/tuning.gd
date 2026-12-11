@@ -147,6 +147,10 @@ static func get_default() -> Resource:
 @export var revive_s: float = 4.0
 @export var heal_rest_s: float = 10.0
 @export var session_goal_food: int = 2
+@export_group("Prey respawn (M9.1, PROVISIONAL)")
+@export var prey_target: int = 3                 # the population the cave is brought back to
+@export var prey_respawn_s: float = 90.0         # one new prey this long after the population dropped (and after each new one)
+@export var prey_respawn_min_dist: float = 12.0  # never appears closer than this to any player
 
 @export_group("Event radii (Spec B): Vector2(air, ground) in metres")
 @export var radii: Dictionary = {

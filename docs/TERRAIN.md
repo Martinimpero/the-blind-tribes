@@ -183,3 +183,9 @@ Still open in M8: creatures cannot cling or glide (players only), and digging wh
 
 Camera while clinging (jitter fix): the clinging camera first followed the raw physics position and basis, so at 240 frames per second half the frames showed the same picture as the one before (60 physics ticks a second) and the view stuttered. It now interpolates the body position and the up vector between ticks like the floor camera, while mouse turning stays instant. `tests/cling_camera_test` counts identical consecutive frames (50 % before, 0 % after).
 
+## M9.1: prey respawn
+
+`scripts/prey_director.gd` (host only, added to the world by `main.gd` in the generated-cave game): when fewer than `prey_target` (3) prey are alive, one new prey appears `prey_respawn_s` (90 s, PROVISIONAL) after the population dropped, and again after each new one, until it is back at the target. It appears at the feeding spot farthest from every living player, never closer than `prey_respawn_min_dist` (12 m), never in the start chamber and never where another prey already feeds; if no spot qualifies it looks again after 5 s. The new prey is an ordinary `PreyBrain`. The guest is told with a reliable message (`NetSync.prey_added` / `_h_prey_spawn`) carrying the entity id and the feeding spot, so both peers use the same id; the existing snapshot then moves it and `_h_entity_gone` removes it when caught. All three numbers are in `Tuning` ("Prey respawn"). Tests: `tests/prey_respawn_test` (population returns and stops at the target, timing, distance rule, unique ids) and `tests/run_net_respawn_test.ps1` (the guest sees the drop and the replacements with the host's ids, on open ground).
+
+Not covered: a guest who joins after prey have respawned (the lobby starts both peers together, so this cannot happen today), and whether 90 s is the right pace: it has never been played.
+

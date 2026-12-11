@@ -160,6 +160,12 @@ func _spawn_test_emitters(cave: Node3D) -> void:
 		dummy.static_pos = Vector3(6.0, 0.0, -4.0)
 		dummy.marker_color = Color(1.0, 0.9, 0.1)
 		add_child(dummy)
+	if not cave.SIMPLE_MAP:
+		var director := Node.new()
+		director.set_script(load("res://scripts/prey_director.gd"))
+		director.cave = cave
+		director.name = "PreyDirector"
+		add_child(director)
 	_spawn_ambient(cave)
 
 func _spawn_predator(cave: Node3D) -> void:

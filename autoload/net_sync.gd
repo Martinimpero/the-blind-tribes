@@ -268,6 +268,27 @@ func food_removed(f: Node3D) -> void:
 			if NetSession.has_remote_peer():
 				_h_food_remove.rpc(id))
 
+## Host: tells the guest a new prey exists (it was just created and has its start position).
+func prey_added(prey: Node3D) -> void:
+	if multiplayer.is_server() and NetSession.has_remote_peer():
+		var id: int = prey.entity_id
+		var spot: int = prey.start_spot
+		NetSession.later(func() -> void:
+			if NetSession.has_remote_peer():
+				_h_prey_spawn.rpc(id, spot))
+
+@rpc("authority", "call_remote", "reliable")
+func _h_prey_spawn(id: int, spot: int) -> void:
+	var cave := get_tree().get_first_node_in_group("cave")
+	var world := get_tree().get_first_node_in_group("world")
+	if cave == null or world == null or _player_by_id(id) != null:
+		return
+	var prey: Node3D = load("res://scripts/prey_brain.gd").new()
+	prey.cave = cave
+	prey.start_spot = spot
+	prey.remote_id = id
+	world.add_child(prey)
+
 func entity_removed(entity_id: int) -> void:
 	if multiplayer.is_server() and NetSession.has_remote_peer():
 		NetSession.later(func() -> void:

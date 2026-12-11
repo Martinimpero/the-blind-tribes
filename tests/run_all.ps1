@@ -35,6 +35,8 @@ Run-Scene "clinging to walls and ceilings" "res://tests/climb_test.tscn" "CLIMBT
 Run-Scene "clinging sounds and sensing" "res://tests/cling_sense_test.tscn" "CLINGSENSE DONE failed=0"
 Run-Scene "camera smooth while clinging" "res://tests/cling_camera_test.tscn" "CAMTEST DONE failed=0"
 Run-Scene "gliding" "res://tests/glide_test.tscn" "GLIDETEST DONE failed=0"
+Run-Script "prey respawn, two peers" "run_net_respawn_test.ps1" @() "NET RESPAWN TEST PASSED"
+Run-Scene "prey respawn" "res://tests/prey_respawn_test.tscn" "RESPAWNTEST DONE failed=0"
 Run-Scene "predator fit" "res://tests/predator_fit_test.tscn" "FITTEST DONE failed=0"
 Run-Scene "controls" "res://tests/controls_test.tscn" "CTRLTEST DONE failed=0"
 Run-Scene "digging" "res://tests/dig_test.tscn" "DIGTEST DONE failed=0"

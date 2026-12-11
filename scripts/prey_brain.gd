@@ -13,6 +13,7 @@ enum S { UNAWARE, ALERT, BOLT, HIDE, PANIC }
 var T := Tuning.get_default() as Tuning
 var cave: Node3D
 var start_spot: int = 0
+var remote_id: int = 0          # guest side: the id the host gave this prey
 ## Test dummy: never moves or reacts, still feeds audibly and can be pounced.
 var static_test: bool = false
 var static_pos: Vector3 = Vector3.ZERO
@@ -42,7 +43,9 @@ var _bolt_dist: float = 0.0
 var _hid: bool = false
 
 func _ready() -> void:
-	entity_id = SensoryBus.register_entity(self)
+	entity_id = SensoryBus.register_entity_at(remote_id, self) if remote_id > 0 else SensoryBus.register_entity(self)
+	if remote_id > 0:
+		SensoryBus._next_entity_id = maxi(SensoryBus._next_entity_id, remote_id + 1)
 	add_to_group("prey")
 	_spots = cave.marker_positions("feeding_spot")
 	_spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x < b.x)
