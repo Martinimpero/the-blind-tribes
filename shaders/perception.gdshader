@@ -25,6 +25,8 @@ uniform float edge_threshold = 0.03;
 uniform float contour = 0.0; // >0: sonar contour rings so smooth (generated) rock shows its shape
 uniform float contour_spacing = 1.2;
 uniform float reveal_all = 0.0; // >0: the demo level: every surface outlined all the time, with a world-space contour grid
+uniform vec4 pool_a[4]; // x = centre x, y = water surface y, z = centre z, w = radius of the waterline
+uniform int pool_n = 0;
 uniform vec3 line_color : source_color = vec3(0.75, 0.88, 1.0);
 uniform vec3 ping_color : source_color = vec3(0.55, 0.85, 1.0);
 
@@ -136,6 +138,45 @@ void fragment() {
 	}
 
 	vec3 col = line_color * lines * edge + line_color * sweep * 0.9 + line_color * cont + ring_col * ring;
+
+	// Water (M9.3): it swallows the sonar, so a pool is a black hole in the picture, but a click or a call
+	// outlines the whole waterline at once, so you can tell it is water and where it ends.
+	float pool_ring = 0.0;
+	bool in_water = false;
+	for (int p = 0; p < 4; p++) {
+		if (p >= pool_n) {
+			break;
+		}
+		vec4 pa = pool_a[p];
+		float d = length(world.xz - pa.xz);
+		if (world.y < pa.y + 0.12 && d < pa.w - 0.03) {
+			in_water = true;
+		}
+		float band_w = 1.0 - smoothstep(0.03, 0.11, abs(d - pa.w));
+		if (band_w <= 0.0 || abs(world.y - pa.y) > 0.3) {
+			continue;
+		}
+		vec2 gp = (pa.xz - grid_origin) / grid_size;
+		for (int i = 0; i < 8; i++) {
+			if (pulse_b[i].w < 0.5) {
+				continue;
+			}
+			float age = now - pulse_b[i].x;
+			if (age < 0.0 || age >= pulse_b[i].y) {
+				continue;
+			}
+			float dp = distance(vec3(pa.x, pa.y, pa.z), pulse_a[i].xyz) - pa.w;
+			if (dp > pulse_a[i].w || dp > age * pulse_b[i].z) {
+				continue;
+			}
+			float vis = texture(vis_tex, vec2(gp.x, (float(i) + gp.y) / 8.0)).r;
+			pool_ring = max(pool_ring, band_w * clamp(vis * (1.0 - age / pulse_b[i].y) * 1.6, 0.0, 1.0));
+		}
+	}
+	if (in_water) {
+		col = vec3(0.0);
+	}
+	col += line_color * pool_ring;
 	ALBEDO = col;
 	ALPHA = 1.0;
 }

@@ -107,4 +107,8 @@ func _walk(delta: float) -> void:
 		return
 	var to: Vector3 = _path[0] - global_position
 	to.y = 0.0
-	global_position += to.normalized() * minf(T.cricket_speed * delta, to.length())
+	var next := global_position + to.normalized() * minf(T.cricket_speed * delta, to.length())
+	var cell: Vector2i = cave.world_to_cell(next)
+	if cave.has_method("is_open") and not cave.is_open(cell.x, cell.y):
+		next = _path[0]      # a route point is always open ground: do not cut a corner across rock or a pool basin
+	global_position = next

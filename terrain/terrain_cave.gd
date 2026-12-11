@@ -156,8 +156,8 @@ func _build_pool_surfaces() -> void:
 		cyl.radial_segments = 32
 		mi.mesh = cyl
 		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.05, 0.1, 0.16)
-		m.roughness = 0.2
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color.BLACK       # the sonar draws no water; only its outline
 		mi.material_override = m
 		mi.name = "Water_%d" % get_child_count()
 		add_child(mi)

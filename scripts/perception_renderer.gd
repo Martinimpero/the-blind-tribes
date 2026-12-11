@@ -59,6 +59,19 @@ func setup(p_camera: Camera3D, p_cave: Node3D, p_player: Node3D) -> void:
 	_mat.set_shader_parameter("contour", 0.4 if cave.has_method("is_terrain") and cave.is_terrain() else 0.0)
 	_mat.set_shader_parameter("near_radius", T.nearfield_radius)
 	_mat.set_shader_parameter("reveal_all", 1.0 if NetSession.demo_level else 0.0)
+	var pool_arr: Array = []
+	for _i in 4:
+		pool_arr.append(Vector4.ZERO)
+	var pools: Array = cave.get("pools") if cave.get("pools") != null else []
+	var np := mini(pools.size(), 4)
+	for i in np:
+		var pl: Dictionary = pools[i]
+		# the floor of the basin crosses the water surface where its depth profile reaches the waterline
+		var frac := clampf(2.0 * (-float(pl["surface"])) / float(pl["depth"]) - 1.0, -1.0, 1.0)
+		var wl: float = float(pl["r"]) * acos(frac) / PI
+		pool_arr[i] = Vector4(pl["pos"].x, pl["surface"], pl["pos"].z, wl)
+	_mat.set_shader_parameter("pool_a", pool_arr)
+	_mat.set_shader_parameter("pool_n", np)
 	_mat.set_shader_parameter("near_opacity", T.nearfield_opacity)
 	_mat.set_shader_parameter("edge_threshold", T.edge_threshold)
 	_push_pulses()
@@ -155,6 +168,13 @@ func _write_visibility(slot: int, origin: Vector3, radius: float) -> void:
 				continue
 			if Propagation.has_los(origin, center):
 				seen[Vector2i(i, j)] = true
+	var pools = cave.get("pools")
+	if pools != null:
+		# a pool is seen when the waterline is: its centre cell counts as visible if a point just above the water is in sight
+		for pl in pools:
+			var above := Vector3(pl["pos"].x, float(pl["surface"]) + 0.4, pl["pos"].z)
+			if Vector2(above.x - origin.x, above.z - origin.z).length() - float(pl["r"]) <= radius and Propagation.has_los(origin, above):
+				seen[cave.world_to_cell(above)] = true
 	for cell in seen:
 		for dj in range(-1, 2):
 			for di in range(-1, 2):
