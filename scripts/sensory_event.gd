@@ -3,7 +3,7 @@ extends RefCounted
 
 enum Type { STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, CLICK, CALL, TRIBE_CALL, POUNCE, DODGE, SNIFF, PLANT, GROWL, DISTRESS, REVIVE, AMBIENT, DIG, CLING, GLIDE }
 enum Faction { TRIBE, PREY, PREDATOR, WORLD }
-enum Signature { TRIBE_RHYTHM, SMALL_QUICK, LARGE_HEAVY, WATER, DRIP }
+enum Signature { TRIBE_RHYTHM, SMALL_QUICK, LARGE_HEAVY, WATER, DRIP, CRICKET }
 enum Size { S, M, L }
 
 ## preset name -> [type, faction, signature, size_class, variant]. Radii live in Tuning.radii.
@@ -49,6 +49,7 @@ const PRESETS := {
 	"ambient_drip": [Type.AMBIENT, Faction.WORLD, Signature.DRIP, Size.S, 0],
 	"ambient_stream": [Type.AMBIENT, Faction.WORLD, Signature.WATER, Size.M, 0],
 	"ambient_beacon": [Type.AMBIENT, Faction.WORLD, Signature.DRIP, Size.S, 1],
+	"ambient_cricket": [Type.AMBIENT, Faction.WORLD, Signature.CRICKET, Size.S, 0],
 }
 
 var id: int = 0

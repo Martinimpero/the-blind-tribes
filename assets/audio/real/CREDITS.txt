@@ -1,0 +1,17 @@
+Real recordings (all CC0 / public domain, no attribution required; credited anyway). Downloaded 2026-12-11.
+
+stone01.ogg, gravel.ogg, mud02.ogg, leaves01.ogg, leaves02.ogg
+  "Different steps on wood, stone, leaves, gravel and mud" (TinyWorlds / kdd), OpenGameArt, CC0
+  https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
+
+dark_cavern_ambient_001.ogg
+  "Dark Cavern Ambient", OpenGameArt, CC0
+  https://opengameart.org/content/dark-cavern-ambient
+
+dungeon_ambient_1.ogg
+  "Loopable Dungeon Ambience" (JaggedStone), OpenGameArt, CC0
+  https://opengameart.org/content/loopable-dungeon-ambience
+
+crickets_1.mp3
+  "crickets ambient noise loopable", OpenGameArt, CC0
+  https://opengameart.org/content/crickets-ambient-noise-loopable

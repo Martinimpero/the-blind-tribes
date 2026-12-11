@@ -73,6 +73,7 @@ func _build() -> void:
 	_seed.value = 1
 	_row(box, "Terrain seed", _seed)
 	_button(box, "Play solo", func() -> void: _go("solo"))
+	_button(box, "Demo level: every cave style, outlined, no creatures", func() -> void: _go("demo"))
 
 	box.add_child(HSeparator.new())
 	_port = SpinBox.new()
@@ -104,6 +105,7 @@ func _build() -> void:
 	box.add_child(_status)
 
 func _go(kind: String) -> void:
+	NetSession.demo_level = kind == "demo"
 	NetSession.terrain_seed = int(_seed.value) if _terrain.button_pressed else -1
 	NetSession.simulated_latency_ms = int(_latency.value)
 	NetSession.from_menu = true

@@ -19,6 +19,7 @@ var mode: String = "solo"     # solo | host | client
 var connected: bool = false
 var test_mode: bool = false
 var bot_mode: bool = false   # a bot plays this peer's player, open-ended (play_coop.ps1 bot)
+var demo_level: bool = false   # the dev demo level (menu): every cave style, outlined, no creatures
 var terrain_seed: int = -1   # >= 0: play in a generated terrain cave (--terrain[=SEED]); both peers must match
 var sim_mode: bool = false   # bots play a whole session (scripts/sim_bot.gd)
 

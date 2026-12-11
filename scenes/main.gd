@@ -14,6 +14,8 @@ const HudScript = preload("res://scripts/hud.gd")
 const DebugScript = preload("res://scripts/debug_overlay.gd")
 const ScriptedEmitter = preload("res://scripts/scripted_emitter.gd")
 const AmbientEmitter = preload("res://scripts/ambient_emitter.gd")
+const CricketScript = preload("res://scripts/cricket.gd")
+const Tuning = preload("res://resources/tuning.gd")
 const SE = preload("res://scripts/sensory_event.gd")
 const DevLabels = preload("res://scripts/dev_labels.gd")
 const PreyBrain = preload("res://scripts/prey_brain.gd")
@@ -45,6 +47,7 @@ func _ready() -> void:
 	if NetSession.terrain_seed >= 0:
 		cave = TerrainCaveScript.new()
 		cave.world_seed = NetSession.terrain_seed
+		cave.demo = NetSession.demo_level
 		cave.name = "Cave"
 		add_child(cave)
 	else:
@@ -54,6 +57,11 @@ func _ready() -> void:
 		TremorGraph.load_from_cave(cave)
 
 	_cave = cave
+	if cave.has_method("is_terrain") and DisplayServer.get_name() != "headless":
+		var bed := Node.new()
+		bed.set_script(load("res://scripts/ambient_bed.gd"))
+		bed.name = "AmbientBed"
+		add_child(bed)
 	if cave.has_method("is_terrain"):
 		# Terrain edits travel through TerrainSync (host authoritative). There is no digging input yet:
 		# the plumbing is ready and tested, the mechanic itself is milestone M4.
@@ -113,13 +121,44 @@ func _ready() -> void:
 		var drv := Node.new()
 		drv.set_script(load("res://scripts/net_test_driver.gd"))
 		add_child(drv)
-	_spawn_test_emitters(cave)
+	if NetSession.demo_level:
+		_setup_demo(cave)       # no creatures, no ambient sound: just the player in the outlined level
+	else:
+		_spawn_test_emitters(cave)
 	if NetSession.sim_mode and NetSession.mode == "solo":
 		spawn_second_player()   # quick single-process bot run: the second player just stands there
 	if NetSession.is_host() and NetSession.has_remote_peer():
 		spawn_second_player()   # the guest was already connected (lobby): its player appears now
-	_label_landmarks(cave)
-	_print_route_lengths(cave)
+	if not NetSession.demo_level:
+		_label_landmarks(cave)
+		_print_route_lengths(cave)
+
+## The dev demo level: one example of every cave style, outlined all the time. Keys 1 to 4 jump to a style's start
+## chamber (classic, warren, caverns, galleries).
+func _setup_demo(cave: Node3D) -> void:
+	for r in cave.demo_regions:
+		var l: Label3D = DevLabels.make("%s: start chamber" % r["name"], Color(0.9, 0.9, 0.5), 3.2)
+		add_child(l)
+		l.global_position = (r["start"] as Vector3) + Vector3(0, 3.2, 0)
+	var hud := Label.new()
+	hud.text = "DEMO LEVEL  -  keys 1 to 4: classic, warren, caverns, galleries  -  digging, jumping and clinging work as in the game"
+	hud.position = Vector2(12, 96)
+	hud.modulate = Color(1, 1, 1, 0.8)
+	var layer := CanvasLayer.new()
+	layer.add_child(hud)
+	add_child(layer)
+	set_process_unhandled_input(true)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not NetSession.demo_level or not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var k: int = (event as InputEventKey).physical_keycode - KEY_1
+	if k < 0 or k > 3 or _cave == null or not has_node("Player"):
+		return
+	var r: Dictionary = _cave.demo_regions[k]
+	var p: Node3D = get_node("Player")
+	p.global_position = (r["start"] as Vector3) + Vector3(-1.2, 0.05, 0)
+	p.velocity = Vector3.ZERO
 
 func _make_player(node_name: String, id: int, local: bool) -> CharacterBody3D:
 	var p: CharacterBody3D = PlayerScript.new()
@@ -166,7 +205,36 @@ func _spawn_test_emitters(cave: Node3D) -> void:
 		director.cave = cave
 		director.name = "PreyDirector"
 		add_child(director)
+	if not cave.SIMPLE_MAP and NetSession.mode != "client" and OS.get_environment("BT_NO_CRICKETS") == "":    # the guest only hears the host's crickets; BT_NO_CRICKETS is a dev switch for A/B runs
+		_spawn_crickets(cave)
 	_spawn_ambient(cave)
+
+## Crickets sit at random feeding spots (not the start chamber) and hop between them.
+func _spawn_crickets(cave: Node3D) -> void:
+	var T := Tuning.get_default() as Tuning
+	var spots: Array = []
+	for p in cave.marker_positions("feeding_spot"):
+		if not cave.in_start_chamber(p):
+			spots.append(p)
+	if spots.is_empty():
+		return
+	var pool := spots.duplicate()
+	var near: Vector3 = (cave.get_node("spawn_1") as Node3D).global_position
+	pool.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(near) < b.distance_to(near))
+	var rng := RandomNumberGenerator.new()    # not the global stream (see cricket.gd)
+	rng.randomize()
+	# the two nearest spots keep their place (so some crickets are heard early); the rest are shuffled
+	for i in range(pool.size() - 1, 2, -1):
+		var j := rng.randi_range(2, i)
+		var tmp = pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
+	for i in mini(T.cricket_count, pool.size()):
+		var c: Node3D = CricketScript.new()
+		c.cave = cave
+		c.spots = spots
+		add_child(c)
+		c.global_position = pool[i]
 
 func _spawn_predator(cave: Node3D) -> void:
 	var pred: Node3D = PredatorBrain.new()

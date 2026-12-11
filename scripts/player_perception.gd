@@ -85,7 +85,9 @@ func _own_feedback(ev) -> void:
 	if ev.type == SE.Type.BREATH or ev.type == SE.Type.CARRY_DRAG:
 		return
 	var p := AudioStreamPlayer.new()
-	p.stream = SoundBank.stream_for(ev)
+	var pb := SoundBank.playback_for(ev)
+	p.stream = pb["stream"]
+	p.pitch_scale = pb["pitch"]
 	var db := -6.0
 	if ev.type == SE.Type.STEP:
 		db = -20.0
@@ -118,9 +120,13 @@ func _ping_label(ev, verb: String, exact: bool) -> String:
 
 func _play_air(ev, s: float, dir: Vector3, occluded: bool) -> void:
 	var p := AudioStreamPlayer3D.new()
-	p.stream = SoundBank.stream_for(ev)
+	var pb := SoundBank.playback_for(ev)
+	p.stream = pb["stream"]
+	p.pitch_scale = pb["pitch"]
 	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
 	p.volume_db = linear_to_db(clampf(sqrt(s), 0.05, 1.0)) + AudioPrefs.db_for(AudioPrefs.category_of(ev.type))
+	if ev.type == SE.Type.AMBIENT and ev.signature == SE.Signature.CRICKET:
+		p.volume_db += 6.0   # a small, quiet animal in a big dark cave: it must still be heard from a few rooms away
 	if ev.type == SE.Type.STEP and ev.faction == SE.Faction.PREDATOR:
 		p.volume_db -= 4.0  # M0: heavy steps were fatiguing; still clearly audible when close
 	p.bus = OCCLUDED_BUS if occluded else "Master"
@@ -128,7 +134,13 @@ func _play_air(ev, s: float, dir: Vector3, occluded: bool) -> void:
 	add_child(p)
 	# Apparent source: right direction, fixed range; loudness comes from s.
 	p.global_position = player.get_ear_position() + dir * 4.0
-	p.play()
+	p.play(pb["from"])
+	if float(pb["length"]) > 0.0:
+		# an excerpt of a longer recording: fade the end out so it does not click
+		var tw := create_tween()
+		tw.tween_interval(maxf(float(pb["length"]) - 0.12, 0.05))
+		tw.tween_property(p, "volume_db", -50.0, 0.12)
+		tw.tween_callback(p.queue_free)
 
 func _play_rumble(s: float) -> void:
 	var p := AudioStreamPlayer.new()

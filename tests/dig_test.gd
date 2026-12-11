@@ -64,7 +64,7 @@ func _physics_process(delta: float) -> void:
 				t = 0.0
 		2:
 			if t > 0.4:
-				if pl.dig_hint == "Hold R: dig":
+				if pl.dig_hint == "Hold right mouse: dig":
 					samples_before = _empty_count()
 					pos_start = pl.global_position
 					pl.test_dig = true

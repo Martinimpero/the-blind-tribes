@@ -7,10 +7,11 @@ const PATH := "user://audio.cfg"
 ## key -> [label, default linear volume]
 const CATEGORIES := {
 	"master": ["Master", 0.7],
-	"steps": ["Footsteps", 0.6],
-	"voices": ["Calls, growls, chirps", 0.7],
-	"sonar": ["Sonar clicks (your own)", 0.7],
-	"ambience": ["Ambience (drips, stream)", 0.7],
+	"steps": ["Footsteps", 0.55],
+	"voices": ["Calls, growls, chirps", 0.55],
+	"sonar": ["Sonar clicks (your own)", 0.5],
+	"ambience": ["Ambience (drips, stream, crickets)", 0.7],
+	"bed": ["Cave atmosphere (constant background)", 0.3],
 	"rumble": ["Ground rumble", 0.5],
 }
 

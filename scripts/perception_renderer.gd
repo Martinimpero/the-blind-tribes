@@ -58,6 +58,7 @@ func setup(p_camera: Camera3D, p_cave: Node3D, p_player: Node3D) -> void:
 	_mat.set_shader_parameter("grid_size", Vector2(cave.GW * cave.CELL, cave.GH * cave.CELL))
 	_mat.set_shader_parameter("contour", 0.4 if cave.has_method("is_terrain") and cave.is_terrain() else 0.0)
 	_mat.set_shader_parameter("near_radius", T.nearfield_radius)
+	_mat.set_shader_parameter("reveal_all", 1.0 if NetSession.demo_level else 0.0)
 	_mat.set_shader_parameter("near_opacity", T.nearfield_opacity)
 	_mat.set_shader_parameter("edge_threshold", T.edge_threshold)
 	_push_pulses()
@@ -136,6 +137,16 @@ func _write_visibility(slot: int, origin: Vector3, radius: float) -> void:
 		for di in range(-span, span + 1):
 			var i := c.x + di
 			var j := c.y + dj
+			if cave.has_method("sight_points"):
+				# generated terrain: every stretch of open air counts, including dug ramps and tunnels
+				var cc: Vector3 = cave.cell_center(Vector2i(i, j))
+				if Vector2(cc.x - origin.x, cc.z - origin.z).length() > radius:
+					continue
+				for sp in cave.sight_points(i, j, origin.y):
+					if Propagation.has_los(origin, sp):
+						seen[Vector2i(i, j)] = true
+						break
+				continue
 			if not cave.is_open(i, j):
 				continue
 			var center: Vector3 = cave.cell_center(Vector2i(i, j))

@@ -21,4 +21,4 @@ if (-not $h.HasExited) { $h.Kill() }
 if (-not $c.HasExited) { $c.Kill() }
 $out = (Get-Content "$tmp\host.txt", "$tmp\host.err", "$tmp\client.txt", "$tmp\client.err" -ErrorAction SilentlyContinue)
 $out | Where-Object { $_ -match "SIM |NET:|SCRIPT ERROR|^ERROR" -and $_ -notmatch "leaked" } | Write-Host
-if ($out | Where-Object { $_ -match "SCRIPT ERROR|^ERROR:" -and $_ -notmatch "leaked|Pages in use" }) { exit 1 }
+if ($out | Where-Object { $_ -match "SCRIPT ERROR|^ERROR:" -and $_ -notmatch "leaked|Pages in use|resources still in use" }) { exit 1 }

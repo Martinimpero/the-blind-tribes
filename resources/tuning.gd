@@ -147,6 +147,17 @@ static func get_default() -> Resource:
 @export var revive_s: float = 4.0
 @export var heal_rest_s: float = 10.0
 @export var session_goal_food: int = 2
+@export_group("Crickets (M9.2, PROVISIONAL)")
+@export var cricket_count: int = 6               # ambient crickets in the cave
+@export var cricket_chirp_min_s: float = 2.5
+@export var cricket_chirp_max_s: float = 5.5
+@export var cricket_hop_min_s: float = 12.0
+@export var cricket_hop_max_s: float = 25.0
+@export var cricket_hop_range: float = 9.0       # m: it only hops to spots this near
+@export var cricket_hear_range: float = 18.0     # m: farther events are ignored without the full propagation test (speed)
+@export var cricket_speed: float = 0.8           # m/s
+@export var cricket_silence_s: float = 8.0       # quiet after a loud tribe sound within mid range
+@export var cricket_silence_predator_s: float = 15.0   # quiet for longer when the predator is near
 @export_group("Prey respawn (M9.1, PROVISIONAL)")
 @export var prey_target: int = 3                 # the population the cave is brought back to
 @export var prey_respawn_s: float = 90.0         # one new prey this long after the population dropped (and after each new one)
@@ -198,6 +209,7 @@ static func get_default() -> Resource:
 	"ambient_drip": Vector2(5, 0),
 	"ambient_stream": Vector2(8, 0),
 	"ambient_beacon": Vector2(10, 0),
+	"ambient_cricket": Vector2(16, 0),
 }
 
 @export_group("Event repeat intervals (s)")

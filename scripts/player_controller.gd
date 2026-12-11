@@ -3,8 +3,9 @@ extends CharacterBody3D
 ## Choosing a speed means choosing a loudness. Solo play runs as a host with no client.
 ##
 ## Controls (lead's M4.1 map): WASD move, Shift run, Ctrl creep (hold), C crawl (toggle),
-## Q short sonar click, E long sonar pulse, LMB melee, RMB lunge, R (hold) dig, F interact,
-## Space dodge, Z / X tribe calls "here" / "danger", V (toggle) cling to walls and ceilings, G (hold, in the air) glide, Esc release mouse.
+## Q short sonar click, E long sonar pulse, LMB melee (LMB while running = lunge), RMB (hold) dig, F interact,
+## Space jump (Space again in the air next to a surface = cling; Space while clinging = let go; hold Space while falling = glide),
+## Alt dodge, Z / X tribe calls "here" / "danger", Esc release mouse.
 
 const Tuning = preload("res://resources/tuning.gd")
 const SE = preload("res://scripts/sensory_event.gd")
@@ -74,6 +75,13 @@ const GLIDE_SINK := 1.6          # m/s of sinking in a level glide (free fall re
 const GLIDE_STEER := 0.5         # strafe speed as a share of the glide speed
 var gliding: bool = false
 var test_glide: bool = false
+var test_capture: bool = false   # test driver: behave as if the mouse were captured (real input actions count, headless)
+var test_jump: bool = false      # test driver: one jump press
+const JUMP_SPEED := 4.2          # m/s upward: about 0.9 m of height
+const DOUBLE_TAP_S := 0.6        # a second Space press within this time while airborne = cling
+var _last_space_t: float = -10.0
+var _space_used: bool = false    # this tick's Space press was spent on letting go: it must not also jump
+var _glide_block: bool = false   # after clinging or letting go, holding Space does not start a glide until Space is released
 var net_gliding: bool = false    # a puppet's state, set by NetSync
 var net_clinging: bool = false   # a puppet's state, set by NetSync
 var net_up: Vector3 = Vector3.UP
@@ -117,8 +125,8 @@ static func ensure_input_actions() -> void:
 	var binds := {
 		"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
 		"sprint": KEY_SHIFT, "creep": KEY_CTRL, "crawl_toggle": KEY_C,
-		"click": KEY_Q, "call": KEY_E, "dodge": KEY_SPACE, "interact": KEY_F,
-		"tribe_here": KEY_Z, "tribe_danger": KEY_X, "dig": KEY_R, "cling": KEY_V, "glide": KEY_G,
+		"click": KEY_Q, "call": KEY_E, "jump": KEY_SPACE, "dodge": KEY_ALT, "interact": KEY_F,
+		"tribe_here": KEY_Z, "tribe_danger": KEY_X,
 	}
 	for action in binds:
 		if InputMap.has_action(action):
@@ -127,7 +135,7 @@ static func ensure_input_actions() -> void:
 		var k := InputEventKey.new()
 		k.physical_keycode = binds[action]
 		InputMap.action_add_event(action, k)
-	var mouse := {"melee": MOUSE_BUTTON_LEFT, "pounce": MOUSE_BUTTON_RIGHT}
+	var mouse := {"melee": MOUSE_BUTTON_LEFT, "dig": MOUSE_BUTTON_RIGHT}
 	for action in mouse:
 		if InputMap.has_action(action):
 			continue
@@ -304,7 +312,7 @@ func _physics_process(delta: float) -> void:
 				_check_pounce_hit(_lunge_from)
 			_lunge_from = global_position
 		return
-	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or test_drive
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or test_drive or test_capture
 	var input_dir := Vector2.ZERO
 	if not incapacitated and captured:
 		input_dir = test_dir if test_drive else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -345,7 +353,12 @@ func _physics_process(delta: float) -> void:
 		hv = hv.move_toward(wish, T.accel * delta)
 	velocity.x = hv.x
 	velocity.z = hv.z
-	if is_on_floor():
+	var jump_now := test_jump or (captured and not test_drive and Input.is_action_just_pressed("jump"))
+	test_jump = false
+	if jump_now and not _space_used and is_on_floor() and not crawling and not carrying and not pushing and not incapacitated:
+		velocity.y = JUMP_SPEED
+		_last_space_t = Time.get_ticks_msec() / 1000.0
+	elif is_on_floor():
 		velocity.y = -0.5
 	elif gliding:
 		# sink towards a steady rate; looking down dives (faster, steeper), looking up flares (slower)
@@ -372,7 +385,7 @@ func _glide_wanted(captured: bool) -> bool:
 		return false
 	if test_drive:
 		return test_glide
-	return captured and Input.is_action_pressed("glide")
+	return captured and Input.is_action_pressed("jump") and not _glide_block and velocity.y < 0.3   # hold Space once you are falling
 
 func _glide_sink() -> float:
 	var k := clampf(-_pitch / 0.8, -1.0, 1.0)       # 1 looking down, -1 looking up, 0 level
@@ -426,8 +439,18 @@ func _after_move(delta: float, input_dir: Vector2) -> void:
 
 ## Clinging. Returns true on a tick spent clinging (the body has been moved here).
 func _cling_step(delta: float, captured: bool, input_dir: Vector2) -> bool:
-	if captured and not test_drive and Input.is_action_just_pressed("cling"):
-		_cling_on = not _cling_on
+	_space_used = false
+	if captured and not test_drive:
+		if not Input.is_action_pressed("jump"):
+			_glide_block = false
+		if Input.is_action_just_pressed("jump"):
+			var now := Time.get_ticks_msec() / 1000.0
+			if clinging:
+				_cling_on = false                     # Space while clinging: let go (no jump)
+				_space_used = true
+			elif not is_on_floor() and not incapacitated and not carrying and now - _last_space_t < DOUBLE_TAP_S:
+				_cling_on = true                      # second press in the air: grab the nearest surface, if any
+			_last_space_t = now
 	if test_drive:
 		_cling_on = test_cling
 	if _cling_on and not clinging:
@@ -436,6 +459,7 @@ func _cling_step(delta: float, captured: bool, input_dir: Vector2) -> bool:
 			_cling_on = false
 			return false
 		clinging = true
+		_glide_block = true
 		cling_up = Vector3.UP
 		_cling_target = grab["normal"]
 		_cam_blend = 0.4
@@ -461,6 +485,8 @@ func _cling_step(delta: float, captured: bool, input_dir: Vector2) -> bool:
 		var ahead := _cling_ray(center, [wish], 0.75)
 		if not ahead.is_empty() and (ahead["normal"] as Vector3).dot(cling_up) < 0.5:
 			hit = ahead
+	if hit.is_empty():
+		hit = _cling_ray(center, [-_cling_target], 1.3)      # the surface we are holding (also right after a mid-air grab)
 	if hit.is_empty():
 		hit = _cling_ray(center, [-cling_up], 1.3)
 	if hit.is_empty() and wish != Vector3.ZERO:
@@ -497,6 +523,7 @@ func _cling_release() -> void:
 	global_position = centre - Vector3.UP * (T.capsule_height * 0.5)
 	velocity = Vector3.ZERO
 	clinging = false
+	_glide_block = true
 	cling_up = Vector3.UP
 	up_direction = Vector3.UP
 	floor_snap_length = 0.4
@@ -569,13 +596,13 @@ func _update_dig(delta: float, captured: bool) -> bool:
 		if not (Input.is_action_pressed("dig") or test_dig):
 			_dig_acc = 0.0
 			return false
-		# Holding R on rock the claws cannot break: a failed strike, with its own loud ring.
+		# Holding right mouse on rock the claws cannot break: a failed strike, with its own loud ring.
 		_dig_acc += delta
 		if _dig_acc >= 0.8:
 			_dig_acc = 0.0
 			SensoryBus.request_action(entity_id, dig_action_for(mat))
 		return true
-	dig_hint = "Hold R: dig"
+	dig_hint = "Hold right mouse: dig"
 	var held := Input.is_action_pressed("dig") or test_dig
 	if not held:
 		_dig_acc = 0.0
@@ -656,15 +683,17 @@ func _handle_actions(input_dir: Vector2, wish: Vector3, forward: Vector3) -> voi
 		SensoryBus.request_action(entity_id, "tribe_here")
 	if Input.is_action_just_pressed("tribe_danger"):
 		SensoryBus.request_action(entity_id, "tribe_danger")
-	# Melee (left mouse): a short claw strike on whatever is right in front. Separate from digging
-	# (hold R), so defending yourself can never start an excavation.
-	var want_melee := Input.is_action_just_pressed("melee") or test_melee
+	# Left mouse: a short claw strike on whatever is right in front; while running (Shift + moving) it is a lunge
+	# instead. Digging is the right mouse button, so defending yourself can never start an excavation.
+	var lmb := Input.is_action_just_pressed("melee")
+	var running := Input.is_action_pressed("sprint") and input_dir.length() > 0.1
+	var want_melee := (lmb and not running) or test_melee
 	test_melee = false
 	if want_melee and _melee_cd <= 0.0 and not carrying and _lunge_time <= 0.0 and _dash_time <= 0.0:
 		_melee_cd = 0.6
 		_check_melee_hit(forward)   # strike first, then the noise (the noise would make prey bolt)
 		SensoryBus.request_action(entity_id, "melee")
-	var want_pounce := Input.is_action_just_pressed("pounce") or test_pounce
+	var want_pounce := (lmb and running) or test_pounce
 	test_pounce = false
 	if want_pounce and _pounce_cd <= 0.0 and not crawling \
 			and not carrying and _lunge_time <= 0.0:

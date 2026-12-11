@@ -24,6 +24,7 @@ uniform float near_opacity = 0.15;
 uniform float edge_threshold = 0.03;
 uniform float contour = 0.0; // >0: sonar contour rings so smooth (generated) rock shows its shape
 uniform float contour_spacing = 1.2;
+uniform float reveal_all = 0.0; // >0: the demo level: every surface outlined all the time, with a world-space contour grid
 uniform vec3 line_color : source_color = vec3(0.75, 0.88, 1.0);
 uniform vec3 ping_color : source_color = vec3(0.55, 0.85, 1.0);
 
@@ -114,6 +115,24 @@ void fragment() {
 			ring = rs;
 			ring_col = ping_c[i].rgb;
 		}
+	}
+
+	if (reveal_all > 0.5) {
+		lines = max(lines, 0.9);
+		// smooth rock has no creases: height contours every 0.5 m (walls and slopes only: a flat floor would sit
+		// exactly on one) and a 2 m floor-plan grid; both thin out where the surface is seen at a grazing angle
+		float ky = abs(fract((world.y + 0.25) / 0.5 + 0.5) - 0.5) * 0.5;
+		float wy = min(fwidth(world.y), 0.06) + 0.012;
+		float kx = abs(fract(world.x / 2.0 + 0.5) - 0.5) * 2.0;
+		float wx = min(fwidth(world.x), 0.06) + 0.012;
+		float kz = abs(fract(world.z / 2.0 + 0.5) - 0.5) * 2.0;
+		float wz = min(fwidth(world.z), 0.06) + 0.012;
+		float steep = 1.0 - smoothstep(0.6, 0.85, abs(n.y));
+		float gy = (1.0 - smoothstep(wy * 0.5, wy * 1.5, ky)) * steep;
+		float gxz = 0.6 * max(1.0 - smoothstep(wx * 0.5, wx * 1.5, kx), 1.0 - smoothstep(wz * 0.5, wz * 1.5, kz));
+		float fw = max(max(fwidth(world.x), fwidth(world.y)), fwidth(world.z));
+		float thin = 1.0 - smoothstep(0.5, 1.6, fw);
+		cont = max(cont, max(gy, gxz) * thin * 0.5);
 	}
 
 	vec3 col = line_color * lines * edge + line_color * sweep * 0.9 + line_color * cont + ring_col * ring;

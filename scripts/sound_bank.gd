@@ -1,13 +1,14 @@
 extends RefCounted
-## Procedurally generated PLACEHOLDER sounds. Spec section "Not design, but needed":
-## prey, predator and teammate signatures must be clearly different from week 1 (test 5).
-## Replace these with real recordings, keeping the three signatures distinct:
-##   tribe = two-tone tick, prey = fast high scuttle, predator = low slow thud.
+## Procedurally generated PLACEHOLDER sounds, rebuilt (M9.4) from filtered noise and soft thuds instead of pure
+## beeps: nothing here is a clean sine ping any more. Prey, predator and tribe signatures stay clearly different
+## (tribe = soft bare-foot pads, prey = fast light patter, predator = heavy low thud). Meant to be replaced by real
+## recordings; the keys below are the names to give the files.
 
 const SE = preload("res://scripts/sensory_event.gd")
 const RATE := 22050
 
 static var _cache: Dictionary = {}
+static var _rng := RandomNumberGenerator.new()   # its own stream: building a sound must not disturb the game's random numbers
 
 static func stream_for(ev) -> AudioStreamWAV:
 	var key := "beacon"
@@ -42,7 +43,47 @@ static func stream_for(ev) -> AudioStreamWAV:
 			match ev.signature:
 				SE.Signature.DRIP: key = "beacon" if ev.variant == 1 else "drip"
 				SE.Signature.WATER: key = "stream"
+				SE.Signature.CRICKET: key = "cricket"
 	return get_stream(key)
+
+const REAL := "res://assets/audio/real/"
+static var _prng := RandomNumberGenerator.new()    # variation between plays; never the game's random stream
+
+## A real recording (CC0, see assets/audio/real/CREDITS.txt) or null when the file is missing.
+static func real(file: String) -> AudioStream:
+	# no static cache: Godot's own loader caches it, and a static reference keeps the resource alive at exit
+	# ("resources still in use"), which the test scripts count as an error
+	if ResourceLoader.exists(REAL + file):
+		return load(REAL + file)
+	return null
+
+## How to play an event: {stream, pitch, from, length (0 = to the end)}. Footsteps and crickets use real recordings
+## (pitched and picked at random so no two steps are identical); everything else is the synthesised stream.
+static func playback_for(ev) -> Dictionary:
+	if _prng.seed == 0:
+		_prng.randomize()
+	var pb := {"stream": stream_for(ev), "pitch": 1.0, "from": 0.0, "length": 0.0}
+	var r: AudioStream = null
+	if ev.type == SE.Type.STEP:
+		match ev.faction:
+			SE.Faction.PREY:                                   # small light feet: dry leaves, pitched up
+				r = real("leaves01.ogg" if _prng.randf() < 0.5 else "leaves02.ogg")
+				pb["pitch"] = _prng.randf_range(1.5, 1.9)
+			SE.Faction.PREDATOR:                               # heavy: packed mud, pitched far down
+				r = real("mud02.ogg")
+				pb["pitch"] = _prng.randf_range(0.5, 0.62)
+			_:                                                 # the tribe: bare feet on stone and packed earth
+				r = real("stone01.ogg" if _prng.randf() < 0.6 else "mud02.ogg")
+				pb["pitch"] = _prng.randf_range(0.92, 1.1)
+	elif ev.type == SE.Type.AMBIENT and ev.signature == SE.Signature.CRICKET:
+		r = real("crickets_1.mp3")
+		if r != null:
+			pb["from"] = _prng.randf_range(0.0, maxf(r.get_length() - 1.0, 0.0))
+			pb["length"] = _prng.randf_range(0.5, 0.9)
+			pb["pitch"] = _prng.randf_range(0.95, 1.05)
+	if r != null:
+		pb["stream"] = r
+	return pb
 
 static func get_stream(key: String) -> AudioStreamWAV:
 	if _cache.has(key):
@@ -57,7 +98,7 @@ static func _tone(t: float, t0: float, f: float, decay: float) -> float:
 	return sin(TAU * f * (t - t0)) * exp(-(t - t0) * decay)
 
 static func _noise() -> float:
-	return randf() * 2.0 - 1.0
+	return _rng.randf() * 2.0 - 1.0
 
 static func _make(duration: float, fn: Callable) -> AudioStreamWAV:
 	var n := int(RATE * duration)
@@ -73,73 +114,274 @@ static func _make(duration: float, fn: Callable) -> AudioStreamWAV:
 	s.data = data
 	return s
 
+# ---- small DSP kit -----------------------------------------------------------------------------
+
+static func _arr(duration: float, fn: Callable) -> PackedFloat32Array:
+	var n := int(RATE * duration)
+	var a := PackedFloat32Array()
+	a.resize(n)
+	for i in n:
+		a[i] = fn.call(float(i) / RATE)
+	return a
+
+static func _lp(a: PackedFloat32Array, hz: float) -> PackedFloat32Array:
+	var k := 1.0 - exp(-TAU * hz / RATE)
+	var y := 0.0
+	for i in a.size():
+		y += k * (a[i] - y)
+		a[i] = y
+	return a
+
+static func _hp(a: PackedFloat32Array, hz: float) -> PackedFloat32Array:
+	var k := 1.0 - exp(-TAU * hz / RATE)
+	var y := 0.0
+	for i in a.size():
+		y += k * (a[i] - y)
+		a[i] = a[i] - y
+	return a
+
+static func _bp(a: PackedFloat32Array, lo: float, hi: float) -> PackedFloat32Array:
+	return _lp(_hp(a, lo), hi)
+
+static func _mul(a: PackedFloat32Array, fn: Callable) -> PackedFloat32Array:
+	for i in a.size():
+		a[i] *= fn.call(float(i) / RATE)
+	return a
+
+## Adds `b` (scaled by g) into `a` starting at time t0 (grows `a` when needed).
+static func _add(a: PackedFloat32Array, b: PackedFloat32Array, g: float = 1.0, t0: float = 0.0) -> PackedFloat32Array:
+	var o := int(t0 * RATE)
+	if a.size() < o + b.size():
+		a.resize(o + b.size())
+	for i in b.size():
+		a[o + i] += b[i] * g
+	return a
+
+## Noise through a band, shaped by a decay: the basis of steps, scrapes and impacts.
+static func _burst(duration: float, lo: float, hi: float, decay: float, attack: float = 0.002) -> PackedFloat32Array:
+	var a := _arr(duration, func(t): return _noise())
+	a = _bp(a, lo, hi)
+	return _mul(a, func(t): return minf(t / attack, 1.0) * exp(-t * decay))
+
+## A soft low thump (a body weight landing): a falling sine, no pitch to speak of.
+static func _thump(duration: float, f0: float, f1: float, decay: float) -> PackedFloat32Array:
+	var ph := 0.0
+	var a := _arr(duration, func(t):
+		var f: float = lerpf(f0, f1, minf(t / 0.04, 1.0))
+		ph += TAU * f / RATE
+		return sin(ph) * exp(-t * decay) * minf(t / 0.003, 1.0))
+	return a
+
+## Peak-normalise to `peak`, fade the edges (no clicks), 16-bit.
+static func _out(a: PackedFloat32Array, peak: float, lp_hz: float = 7500.0) -> AudioStreamWAV:
+	a = _lp(a, lp_hz)
+	var m := 0.0001
+	for v in a:
+		m = maxf(m, absf(v))
+	var n := a.size()
+	var fade := int(0.006 * RATE)
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		var g := peak / m
+		if i < fade:
+			g *= float(i) / fade
+		elif i > n - fade:
+			g *= float(n - i) / fade
+		data.encode_s16(i * 2, int(clampf(a[i] * g, -1.0, 1.0) * 30000.0))
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = RATE
+	s.stereo = false
+	s.data = data
+	return s
+
+## A voiced sound (a hoot, a growl): a few harmonics of a gliding fundamental, with vibrato and a breathy edge.
+static func _voice(duration: float, f0: float, f1: float, vib_hz: float, vib_depth: float, harm: Array, breath: float) -> PackedFloat32Array:
+	var ph := 0.0
+	var a := _arr(duration, func(t):
+		var f: float = lerpf(f0, f1, t / duration) * (1.0 + vib_depth * sin(TAU * vib_hz * t))
+		ph += TAU * f / RATE
+		var v := 0.0
+		for h in harm.size():
+			v += float(harm[h]) * sin(ph * float(h + 1))
+		return v + breath * _noise())
+	return a
+
 static func _build(key: String) -> AudioStreamWAV:
+	_rng.seed = hash(key)
 	match key:
+		# --- footsteps: soft pads, light patter, heavy thud ---
 		"tribe_step":
-			return _make(0.2, func(t): return 0.7 * (_tone(t, 0.0, 480.0, 70.0) + 0.8 * _tone(t, 0.09, 360.0, 70.0)))
+			var a := _burst(0.12, 150.0, 900.0, 55.0)
+			_add(a, _thump(0.1, 120.0, 70.0, 40.0), 0.9)
+			_add(a, _burst(0.1, 150.0, 800.0, 60.0), 0.7, 0.1)
+			_add(a, _thump(0.1, 110.0, 65.0, 45.0), 0.6, 0.1)
+			return _out(a, 0.45, 2200.0)
 		"prey_step":
-			return _make(0.12, func(t): return 0.5 * (_tone(t, 0.0, 3200.0, 150.0) + _tone(t, 0.03, 3600.0, 150.0) + _tone(t, 0.06, 3000.0, 150.0)))
+			var a := _burst(0.03, 1200.0, 3500.0, 160.0)
+			_add(a, _burst(0.03, 1000.0, 3200.0, 170.0), 0.8, 0.035)
+			_add(a, _burst(0.03, 1300.0, 3600.0, 170.0), 0.7, 0.07)
+			return _out(a, 0.3, 4500.0)
 		"predator_step":
-			return _make(0.4, func(t): return 0.9 * (sin(TAU * 55.0 * t) * exp(-t * 11.0)) + 0.3 * _noise() * exp(-t * 30.0))
+			var a := _thump(0.4, 75.0, 38.0, 9.0)
+			_add(a, _burst(0.25, 80.0, 500.0, 14.0), 0.7)
+			_add(a, _burst(0.08, 600.0, 2200.0, 55.0), 0.25)   # grit
+			return _out(a, 0.8, 1800.0)
 		"drag":
-			return _make(0.3, func(t): return 0.25 * _noise() * sin(PI * t / 0.3) + 0.3 * sin(TAU * 110.0 * t) * sin(PI * t / 0.3))
+			var a := _burst(0.3, 120.0, 1400.0, 3.0, 0.06)
+			_mul(a, func(t): return sin(PI * t / 0.3) * (0.75 + 0.25 * sin(TAU * 13.0 * t)))
+			return _out(a, 0.35, 2500.0)
 		"breath":
-			return _make(0.3, func(t): return 0.12 * _noise() * sin(PI * t / 0.3))
+			var a := _bp(_arr(0.4, func(t): return _noise()), 250.0, 1400.0)
+			_mul(a, func(t): return pow(sin(PI * t / 0.4), 2.0))
+			return _out(a, 0.2, 1800.0)
 		"prey_breath":
-			return _make(0.25, func(t): return 0.1 * _noise() * sin(PI * t / 0.25) * sin(TAU * 2500.0 * t))
+			var a := _bp(_arr(0.25, func(t): return _noise()), 1500.0, 4000.0)
+			_mul(a, func(t): return pow(sin(PI * t / 0.25), 2.0))
+			return _out(a, 0.12, 4500.0)
 		"predator_breath":
-			return _make(0.5, func(t): return 0.4 * (sin(TAU * 80.0 * t) + sin(TAU * 113.0 * t)) * 0.5 * sin(PI * t / 0.5) + 0.08 * _noise())
+			var a := _lp(_arr(0.7, func(t): return _noise()), 260.0)
+			_mul(a, func(t): return pow(sin(PI * t / 0.7), 1.5))
+			_add(a, _voice(0.7, 62.0, 55.0, 3.0, 0.02, [1.0, 0.4], 0.0), 0.35)
+			return _out(a, 0.5, 700.0)
 		"prey_feed":
-			return _make(0.25, func(t): return 0.5 * (_tone(t, 0.0, 2400.0, 200.0) + _tone(t, 0.05, 2600.0, 200.0) + _tone(t, 0.10, 2300.0, 200.0) + _tone(t, 0.17, 2500.0, 200.0)))
+			var a := PackedFloat32Array()
+			for k in 4:
+				_add(a, _burst(0.04, 500.0, 2400.0, 90.0), 0.8 - 0.1 * k, 0.0 + 0.055 * k + _rng.randf() * 0.01)
+			return _out(a, 0.3, 3000.0)
 		"prey_scrabble":
-			return _make(0.2, func(t): return 0.5 * _tone(fmod(t, 0.025), 0.0, 3400.0, 220.0))
+			var a := PackedFloat32Array()
+			for k in 7:
+				_add(a, _burst(0.02, 1800.0, 4500.0, 220.0), 0.7 + 0.3 * _rng.randf(), 0.026 * k)
+			return _out(a, 0.28, 5000.0)
 		"prey_chirp":
-			return _make(0.18, func(t): return 0.5 * sin(TAU * (900.0 * t + 0.5 * 3800.0 * t * t)) * sin(PI * t / 0.18))
+			var a := _voice(0.16, 1500.0, 2400.0, 28.0, 0.04, [1.0, 0.25], 0.03)
+			_mul(a, func(t): return pow(sin(PI * t / 0.16), 1.5))
+			return _out(a, 0.3, 4000.0)
+		# --- the player's own senses ---
 		"click":
-			# sonar ping with two fading echoes
-			return _make(0.9, func(t): return 0.7 * (_tone(t, 0.0, 1300.0, 9.0) + 0.4 * _tone(t, 0.22, 1300.0, 11.0) + 0.18 * _tone(t, 0.46, 1300.0, 13.0)))
+			# a tongue click in a cave: a dry knock, then a soft diffuse echo that darkens as it dies away
+			var a := _thump(0.05, 700.0, 260.0, 90.0)
+			_add(a, _burst(0.03, 800.0, 3000.0, 150.0), 0.5)
+			var tail := _burst(0.7, 250.0, 1500.0, 7.0, 0.05)
+			_add(a, tail, 0.22, 0.2)
+			return _out(a, 0.4, 3500.0)
 		"call":
-			# deep sonar sweep with a long tail
-			return _make(1.4, func(t): return 0.7 * sin(TAU * (260.0 * t + 0.5 * 900.0 * t * t)) * (sin(PI * minf(t, 0.5) / 0.5) if t < 0.5 else exp(-(t - 0.5) * 3.5)) * (1.0 if t < 0.5 else 0.6))
+			# the long pulse: a low breathy hoot that swells and fades into the cave
+			var a := _voice(1.3, 200.0, 150.0, 5.0, 0.012, [1.0, 0.45, 0.2], 0.06)
+			_mul(a, func(t): return minf(t / 0.25, 1.0) * exp(-maxf(t - 0.25, 0.0) * 2.6))
+			var tail := _burst(0.9, 150.0, 1000.0, 4.0, 0.1)
+			_add(a, tail, 0.18, 0.35)
+			return _out(a, 0.45, 2500.0)
 		"here":
-			return _make(0.3, func(t): return 0.6 * (_tone(t, 0.0, 600.0, 12.0) + _tone(t, 0.14, 800.0, 12.0)))
+			var a := _voice(0.14, 310.0, 330.0, 5.0, 0.01, [1.0, 0.4, 0.15], 0.04)
+			_mul(a, func(t): return pow(sin(PI * t / 0.14), 1.5))
+			_add(a, _mul(_voice(0.16, 380.0, 360.0, 5.0, 0.01, [1.0, 0.4, 0.15], 0.04), func(t): return pow(sin(PI * t / 0.16), 1.5)), 0.9, 0.15)
+			return _out(a, 0.4, 2500.0)
 		"danger":
-			return _make(0.35, func(t): return 0.6 * signf(sin(TAU * 700.0 * t)) * (1.0 if fmod(t, 0.11) < 0.06 else 0.0))
+			var a := PackedFloat32Array()
+			for k in 3:
+				var v := _voice(0.07, 420.0, 330.0, 0.0, 0.0, [1.0, 0.7, 0.5, 0.3], 0.25)
+				_mul(v, func(t): return minf(t / 0.008, 1.0) * exp(-t * 26.0))
+				_add(a, v, 1.0, 0.1 * k)
+			return _out(a, 0.5, 3000.0)
 		"distress":
-			return _make(0.5, func(t): return 0.5 * sin(TAU * 450.0 * t + 4.0 * sin(TAU * 7.0 * t)) * sin(PI * t / 0.5))
+			var a := _voice(0.5, 380.0, 330.0, 7.0, 0.07, [1.0, 0.35, 0.1], 0.04)
+			_mul(a, func(t): return pow(sin(PI * t / 0.5), 1.2))
+			return _out(a, 0.35, 2500.0)
 		"revive":
-			return _make(0.3, func(t): return 0.4 * (_tone(t, 0.0, 520.0, 14.0) + _tone(t, 0.12, 660.0, 14.0)))
+			var a := _voice(0.3, 330.0, 360.0, 4.0, 0.01, [1.0, 0.3], 0.02)
+			_mul(a, func(t): return pow(sin(PI * t / 0.3), 1.5))
+			_add(a, _mul(_voice(0.3, 440.0, 450.0, 4.0, 0.01, [1.0, 0.3], 0.02), func(t): return pow(sin(PI * t / 0.3), 1.5)), 0.7, 0.12)
+			return _out(a, 0.3, 2200.0)
 		"whoosh":
-			return _make(0.3, func(t): return 0.35 * _noise() * sin(PI * t / 0.3))
-		# Digging signatures (temporary): earth = muffled low scrape, sediment = loose granular grains,
-		# soft rock = sharp cracking impacts, failed strike = a hard ring with a thud.
-		"dig_earth":
-			return _make(0.35, func(t): return 0.5 * sin(PI * t / 0.35) * (sin(TAU * 85.0 * t) + 0.6 * sin(TAU * 130.0 * t)) + 0.1 * _noise() * sin(PI * t / 0.35))
-		"dig_sediment":
-			return _make(0.35, func(t): return 0.45 * _noise() * (1.0 if fmod(t * 38.0, 1.0) < 0.22 else 0.0) * (1.0 - t / 0.35))
-		"dig_rock":
-			return _make(0.28, func(t): return 0.6 * _noise() * exp(-t * 45.0) + 0.5 * _tone(t, 0.0, 1500.0, 55.0) + 0.45 * _noise() * exp(-(t - 0.09) * 60.0) * (1.0 if t > 0.09 else 0.0) + 0.3 * _tone(t, 0.09, 2100.0, 70.0))
-		"dig_fail":
-			return _make(0.45, func(t): return 0.55 * (_tone(t, 0.0, 2300.0, 11.0) + 0.7 * _tone(t, 0.0, 3150.0, 14.0)) + 0.6 * _tone(t, 0.0, 120.0, 25.0))
-		# Clinging (temporary): a fast scratchy rasp of claws on stone, two short strokes.
-		"cling":
-			return _make(0.3, func(t): return 0.5 * _noise() * (exp(-t * 28.0) + 0.8 * exp(-(t - 0.14) * 30.0) * (1.0 if t > 0.14 else 0.0)) * (0.55 + 0.45 * sin(TAU * 170.0 * t)) + 0.15 * _tone(t, 0.0, 2600.0, 40.0))
-		# Gliding (temporary): soft rushing air, a slow swell.
-		"glide":
-			return _make(0.5, func(t): return 0.28 * _noise() * sin(PI * t / 0.5) * (0.6 + 0.4 * sin(TAU * 9.0 * t)))
+			var a := _bp(_arr(0.35, func(t): return _noise()), 300.0, 2200.0)
+			_mul(a, func(t): return pow(sin(PI * t / 0.35), 1.3))
+			return _out(a, 0.35, 3000.0)
 		"whoosh_short":
-			return _make(0.15, func(t): return 0.3 * _noise() * sin(PI * t / 0.15))
+			var a := _bp(_arr(0.16, func(t): return _noise()), 400.0, 2500.0)
+			_mul(a, func(t): return pow(sin(PI * t / 0.16), 1.3))
+			return _out(a, 0.28, 3000.0)
+		# --- digging: earth = muffled low scrape, sediment = loose grains, soft rock = cracks, failed strike = dull hard knock ---
+		"dig_earth":
+			var a := _burst(0.35, 60.0, 520.0, 3.0, 0.05)
+			_mul(a, func(t): return 0.65 + 0.35 * sin(TAU * 9.0 * t))
+			_add(a, _thump(0.2, 90.0, 60.0, 18.0), 0.5)
+			return _out(a, 0.45, 900.0)
+		"dig_sediment":
+			var a := PackedFloat32Array()
+			for k in 14:
+				_add(a, _burst(0.02, 900.0, 3800.0, 190.0), 0.4 + 0.6 * _rng.randf(), _rng.randf() * 0.3)
+			return _out(a, 0.4, 4500.0)
+		"dig_rock":
+			var a := _burst(0.12, 500.0, 3500.0, 40.0)
+			_add(a, _thump(0.08, 260.0, 140.0, 45.0), 0.5)
+			_add(a, _burst(0.1, 700.0, 4000.0, 55.0), 0.7, 0.1)
+			_add(a, _burst(0.06, 900.0, 4500.0, 80.0), 0.45, 0.19)
+			return _out(a, 0.6, 5000.0)
+		"dig_fail":
+			var a := _burst(0.3, 2000.0, 4600.0, 16.0)
+			_add(a, _thump(0.12, 260.0, 140.0, 40.0), 0.25)
+			_add(a, _voice(0.22, 1900.0, 1800.0, 0.0, 0.0, [1.0, 0.3], 0.0), 0.12)   # a short hard tick with a faint ring
+			return _out(a, 0.6, 6000.0)
+		# --- clinging and gliding ---
+		"cling":
+			var a := _burst(0.12, 700.0, 4000.0, 26.0, 0.004)
+			_mul(a, func(t): return 0.6 + 0.4 * sin(TAU * 90.0 * t))
+			var b := _burst(0.1, 700.0, 4000.0, 30.0, 0.004)
+			_add(a, b, 0.8, 0.15)
+			return _out(a, 0.35, 4500.0)
+		"glide":
+			var a := _bp(_arr(0.5, func(t): return _noise()), 200.0, 1800.0)
+			_mul(a, func(t): return pow(sin(PI * t / 0.5), 1.4) * (0.7 + 0.3 * sin(TAU * 6.0 * t)))
+			return _out(a, 0.2, 2200.0)
+		# --- the predator ---
 		"predator_sniff":
-			return _make(0.4, func(t): return 0.3 * _noise() * (1.0 if fmod(t, 0.2) < 0.1 else 0.0) * sin(PI * fmod(t, 0.2) / 0.1))
+			var a := PackedFloat32Array()
+			for k in 2:
+				var b := _bp(_arr(0.12, func(t): return _noise()), 500.0, 2800.0)
+				_mul(b, func(t): return pow(sin(PI * t / 0.12), 1.5))
+				_add(a, b, 1.0, 0.2 * k)
+			return _out(a, 0.3, 3200.0)
 		"predator_plant":
-			return _make(0.25, func(t): return 0.8 * sin(TAU * 45.0 * t) * exp(-t * 9.0) + 0.2 * _noise() * exp(-t * 20.0))
+			var a := _thump(0.3, 70.0, 36.0, 10.0)
+			_add(a, _burst(0.1, 100.0, 900.0, 28.0), 0.4)
+			return _out(a, 0.8, 1500.0)
 		"predator_growl":
-			return _make(0.7, func(t): return 0.6 * (sin(TAU * 85.0 * t + 3.0 * sin(TAU * 14.0 * t)) + 0.5 * sin(TAU * 170.0 * t)) * 0.6 * sin(PI * t / 0.7))
+			var a := _voice(0.8, 78.0, 66.0, 24.0, 0.05, [1.0, 0.8, 0.5, 0.35, 0.2], 0.18)
+			_mul(a, func(t): return pow(sin(PI * t / 0.8), 1.2) * (0.75 + 0.25 * sin(TAU * 26.0 * t)))
+			return _out(a, 0.6, 1600.0)
+		# --- the world ---
 		"drip":
-			return _make(0.25, func(t): return 0.6 * _tone(t, 0.0, 1400.0, 50.0) + 0.2 * _tone(t, 0.0, 2100.0, 70.0))
+			# a water drop: a quick rising bloop, then a faint wet echo
+			var ph := 0.0
+			var a := _arr(0.35, func(t):
+				var f: float = 650.0 + 1500.0 * minf(t / 0.05, 1.0) if t < 0.05 else 2150.0
+				ph += TAU * f / RATE
+				return sin(ph) * exp(-t * 45.0) * minf(t / 0.002, 1.0))
+			_add(a, _burst(0.3, 300.0, 1600.0, 9.0, 0.03), 0.08, 0.18)
+			return _out(a, 0.35, 3500.0)
+		"cricket":
+			# a cricket's song: three soft pulses of a ~4.4 kHz buzz, each shaped like a tiny tent
+			var a := PackedFloat32Array()
+			for k in 3:
+				var ph2 := 0.0
+				var p := _arr(0.07, func(t):
+					ph2 += TAU * (4400.0 + 60.0 * sin(TAU * 31.0 * t)) / RATE
+					return (sin(ph2) + 0.25 * sin(ph2 * 2.0) + 0.08 * _noise()) * pow(sin(PI * t / 0.07), 1.6))
+				_add(a, p, 1.0, 0.09 * k)
+			return _out(a, 0.28, 6500.0)
 		"stream":
-			return _make(0.5, func(t): return 0.15 * _noise())
+			var a := _bp(_arr(1.0, func(t): return _noise()), 300.0, 2500.0)
+			_mul(a, func(t): return 0.7 + 0.3 * sin(TAU * 3.0 * t) * sin(TAU * 1.3 * t))
+			return _out(a, 0.2, 3000.0)
 		"rumble":
-			return _make(0.4, func(t): return 0.7 * sin(TAU * 40.0 * t) * sin(PI * t / 0.4) + 0.1 * _noise() * sin(PI * t / 0.4))
+			var a := _lp(_arr(0.4, func(t): return _noise()), 110.0)
+			_add(a, _voice(0.4, 40.0, 36.0, 0.0, 0.0, [1.0], 0.0), 0.8)
+			_mul(a, func(t): return sin(PI * t / 0.4))
+			return _out(a, 0.7, 300.0)
 		_:  # beacon hum (test exit)
-			return _make(0.5, func(t): return 0.3 * (sin(TAU * 220.0 * t) + 0.5 * sin(TAU * 330.0 * t)) * sin(PI * t / 0.5))
+			var a := _voice(0.5, 220.0, 220.0, 0.0, 0.0, [1.0, 0.4, 0.15], 0.0)
+			_mul(a, func(t): return pow(sin(PI * t / 0.5), 1.4))
+			return _out(a, 0.22, 1500.0)

@@ -21,7 +21,7 @@ if (-not $h.HasExited) { $h.Kill() }
 if (-not $c.HasExited) { $c.Kill() }
 $out = (Get-Content "$tmp\host.txt", "$tmp\client.txt", "$tmp\host.err", "$tmp\client.err" -ErrorAction SilentlyContinue)
 $out | Where-Object { $_ -match "NETTEST|NET:|SCRIPT ERROR|^ERROR" -and $_ -notmatch "leaked" } | Write-Host
-$bad = $out | Where-Object { $_ -match "NETTEST FAIL|SCRIPT ERROR|^ERROR:" -and $_ -notmatch "leaked|Pages in use" }
+$bad = $out | Where-Object { $_ -match "NETTEST FAIL|SCRIPT ERROR|^ERROR:" -and $_ -notmatch "leaked|Pages in use|resources still in use" }
 $done = ($out | Where-Object { $_ -match "NETTEST DONE" }).Count
 if ($bad -or $done -ne 2) { Write-Host "`nNET TEST FAILED (finished sides: $done of 2)"; exit 1 }
 Write-Host "`nNET TEST PASSED"

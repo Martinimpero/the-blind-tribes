@@ -44,12 +44,13 @@ func _physics_process(delta: float) -> void:
 			ok(_key("click") == KEY_Q, "Q = short sonar click")
 			ok(_key("call") == KEY_E, "E = long sonar pulse")
 			ok(_mouse("melee") == MOUSE_BUTTON_LEFT, "left mouse = melee")
-			ok(_mouse("pounce") == MOUSE_BUTTON_RIGHT, "right mouse = lunge")
-			ok(_key("dig") == KEY_R, "R = dig")
+			ok(_mouse("dig") == MOUSE_BUTTON_RIGHT, "right mouse (hold) = dig")
+			ok(not InputMap.has_action("pounce") and not InputMap.has_action("cling") and not InputMap.has_action("glide"), "no separate lunge, cling or glide keys")
+			ok(_key("jump") == KEY_SPACE, "Space = jump (also cling, let go, glide)")
 			ok(_key("interact") == KEY_F, "F = interact")
-			ok(_key("dodge") == KEY_SPACE, "Space = dodge")
+			ok(_key("dodge") == KEY_ALT, "Alt = dodge")
 			ok(_key("tribe_here") == KEY_Z and _key("tribe_danger") == KEY_X, "Z / X tribe calls kept")
-			ok(_key("click") != _key("dodge") and _key("interact") != _key("dig"), "no two actions share a key")
+			ok(_key("jump") != _key("dodge") and _key("click") != _key("jump"), "no two actions share a key")
 			# melee against the wall: face the rock, strike, no edit may result
 			pl.test_drive = true
 			pl.global_position = cave.get_node("deposit").global_position + Vector3(0, 0.05, 0)

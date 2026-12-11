@@ -45,13 +45,11 @@ Add `-Latency 100` to both to simulate a slow connection. The host's port is 246
 | C | Crawl on or off (needed for tunnels and crevices) |
 | Q | Short sonar click |
 | E | Long sonar pulse: longer and louder |
-| Left mouse | Melee: a short claw strike at what is right in front of you |
-| Right mouse | Lunge (3 m; your whole body hurts what it touches) |
-| R (hold) | Dig into earth, sediment and soft rock where you look (generated cave only). Hard rock cannot be dug. Each material sounds different (dull earth scrape, grainy sediment, sharp rock cracks) and shakes the ground a different distance; holding R on hard rock is a failed strike: a loud ring, no hole |
-| V (toggle) | Cling to the nearest rock surface within about 1 m (generated cave only) and walk along it: walls and the ceiling included. Look and move as normal; the world turns with you. Press V again, or walk off the end of the surface, to let go and fall (provisional: first version, no sounds yet) |
-| G (hold, in the air) | Glide: slows the fall and carries you forward in the direction you face. No lift, so you only lose height; look down to dive faster, look up to float longer, S brakes. Does nothing on the floor. Heard as a faint wind (provisional) |
+| Left mouse | Melee: a short claw strike at what is right in front of you. **While running (Shift + moving) it is a lunge** (3 m; your whole body hurts what it touches) |
+| Right mouse (hold) | Dig into earth, sediment and soft rock where you look (generated cave only). Hard rock cannot be dug. Each material sounds different (dull earth scrape, grainy sediment, sharp rock cracks) and shakes the ground a different distance; holding it on hard rock is a failed strike: a loud knock, no hole |
+| Space | Jump (about 0.9 m). **Space again in the air next to a wall or ceiling: cling** to the nearest surface and walk along it (generated cave only; the world turns with you). **Space while clinging: let go** (no jump). **Hold Space while falling: glide**: slows the fall and carries you forward where you face; no lift, so you only lose height; look down to dive faster, look up to float longer, S brakes. Heard as a faint wind or claw scrapes (provisional) |
 | F | Pick up or drop food. Hold to push food (while crawling) or to revive a teammate |
-| Space | Dodge |
+| Alt | Dodge |
 | Z / X | Tribe call "here" / "danger" |
 | Esc | Menu (resume, audio, leave) |
 | F4 | Audio sliders |
