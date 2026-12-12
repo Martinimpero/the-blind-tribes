@@ -22,6 +22,11 @@ var bot_mode: bool = false   # a bot plays this peer's player, open-ended (play_
 var demo_level: bool = false   # the dev demo level (menu): every cave style, outlined, no creatures
 var terrain_seed: int = -1   # >= 0: play in a generated terrain cave (--terrain[=SEED]); both peers must match
 var sim_mode: bool = false   # bots play a whole session (scripts/sim_bot.gd)
+var round_flag: bool = false   # --round: play the hide-and-seek round (also on whenever a game is started from the menu)
+
+## The hide-and-seek round is the game. The old food-run session only survives for the scripted tests, which start scenes directly.
+func is_round() -> bool:
+	return (from_menu or round_flag) and not demo_level and not sim_mode and not test_mode
 
 ## Simulated round-trip latency in ms. Every outgoing message waits half of it (see `later`).
 var simulated_latency_ms: int = 0
@@ -84,6 +89,8 @@ func _ready() -> void:
 			terrain_seed = 1
 		elif a.begins_with("--terrain="):
 			terrain_seed = int(a.trim_prefix("--terrain="))
+		elif a == "--round":
+			round_flag = true
 		elif a == "--net-test":
 			test_mode = true
 	if host:

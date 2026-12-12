@@ -58,6 +58,12 @@ func take_hit(_source: Node) -> void:
 	else:
 		_injure()
 
+## Round mode: one catch is final (the hunter's hit counts as a capture).
+func catch_now() -> void:
+	if state != State.DEAD:
+		player.hits = maxi(player.hits, 1)
+		_die()
+
 func _injure() -> void:
 	state = State.INJURED
 	player.injured = true

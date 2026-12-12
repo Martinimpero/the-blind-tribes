@@ -22,6 +22,7 @@ const PreyBrain = preload("res://scripts/prey_brain.gd")
 const PredatorBrain = preload("res://scripts/predator_brain.gd")
 const StartChamber = preload("res://scripts/start_chamber.gd")
 const SessionUI = preload("res://scripts/session_ui.gd")
+const RoundManager = preload("res://scripts/round_manager.gd")
 
 var _cave: Node3D
 
@@ -108,10 +109,17 @@ func _ready() -> void:
 	dbg.env = env
 	add_child(dbg)
 
-	var chamber: CanvasLayer = StartChamber.new()
-	chamber.player = player
-	chamber.cave = cave
-	add_child(chamber)
+	var chamber: CanvasLayer
+	if NetSession.is_round():
+		chamber = RoundManager.new()      # the hide-and-seek round replaces the food session
+		chamber.name = "RoundManager"
+		chamber.cave = cave
+		add_child(chamber)
+	else:
+		chamber = StartChamber.new()
+		chamber.player = player
+		chamber.cave = cave
+		add_child(chamber)
 
 	var ui: CanvasLayer = SessionUI.new()
 	ui.chamber = chamber
@@ -189,6 +197,13 @@ func spawn_second_player() -> void:
 func _spawn_test_emitters(cave: Node3D) -> void:
 	if not cave.SIMPLE_MAP:
 		_spawn_predator(cave)
+	if NetSession.is_round():
+		# Round mode: the predator is the hunter. No prey to hunt for food, no burrower yet; crickets and the water
+		# stay as ambient noise that the hunter has to sort out.
+		if not cave.SIMPLE_MAP and NetSession.mode != "client" and OS.get_environment("BT_NO_CRICKETS") == "":
+			_spawn_crickets(cave)
+		_spawn_ambient(cave)
+		return
 	# Prey: three live individuals (Spec H). The static yellow dummy exists only in the
 	# simple test map, where it makes room for a live hunt plus a guaranteed target.
 	for i in (2 if cave.SIMPLE_MAP else 3):

@@ -50,6 +50,7 @@ var _attack_pause: float = 0.0
 var _lunge_ready_at: float = 0.0
 var _blocked_t: float = 0.0           # time stuck outside a chamber target it cannot enter
 var _chamber_ignore_until: float = -1.0
+var frozen: bool = false              # round mode: held back during the hiding period (hears nothing, does not move)
 
 func _ready() -> void:
 	entity_id = SensoryBus.register_entity(self)
@@ -70,6 +71,8 @@ func dev_label() -> String:
 ## A stone landing somewhere (M9): it walks over to look. It is a lure only: no suspicion, and a predator already
 ## hunting or attacking a player is not drawn away.
 func _on_stone(ev) -> void:
+	if frozen:
+		return
 	if state == S.HUNT or state == S.ATTACK:
 		return
 	if _t < _chamber_ignore_until and cave.in_start_chamber(ev.origin):
@@ -88,6 +91,8 @@ func _on_stone(ev) -> void:
 		_enter(S.INVESTIGATE)
 
 func _on_event(ev) -> void:
+	if frozen:
+		return
 	if multiplayer.is_server() and ev.type == SE.Type.STONE:
 		_on_stone(ev)
 		return
@@ -182,7 +187,7 @@ func _enter(next: int) -> void:
 				target = global_position
 
 func _physics_process(delta: float) -> void:
-	if not multiplayer.is_server():
+	if not multiplayer.is_server() or frozen:
 		return
 	_t += delta
 	_state_t += delta

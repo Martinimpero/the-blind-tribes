@@ -145,10 +145,14 @@ func _show_end() -> void:
 	_ended = true
 	_pause_root.visible = false
 	get_tree().paused = false
-	_end_title.text = "SESSION WON" if chamber.won else "SESSION LOST"
-	var m := int(_elapsed) / 60
-	var s := int(_elapsed) % 60
-	_end_stats.text = "Time %d:%02d      Food %d / %d" % [m, s, chamber.count, chamber.T.session_goal_food]
+	if chamber.get("is_round") == true:
+		_end_title.text = chamber.result_title
+		_end_stats.text = chamber.result_stats
+	else:
+		_end_title.text = "SESSION WON" if chamber.won else "SESSION LOST"
+		var m := int(_elapsed) / 60
+		var s := int(_elapsed) % 60
+		_end_stats.text = "Time %d:%02d      Food %d / %d" % [m, s, chamber.count, chamber.T.session_goal_food]
 	for c in _end_buttons.get_children():
 		c.queue_free()
 	if multiplayer.is_server():
