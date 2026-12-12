@@ -23,6 +23,17 @@ func _physics_process(delta: float) -> void:
 	if cave != null and cave.has_method("water_depth_at"):
 		depth = cave.water_depth_at(player.global_position)
 	var wet: bool = depth > T.wade_depth and not clinging and not (player.gliding or player.net_gliding)
+	if player.role == "hunter":
+		# The hunter is big and heavy: it sounds like the predator, not like a tribe member.
+		if player.held:
+			return
+		if player.is_moving and depth > T.wade_depth:
+			_tick("predator_wade", delta, 1.0)
+		elif player.is_moving:
+			_tick("predator_run" if player.current_mode == "run" else "predator_walk", delta, 0.5 if player.current_mode == "creep" else 1.0)
+		else:
+			_tick("predator_breath", delta, 1.0)
+		return
 	if wet and not _was_wet:
 		SensoryBus.emit_preset("player_splash", player.global_position, player.entity_id, mult)   # stepping into the water
 	_was_wet = wet

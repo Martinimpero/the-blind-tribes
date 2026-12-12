@@ -35,8 +35,8 @@ func _ensure_occluded_bus() -> void:
 	AudioServer.add_bus_effect(idx, lp)
 
 func _on_event(ev) -> void:
-	if player == null:
-		return
+	if player == null or player.held:
+		return      # a hunter held back during the hiding period hears nothing
 	if ev.is_pulse() and player.entity_id in ev.reveal_receivers and renderer != null:
 		renderer.add_pulse(ev)
 	if ev.source_id == player.entity_id:

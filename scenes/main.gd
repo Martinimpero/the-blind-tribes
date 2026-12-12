@@ -195,8 +195,9 @@ func spawn_second_player() -> void:
 		print("NET: player 2 joined")
 
 func _spawn_test_emitters(cave: Node3D) -> void:
-	if not cave.SIMPLE_MAP:
-		_spawn_predator(cave)
+	var human_hunter: bool = NetSession.is_round() and (NetSession.has_remote_peer() or NetSession.mode == "client")
+	if not cave.SIMPLE_MAP and not human_hunter:
+		_spawn_predator(cave)          # round mode with two players: the host is the hunter instead of the AI
 	if NetSession.is_round():
 		# Round mode: the predator is the hunter. No prey to hunt for food, no burrower yet; crickets and the water
 		# stay as ambient noise that the hunter has to sort out.

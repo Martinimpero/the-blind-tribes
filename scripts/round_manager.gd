@@ -5,7 +5,9 @@ extends CanvasLayer
 ## the state a few times a second. Solo play is a host with no client.
 ## All numbers are PROVISIONAL starting hypotheses, to be tuned in prototypes.
 ##
-## For now every human player is a hider and the AI predator is the hunter. A catch is one predator hit.
+## Alone, the human is a hider and the AI predator is the hunter (a catch is one predator hit). With a second player,
+## that player is a hider and the host is the HUNTER (a human hunter replaces the AI predator; a catch is a touch).
+## Role rotation between rounds is later work. The hunter is the host for now, because the host validates catches.
 ## Hiding in the start chamber (a room the hunter cannot enter) is not allowed: after nest_grace_s the hider counts as caught.
 
 enum S { HIDING, HUNT, ENDED }
@@ -62,17 +64,57 @@ func state_name() -> String:
 func _hunter() -> Node:
 	return get_tree().get_first_node_in_group("predator")
 
+## The human hunter, if there is one.
+func _hunter_player() -> Node:
+	for p in get_tree().get_nodes_in_group("players"):
+		if p.role == "hunter":
+			return p
+	return null
+
+func _hiders(players: Array) -> Array:
+	return players.filter(func(p: Node) -> bool: return p.role != "hunter")
+
 func _alive(players: Array) -> Array:
 	return players.filter(func(p: Node) -> bool: return not p.dead)
+
+## Hold the hunter (AI or human) back, or release it.
+func _hold(on: bool) -> void:
+	var ai := _hunter()
+	if ai != null:
+		ai.frozen = on
+	var hp := _hunter_player()
+	if hp != null:
+		hp.held = on
+
+func _apply_roles(hunter_id: int) -> void:
+	for p in get_tree().get_nodes_in_group("players"):
+		p.set_role("hunter" if p.entity_id == hunter_id else "hider")
+
+@rpc("authority", "call_remote", "reliable")
+func _rm_roles(hunter_id: int) -> void:
+	_apply_roles(hunter_id)
 
 func _begin(players: Array) -> void:
 	_started = true
 	state = S.HIDING
 	t_left = hide_s
-	total = players.size()
-	var hunter := _hunter()
-	if hunter != null:
-		hunter.frozen = true
+	if players.size() >= 2:
+		_apply_roles(1)                       # a human hunter: the host
+		if NetSession.has_remote_peer():
+			_rm_roles.rpc(1)
+	var hiders := _hiders(players)
+	total = hiders.size()
+	_hold(true)
+	var hunter: Node = _hunter()
+	var hunter_pos := Vector3.ZERO
+	var hp := _hunter_player()
+	if hp != null:
+		var wps: Array = cave.marker_positions("predator_waypoint") if cave != null and cave.has_method("marker_positions") else []
+		if not wps.is_empty():
+			hp.global_position = (wps[0] as Vector3) + Vector3.UP * 0.05
+		hunter_pos = hp.global_position
+	elif hunter != null:
+		hunter_pos = hunter.global_position
 	# Hiders start in different places far from the hunter and outside the nest (the start chamber).
 	var spots: Array = []
 	if cave != null and cave.has_method("marker_positions"):
@@ -81,7 +123,7 @@ func _begin(players: Array) -> void:
 				spots.append(p)
 	if spots.is_empty():
 		return
-	var from: Vector3 = hunter.global_position if hunter != null else Vector3.ZERO
+	var from: Vector3 = hunter_pos
 	spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(from) > b.distance_to(from))
 	var chosen: Array = []
 	for s in spots:
@@ -91,12 +133,12 @@ func _begin(players: Array) -> void:
 				apart = false
 		if apart:
 			chosen.append(s)
-		if chosen.size() >= players.size():
+		if chosen.size() >= hiders.size():
 			break
-	players.sort_custom(func(a: Node, b: Node) -> bool: return a.entity_id < b.entity_id)
-	for i in players.size():
+	hiders.sort_custom(func(a: Node, b: Node) -> bool: return a.entity_id < b.entity_id)
+	for i in hiders.size():
 		var pos: Vector3 = chosen[i % chosen.size()]
-		var p: Node = players[i]
+		var p: Node = hiders[i]
 		p.global_position = pos + Vector3.UP * 0.05
 		p.velocity = Vector3.ZERO
 		if p.entity_id == 2 and NetSession.has_remote_peer():
@@ -120,7 +162,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_elapsed += delta
 	t_left -= delta
-	for p in players:
+	var hiders := _hiders(players)
+	for p in hiders:
 		if p.dead:
 			continue
 		if p.hits > 0 or p.downed:
@@ -132,16 +175,14 @@ func _physics_process(delta: float) -> void:
 				p.health.catch_now()
 		else:
 			_nest[p] = 0.0
-	var alive := _alive(players)
-	caught = players.size() - alive.size()
-	total = players.size()
+	var alive := _alive(hiders)
+	caught = hiders.size() - alive.size()
+	total = hiders.size()
 	if state == S.HIDING:
 		if t_left <= 0.0:
 			state = S.HUNT
 			t_left = hunt_s
-			var hunter := _hunter()
-			if hunter != null:
-				hunter.frozen = false
+			_hold(false)
 	elif alive.is_empty():
 		_end(true)
 	elif t_left <= 0.0:
@@ -190,3 +231,7 @@ func _process(_delta: float) -> void:
 		_warn.text = "Leave the nest: hiding here counts as caught"
 	if me != null and me.dead and state != S.ENDED:
 		_warn.text = "You were caught. The round goes on without you."
+	if me != null:
+		_role.text = "You are the HUNTER" if me.role == "hunter" else "You are a HIDER"
+		if me.role == "hunter" and state == S.HIDING:
+			_top.text = "HIDING PERIOD  %d s      you are held back and cannot hear: the hunt starts soon" % secs

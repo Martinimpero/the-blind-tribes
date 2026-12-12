@@ -97,9 +97,32 @@ var _curr_up: Vector3 = Vector3.UP
 var _was_held: bool = false
 var _test_prev: bool = false
 
-## Cannot move, pounce or interact: downed or dead.
+## Round mode (stage 2): 'hider' (a tribe creature) or 'hunter' (big, fast, strong ground sense, catches hiders by touch).
+## All provisional hypotheses to be tuned in prototypes.
+const HUNTER_SPEED_MULT := 1.2
+const HUNTER_GROUND_MULT := 1.6
+const HUNTER_CATCH_REACH := 1.4
+var role: String = "hider"
+var held: bool = false           # the hunter is held back during the hiding period: cannot move, act or hear
+
+func is_hunter() -> bool:
+	return role == "hunter"
+
+func set_role(r: String) -> void:
+	role = r
+	if r == "hunter":
+		faction = SE.Faction.PREDATOR
+		size_class = SE.Size.L
+		signature = SE.Signature.LARGE_HEAVY
+		crawling = false
+	else:
+		faction = SE.Faction.TRIBE
+		size_class = SE.Size.M
+		signature = SE.Signature.TRIBE_RHYTHM
+
+## Cannot move, pounce or interact: downed, dead or held back.
 var incapacitated: bool:
-	get: return downed or dead
+	get: return downed or dead or held
 
 var _pitch: float = 0.0
 var _cam_y: float = 0.0
@@ -270,8 +293,11 @@ func _process(delta: float) -> void:
 func get_ear_position() -> Vector3:
 	return camera.global_position
 
-## Sensitivity of the ground sense right now (Spec D). Stillness is the amplifier.
+## Sensitivity of the ground sense right now (Spec D). Stillness is the amplifier. The hunter feels the ground more.
 func get_k_ground() -> float:
+	return _k_ground_base() * (HUNTER_GROUND_MULT if role == "hunter" else 1.0)
+
+func _k_ground_base() -> float:
 	if downed:
 		return T.k_ground_downed
 	if is_moving:
@@ -728,6 +754,9 @@ func _handle_actions(input_dir: Vector2, wish: Vector3, forward: Vector3) -> voi
 func _check_melee_hit(forward: Vector3) -> void:
 	if not multiplayer.is_server():
 		return
+	if role == "hunter":
+		_hunter_catch(global_position, global_position + forward.normalized() * HUNTER_CATCH_REACH)
+		return
 	var f := Vector2(forward.x, forward.z).normalized()
 	for p in get_tree().get_nodes_in_group("prey"):
 		if not p.has_method("on_pounced"):
@@ -739,9 +768,26 @@ func _check_melee_hit(forward: Vector3) -> void:
 			p.on_pounced(self)
 			return
 
+## The hunter's catch: any living hider within reach of the swept segment is caught (host decides).
+func _hunter_catch(from: Vector3, to: Vector3) -> void:
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(to.x, to.z)
+	var seg := b - a
+	var len2 := seg.length_squared()
+	for p in get_tree().get_nodes_in_group("players"):
+		if p == self or p.dead or p.role == "hunter":
+			continue
+		var q := Vector2(p.global_position.x, p.global_position.z) - a
+		var t := clampf(q.dot(seg) / len2, 0.0, 1.0) if len2 > 0.0001 else 0.0
+		if (q - seg * t).length() <= HUNTER_CATCH_REACH * 0.6 and absf(p.global_position.y - global_position.y) < 2.0:
+			p.health.catch_now()
+
 func _check_pounce_hit(from: Vector3) -> void:
 	if not multiplayer.is_server():
 		return  # the host decides what a pounce hits
+	if role == "hunter":
+		_hunter_catch(from, global_position)
+		return
 	var seg := Vector2(global_position.x - from.x, global_position.z - from.z)
 	var len2 := seg.length_squared()
 	for p in get_tree().get_nodes_in_group("prey"):
@@ -828,6 +874,9 @@ func release_food() -> void:
 	carrying = false
 
 func _update_crawl(captured: bool) -> void:
+	if role == "hunter":
+		crawling = false        # too big for crawlspaces
+		return
 	if test_drive:
 		if test_crawl and not crawling and not carrying:
 			crawling = true
@@ -900,6 +949,8 @@ func _mode_speed() -> float:
 		"run": s = T.carry_run_speed if carrying else T.speed_run
 		"crawl": s = T.speed_crawl
 		_: s = T.carry_walk_speed if carrying else T.speed_walk
+	if role == "hunter":
+		s *= HUNTER_SPEED_MULT
 	if injured:
 		s *= T.injured_speed_mult
 	if pushing:

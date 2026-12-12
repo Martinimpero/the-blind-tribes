@@ -203,9 +203,9 @@ func _build_pulse(ent: Node3D, id: int, click: bool) -> RefCounted:
 	var ev = SE.new()
 	var preset := "click" if click else "call"
 	ev.type = SE.Type.CLICK if click else SE.Type.CALL
-	ev.faction = SE.Faction.TRIBE
-	ev.signature = SE.Signature.TRIBE_RHYTHM
-	ev.size_class = SE.Size.M
+	ev.faction = ent.get("faction") if ent.get("faction") != null else SE.Faction.TRIBE      # a hunter's pulse is not a tribe pulse
+	ev.signature = ent.get("signature") if ent.get("signature") != null else SE.Signature.TRIBE_RHYTHM
+	ev.size_class = ent.get("size_class") if ent.get("size_class") != null else SE.Size.M
 	ev.source_id = id
 	ev.air_radius = (T.radii[preset] as Vector2).x
 	ev.exact_position = true
@@ -224,10 +224,12 @@ func _build_pulse(ent: Node3D, id: int, click: bool) -> RefCounted:
 		var d := origin.distance_to(e.global_position)
 		if d > ev.reveal_radius:
 			continue
-		if e.get("faction") == SE.Faction.TRIBE:
-			ev.reveal_receivers.append(eid)
+		if e.get("faction") == ev.faction:
+			ev.reveal_receivers.append(eid)      # a pulse shows its surroundings to its own kind only
 		if e.get("faction") == SE.Faction.WORLD:
 			continue
+		if NetSession.is_round():
+			continue      # hide-and-seek: no creature markers from a pulse, nobody gets a radar
 		if Propagation.has_los(origin, e.global_position + Vector3.UP * 0.3):
 			ev.revealed.append({
 				"id": eid,
