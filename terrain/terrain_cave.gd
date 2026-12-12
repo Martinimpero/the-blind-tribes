@@ -163,6 +163,18 @@ func _build_pool_surfaces() -> void:
 		add_child(mi)
 		mi.position = Vector3(p["pos"].x, p["surface"], p["pos"].z)
 
+## Radius where the floor of the basin crosses the water surface: the visible edge of the water.
+func waterline_radius(pl: Dictionary) -> float:
+	var frac := clampf(2.0 * (-float(pl["surface"])) / float(pl["depth"]) - 1.0, -1.0, 1.0)
+	return float(pl["r"]) * acos(frac) / PI
+
+## True when the point is over a pool (creatures walk at y = 0, so this goes by the floor plan only).
+func in_pool(p: Vector3) -> bool:
+	for pl in pools:
+		if Vector2(p.x - pl["pos"].x, p.z - pl["pos"].z).length() < waterline_radius(pl):
+			return true
+	return false
+
 ## Depth of the water over a point's feet (0 on dry ground).
 func water_depth_at(p: Vector3) -> float:
 	for pl in pools:
@@ -266,6 +278,8 @@ func _ready() -> void:
 		terrain.work_sum[k] = 0.0       # the initial full build does not count as dig work
 	nav = TerrainNav.new()
 	add_child(nav)
+	for pl in pools:
+		nav.water.append({"c": Vector2(pl["pos"].x, pl["pos"].z), "r": waterline_radius(pl), "y": 2.0 + float(pl["surface"])})
 	nav.setup(terrain)
 	acoustics = TerrainAcoustics.new()
 	add_child(acoustics)

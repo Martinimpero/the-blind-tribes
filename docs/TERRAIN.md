@@ -210,8 +210,7 @@ Grotto pools. `TerrainCave._build_pools()` runs after the generator, from the se
 pools and the generator's own output is unchanged). `pool_count` (2) ordinary rooms, never the start, a refuge, the den
 or the exit room, each get a small side chamber (radius 3 m, a 2 m wide tunnel from the room, kept clear of every other
 room, tunnel and niche), and the chamber floor is dug into a smooth basin (depth `pool_depth` 1 m, radius 55% of the
-chamber). A dark water disc sits at world y `pool_surface` (-0.15 m). The lowered floor is closed to the creatures'
-path-finding by itself, and the chamber is a dead end, so nothing they need is under water.
+chamber). A dark water disc sits at world y `pool_surface` (-0.15 m). The chamber is a dead end, so nothing the creatures need is under water.
 
 * **Wading** (`water_depth` on the player, from `cave.water_depth_at`): over `wade_depth` the speed is ×0.8; over
   `swim_depth` (0.55 m) it is at most walking speed ×0.55, with no sprint and no jump.
@@ -223,3 +222,17 @@ path-finding by itself, and the chamber is a dead end, so nothing they need is u
 * Tests: `water_gen_test` (8 seeds: pools exist, basin dug, closed to path-finding, rim reachable, every room still
   reachable, same seed = same pools), `water_test` (depth, speeds, splash, no jump, dig refused).
 * Not done: creatures do not swim or wade; no dedicated two-peer pool test; sonar look of the water not checked by eye.
+
+## M9.5: creatures in water (PROVISIONAL)
+
+The basin was never closed to creatures: its floor steps down by at most one sample, so path-finding has walkable nodes
+at the bottom (only the standard-height row, `is_open`, sees the pool as closed). M9.5 makes that deliberate.
+* **Cost:** `TerrainNav.water` (set from the pools before the nav is built) gives every node inside a waterline a
+  weight of `pool_nav_weight` (4x), so routes go round a pool when the way round is not much longer, and wade through
+  when it is.
+* **Speed:** `predator_wade_mult` 0.7 and `prey_wade_mult` 0.6 while over a pool (`cave.in_pool`, by floor plan: creatures
+  walk at y = 0).
+* **Sound:** steps in a pool become `prey_wade` (air 5 m, ground 1 m) and `predator_wade` (air 13 m, ground 3 m): the
+  predator is heard further through the air in water and less through the rock, so prey hear it coming sooner.
+* Test: `creature_water_test`. Not done: prey do not hide in pools, creatures do not swim or avoid deep water
+  differently, no behaviour that uses water on purpose (crossing to shake pursuit).

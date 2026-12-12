@@ -302,6 +302,8 @@ func _move_to(goal: Vector3, speed: float, delta: float) -> bool:
 		if _path.is_empty():
 			return true
 	var step := speed * delta
+	if cave.has_method("in_pool") and cave.in_pool(global_position):
+		step *= T.predator_wade_mult       # slowed by the water
 	while step > 0.0 and not _path.is_empty():
 		var next: Vector3 = _path[0]
 		var to: Vector3 = next - global_position
@@ -323,6 +325,8 @@ func _face(dir: Vector3) -> void:
 		rotation.y = atan2(-dir.x, -dir.z)
 
 func _step_sound(preset: String, delta: float) -> void:
+	if cave.has_method("in_pool") and cave.in_pool(global_position):
+		preset = "predator_wade"             # sloshing, and further than a dry step through the air
 	_tick(preset, delta, float(T.intervals.get(preset, 0.7)))
 
 func _tick(preset: String, delta: float, interval: float) -> void:

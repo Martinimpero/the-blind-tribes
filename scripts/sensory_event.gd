@@ -42,6 +42,8 @@ const PRESETS := {
 	"prey_hide_breath": [Type.BREATH, Faction.PREY, Signature.SMALL_QUICK, Size.S, 0],
 	"predator_walk": [Type.STEP, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 0],
 	"predator_run": [Type.STEP, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 0],
+	"prey_wade": [Type.STEP, Faction.PREY, Signature.WATER, Size.S, 0],
+	"predator_wade": [Type.STEP, Faction.PREDATOR, Signature.WATER, Size.L, 0],
 	"predator_breath": [Type.BREATH, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 0],
 	"predator_sniff": [Type.SNIFF, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 0],
 	"predator_growl": [Type.GROWL, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 0],

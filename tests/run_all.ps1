@@ -45,6 +45,7 @@ Run-Scene "demo level" "res://tests/demo_level_test.tscn" "DEMOTEST DONE failed=
 Run-Scene "real recordings" "res://tests/real_sound_test.tscn" "REALSOUND DONE failed=0"
 Run-Scene "water: pools in every cave" "res://tests/water_gen_test.tscn" "WATERGEN DONE failed=0"
 Run-Scene "water: wading, no digging" "res://tests/water_test.tscn" "WATERTEST DONE failed=0"
+Run-Scene "water: creatures wade" "res://tests/creature_water_test.tscn" "CREATUREWATER DONE failed=0"
 Run-Scene "predator fit" "res://tests/predator_fit_test.tscn" "FITTEST DONE failed=0"
 Run-Scene "controls" "res://tests/controls_test.tscn" "CTRLTEST DONE failed=0"
 Run-Scene "digging" "res://tests/dig_test.tscn" "DIGTEST DONE failed=0"

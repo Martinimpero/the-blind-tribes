@@ -247,6 +247,8 @@ func _physics_process(delta: float) -> void:
 				_enter(S.BOLT)
 
 func _tick(preset: String, delta: float) -> void:
+	if preset == "prey_step" and cave.has_method("in_pool") and cave.in_pool(global_position):
+		preset = "prey_wade"
 	var interval: float = float(T.intervals.get(preset, 0.5))
 	_acc[preset] = float(_acc.get(preset, 0.0)) + delta
 	if _acc[preset] >= interval:
@@ -271,6 +273,8 @@ func _follow_nav_path(goal: Vector3, speed: float, delta: float) -> bool:
 		if _path.is_empty():
 			return true
 	var step := speed * delta
+	if cave.has_method("in_pool") and cave.in_pool(global_position):
+		step *= T.prey_wade_mult
 	while step > 0.0 and not _path.is_empty():
 		var nxt: Vector3 = _path[0]
 		var to: Vector3 = nxt - global_position

@@ -27,6 +27,7 @@ var world: TerrainWorld
 var last_update_ms: float = 0.0
 var last_update_nodes: int = 0
 var _grids: Array[AStar3D] = [AStar3D.new(), AStar3D.new()]   # 0 small, 1 big
+var water: Array = []          # [{c: Vector2 (volume x, z), r: waterline radius, y: surface in volume y}]: nodes in a pool cost more
 
 func setup(w: TerrainWorld) -> void:
 	world = w
@@ -61,6 +62,17 @@ func _on_changed(box: AABB) -> void:
 	_refresh(lo, hi)
 	last_update_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	nav_updated.emit(box)
+
+## Path-finding cost multiplier of a standing spot: pools are crossable (creatures wade) but they walk round when they can.
+func _weight_at(x: int, y: int, z: int) -> float:
+	if water.is_empty():
+		return 1.0
+	var T := Tuning.get_default() as Tuning
+	for w in water:
+		var c: Vector2 = w["c"]
+		if Vector2(x * volume.voxel - c.x, z * volume.voxel - c.y).length() < float(w["r"]) and y * volume.voxel < float(w["y"]) + 0.3:
+			return T.pool_nav_weight
+	return 1.0
 
 func _clear(x: int, y: int, z: int, h: int) -> bool:
 	for k in h:
@@ -130,7 +142,7 @@ func _refresh(lo: Vector3i, hi: Vector3i) -> void:
 					if has and not want:
 						grid.remove_point(id)
 					elif want and not has:
-						grid.add_point(id, Vector3(x, y, z) * volume.voxel)
+						grid.add_point(id, Vector3(x, y, z) * volume.voxel, _weight_at(x, y, z))
 		# (re)connect every node in the region to its neighbours (also outside the region)
 		for z in range(lo.z, hi.z + 1):
 			for y in range(lo.y, hi.y + 1):

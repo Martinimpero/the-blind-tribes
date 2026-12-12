@@ -158,6 +158,10 @@ static func get_default() -> Resource:
 @export var cricket_speed: float = 0.8           # m/s
 @export var cricket_silence_s: float = 8.0       # quiet after a loud tribe sound within mid range
 @export var cricket_silence_predator_s: float = 15.0   # quiet for longer when the predator is near
+@export_group("Explored-area memory (M6, PROVISIONAL)")
+@export var memory_opacity: float = 0.32         # brightness of a just-seen remembered outline (a click is 1.0)
+@export var memory_floor: float = 0.07           # what a remembered outline fades down to, and stays at
+@export var memory_fade_s: float = 150.0         # seconds for the fade from full to the floor
 @export_group("Water (M9.3, PROVISIONAL)")
 @export var pool_count: int = 2                  # grotto pools per cave (side chambers off ordinary rooms)
 @export var pool_depth: float = 1.0              # m below the floor at the centre of a pool's basin
@@ -166,6 +170,9 @@ static func get_default() -> Resource:
 @export var swim_depth: float = 0.55             # m: deeper than this is deep water (no sprint, no jump)
 @export var wade_speed_mult: float = 0.8
 @export var swim_speed_mult: float = 0.55
+@export var predator_wade_mult: float = 0.7      # creatures wade too: the predator slows in a pool, prey more so
+@export var prey_wade_mult: float = 0.6
+@export var pool_nav_weight: float = 4.0         # path-finding cost of a pool node: creatures walk round a pool when a dry route is not much longer
 @export_group("Prey respawn (M9.1, PROVISIONAL)")
 @export var prey_target: int = 3                 # the population the cave is brought back to
 @export var prey_respawn_s: float = 90.0         # one new prey this long after the population dropped (and after each new one)
@@ -219,6 +226,8 @@ static func get_default() -> Resource:
 	"ambient_beacon": Vector2(10, 0),
 	"ambient_cricket": Vector2(16, 0),
 	"ambient_lap": Vector2(9, 0),
+	"prey_wade": Vector2(5, 1),
+	"predator_wade": Vector2(13, 3),
 	"player_wade_creep": Vector2(3, 1),
 	"player_wade_walk": Vector2(9, 2),
 	"player_wade_run": Vector2(18, 4),
@@ -237,6 +246,8 @@ static func get_default() -> Resource:
 	"player_wade_run": 0.32,
 	"player_splash": 1.0,
 	"ambient_lap": 3.5,
+	"prey_wade": 0.25,
+	"predator_wade": 0.7,
 	"player_glide": 0.5,
 	"carry_drag": 0.5,
 	"push_drag": 0.5,
