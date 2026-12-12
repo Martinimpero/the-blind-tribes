@@ -62,6 +62,8 @@ func _ready() -> void:
 		bed.set_script(load("res://scripts/ambient_bed.gd"))
 		bed.name = "AmbientBed"
 		add_child(bed)
+		var warm_ms: float = load("res://scripts/sound_bank.gd").warm()    # no hitch when a sound first plays
+		print("SOUNDBANK warmed in %.0f ms" % warm_ms)
 	if cave.has_method("is_terrain"):
 		# Terrain edits travel through TerrainSync (host authoritative). There is no digging input yet:
 		# the plumbing is ready and tested, the mechanic itself is milestone M4.

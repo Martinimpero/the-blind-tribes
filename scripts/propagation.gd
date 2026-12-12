@@ -40,6 +40,11 @@ static func evaluate(ev, ear: Vector3, feet: Vector3, k_air: float, k_ground: fl
 			out["dir_air"] = dir
 	if ev.ground_radius > 0.0 and k_ground > 0.0:
 		var reach_g: float = ev.ground_radius * k_ground
+		# tremor distance is never below the straight line (every ground multiplier is >= 1): a listener further
+		# away than the reach (plus the node snapping slack) gets nothing, and the path search is skipped. That search
+		# is ~0.4 ms, and every footstep used to run it for every listener: frame spikes while walking.
+		if Vector2(ev.origin.x - feet.x, ev.origin.z - feet.z).length() > reach_g + 2.0:
+			return out
 		var d_g: float = cave.ground_d_eff(ev.origin, feet) if cave != null and cave.has_method("ground_d_eff") else TremorGraph.ground_d_eff(ev.origin, feet)
 		if d_g < reach_g:
 			var s_g := clampf(1.0 - d_g / reach_g, 0.0, 1.0)

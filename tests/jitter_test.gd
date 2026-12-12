@@ -42,6 +42,8 @@ func _process(delta: float) -> void:
 	t += delta
 	if phase != "warm":
 		all_dts.append(delta * 1000.0)
+		if delta > 0.025:
+			print("JITTER   slow frame #%d (%s, %.1f s in): %.1f ms" % [all_dts.size(), phase, t, delta * 1000.0])
 	if pl == null:
 		pl = get_tree().get_first_node_in_group("players")
 		if pl == null:

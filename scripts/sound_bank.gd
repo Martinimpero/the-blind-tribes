@@ -88,6 +88,23 @@ static func playback_for(ev) -> Dictionary:
 		pb["stream"] = r
 	return pb
 
+const ALL_KEYS := ["tribe_step", "prey_step", "predator_step", "drag", "breath", "prey_breath", "predator_breath", "prey_feed",
+	"prey_scrabble", "prey_chirp", "click", "call", "here", "danger", "distress", "revive", "whoosh", "whoosh_short",
+	"dig_earth", "dig_sediment", "dig_rock", "dig_fail", "cling", "glide", "predator_sniff", "predator_plant",
+	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble"]
+const REAL_FILES := ["stone01.ogg", "mud02.ogg", "leaves01.ogg", "leaves02.ogg", "gravel.ogg", "crickets_1.mp3"]
+
+## Builds every synthesised sound and loads every recording up front. Building one in GDScript takes tens of
+## milliseconds, which used to land in the middle of a frame the first time that sound played (a hitch while moving).
+## Returns the time it took, in ms.
+static func warm() -> float:
+	var t0 := Time.get_ticks_usec()
+	for k in ALL_KEYS:
+		get_stream(k)
+	for f in REAL_FILES:
+		real(f)
+	return (Time.get_ticks_usec() - t0) / 1000.0
+
 static func get_stream(key: String) -> AudioStreamWAV:
 	if _cache.has(key):
 		return _cache[key]

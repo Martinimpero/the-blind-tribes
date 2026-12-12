@@ -266,6 +266,8 @@ func evaluate(ev, ear: Vector3, feet: Vector3, k_air: float, k_ground: float) ->
 			out["dir_air"] = dir
 	if ev.ground_radius > 0.0 and k_ground > 0.0:
 		var reach_g: float = ev.ground_radius * k_ground
+		if Vector2(ev.origin.x - feet.x, ev.origin.z - feet.z).length() > reach_g + 2.0:
+			return out        # never closer by ground than in a straight line (see Propagation.evaluate)
 		var d_g := ground_d_eff(ev.origin, feet)
 		if d_g < reach_g:
 			var s_g := clampf(1.0 - d_g / reach_g, 0.0, 1.0)
