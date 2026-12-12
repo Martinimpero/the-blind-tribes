@@ -1,4 +1,4 @@
-# Builds the tester package: build\BlindTribes-Playtest.zip (single exe + launchers + handout).
+# Builds the tester package: build\BlindTribes-Playtest.zip (single exe + Play.bat + handout; the old handcrafted launchers started the retired co-op game and are gone).
 # Needs Godot 4.7.2 with its export templates installed (they are).
 $godot = $env:GODOT
 if (-not $godot) {
@@ -11,9 +11,6 @@ Remove-Item $pkg -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $pkg | Out-Null
 & $godot --headless --path $root --export-release "Windows Desktop" (Join-Path $pkg "TheBlindTribes.exe") | Out-Null
 Set-Content (Join-Path $pkg "Play.bat") "@echo off`r`nstart `"`" TheBlindTribes.exe" -Encoding ascii
-Set-Content (Join-Path $pkg "Solo-Handcrafted.bat") "@echo off`r`nstart `"`" TheBlindTribes.exe -- --solo" -Encoding ascii
-Set-Content (Join-Path $pkg "Host-Handcrafted.bat") "@echo off`r`nstart `"`" TheBlindTribes.exe -- --host" -Encoding ascii
-Set-Content (Join-Path $pkg "Join-Handcrafted.bat") "@echo off`r`nset /p IP=Host IP address (127.0.0.1 if same PC): `r`nstart `"`" TheBlindTribes.exe -- --join=%IP%" -Encoding ascii
 Copy-Item (Join-Path $root "docs\PLAYTEST.md") (Join-Path $pkg "README-PLAYTEST.txt")
 $zip = Join-Path $root "build\BlindTribes-Playtest.zip"
 Remove-Item $zip -Force -ErrorAction SilentlyContinue
