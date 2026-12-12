@@ -211,6 +211,8 @@ func _spawn_test_emitters(cave: Node3D) -> void:
 		add_child(director)
 	if not cave.SIMPLE_MAP and NetSession.mode != "client" and OS.get_environment("BT_NO_CRICKETS") == "":    # the guest only hears the host's crickets; BT_NO_CRICKETS is a dev switch for A/B runs
 		_spawn_crickets(cave)
+	if not cave.SIMPLE_MAP and cave.has_method("is_terrain") and NetSession.mode != "client" and OS.get_environment("BT_NO_BURROWER") == "":
+		_spawn_burrower(cave)     # host only: the guest gets its tunnels as terrain edits and hears it through events
 	_spawn_ambient(cave)
 
 ## Crickets sit at random feeding spots (not the start chamber) and hop between them.
@@ -239,6 +241,50 @@ func _spawn_crickets(cave: Node3D) -> void:
 		c.spots = spots
 		add_child(c)
 		c.global_position = pool[i]
+
+## The burrower starts inside the rock, away from the start chamber and from every open cave: the farthest of a few
+## seeded candidates that lie in diggable rock.
+func _spawn_burrower(cave: Node3D) -> void:
+	var T := Tuning.get_default() as Tuning
+	if T.burrower_count <= 0:
+		return
+	var vol: TerrainVolume = cave.volume
+	var size := vol.size_m()
+	var start: Vector3 = (cave.get_node("spawn_1") as Node3D).global_position
+	var rng := RandomNumberGenerator.new()
+	rng.seed = cave.world_seed * 7919 + 13
+	var best := Vector3.INF
+	var best_d := -1.0
+	for i in 160:
+		var lp := Vector3(rng.randf_range(4.0, size.x - 4.0), 3.0, rng.randf_range(4.0, size.z - 4.0))
+		var w: Vector3 = cave._world(lp)
+		w.y = 0.0
+		var d := Vector2(w.x - start.x, w.z - start.z).length()
+		if d < T.burrower_min_start_dist or d <= best_d:
+			continue
+		var ok := true
+		for o in [Vector3.ZERO, Vector3(2, 0, 0), Vector3(-2, 0, 0), Vector3(0, 0, 2), Vector3(0, 0, -2), Vector3(0, 1, 0), Vector3(0, -0.5, 0)]:
+			var q: Vector3 = lp + o
+			var cx := roundi(q.x / vol.voxel)
+			var cy := roundi(q.y / vol.voxel)
+			var cz := roundi(q.z / vol.voxel)
+			if vol.get_d(cx, cy, cz) < 0.5 or vol.hardness_at(cx, cy, cz) > 2:
+				ok = false
+				break
+		if ok:
+			best = w
+			best_d = d
+	if best_d < 0.0:
+		print("BURROWER: no rock to start in on this seed, none spawned")
+		return
+	var b := Node3D.new()
+	b.set_script(load("res://scripts/burrower.gd"))
+	b.cave = cave
+	b.sync = get_tree().get_first_node_in_group("terrain_sync")
+	b.name = "Burrower"
+	add_child(b)
+	b.global_position = best
+	print("BURROWER: starts at (%.1f, %.1f), %.1f m from the start" % [best.x, best.z, best_d])
 
 func _spawn_predator(cave: Node3D) -> void:
 	var pred: Node3D = PredatorBrain.new()

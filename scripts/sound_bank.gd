@@ -42,6 +42,7 @@ static func stream_for(ev) -> AudioStreamWAV:
 		SE.Type.CLING: key = "cling"
 		SE.Type.GLIDE: key = "glide"
 		SE.Type.STONE: key = "splash" if ev.variant == 1 else "stone_clack"
+		SE.Type.BURROW: key = "burrow_surge" if ev.variant == 1 else "burrow"
 		SE.Type.DIG: key = ["dig_earth", "dig_sediment", "dig_rock", "dig_fail"][clampi(ev.variant, 0, 3)]
 		SE.Type.AMBIENT:
 			match ev.signature:
@@ -92,7 +93,7 @@ static func playback_for(ev) -> Dictionary:
 const ALL_KEYS := ["tribe_step", "prey_step", "predator_step", "drag", "breath", "prey_breath", "predator_breath", "prey_feed",
 	"prey_scrabble", "prey_chirp", "click", "call", "here", "danger", "distress", "revive", "whoosh", "whoosh_short",
 	"dig_earth", "dig_sediment", "dig_rock", "dig_fail", "cling", "glide", "predator_sniff", "predator_plant",
-	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble", "stone_clack"]
+	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble", "stone_clack", "burrow", "burrow_surge"]
 const REAL_FILES := ["stone01.ogg", "mud02.ogg", "leaves01.ogg", "leaves02.ogg", "gravel.ogg", "crickets_1.mp3"]
 
 ## Builds every synthesised sound and loads every recording up front. Building one in GDScript takes tens of
@@ -232,6 +233,18 @@ static func _voice(duration: float, f0: float, f1: float, vib_hz: float, vib_dep
 static func _build(key: String) -> AudioStreamWAV:
 	_rng.seed = hash(key)
 	match key:
+		"burrow":   # rock grinding on rock: low rumble with a slow heave and gravel crunches
+			var a := _burst(0.9, 40.0, 320.0, 1.6, 0.05)
+			_mul(a, func(t): return 0.6 + 0.4 * sin(TAU * 3.2 * t))
+			for k in 7:
+				_add(a, _burst(0.07, 200.0, 1400.0, 45.0, 0.002), 0.5, 0.08 + k * 0.11)
+			_add(a, _thump(0.5, 70.0, 38.0, 7.0), 0.5)
+			return _out(a, 0.7, 1500.0)
+		"burrow_surge":   # a heavy crack and a long grinding roar
+			var a := _thump(0.6, 95.0, 32.0, 6.0)
+			_add(a, _burst(0.15, 300.0, 3000.0, 30.0, 0.001), 0.9)
+			_add(a, _burst(0.9, 50.0, 500.0, 2.5, 0.05), 0.7)
+			return _out(a, 0.9, 2200.0)
 		"stone_clack":   # a pebble on rock: a hard tick, a short ring, and a quieter second tick
 			var a := _burst(0.05, 1800.0, 7000.0, 150.0, 0.0005)
 			_add(a, _arr(0.18, func(t): return sin(TAU * 2300.0 * t) * exp(-t * 38.0) * 0.35), 1.0, 0.0)

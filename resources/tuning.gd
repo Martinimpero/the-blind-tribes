@@ -169,6 +169,22 @@ static func get_default() -> Resource:
 @export var stone_speed: float = 13.0           # m/s at release
 @export var stone_lure_s: float = 0.15          # the predator walks to a stone landing it hears at least this strongly (it has no suspicion gain)
 @export var stone_second_clack: float = 0.5     # the bounce after the first landing: radius multiplier
+@export_group("Burrower (M9, PROVISIONAL)")
+@export var burrower_count: int = 1
+@export var burrower_speed_earth: float = 0.9    # m/s through earth and sediment
+@export var burrower_speed_rock: float = 0.5     # soft rock
+@export var burrower_speed_air: float = 1.6      # through an open cave it just walks
+@export var burrower_radius: float = 1.0         # tunnel radius (m): too small for nothing, big enough for the predator to follow
+@export var burrower_carve_step: float = 0.8     # dig an edit every this many metres
+@export var burrower_k_ground: float = 1.0       # how far it feels a tremor, times the sound's ground radius
+@export var burrower_s_hear: float = 0.2         # weakest tremor strength it reacts to
+@export var burrower_lose_s: float = 15.0        # no new tremor for this long: dormant again
+@export var burrower_stuck_s: float = 3.0        # blocked by hard rock for this long: dormant
+@export var burrower_sound_interval: float = 0.9
+@export var burrower_telegraph: float = 1.0
+@export var burrower_hit_range: float = 2.0
+@export var burrower_hit_pause: float = 8.0
+@export var burrower_min_start_dist: float = 16.0   # spawns at least this far from the start chamber
 @export_group("Water (M9.3, PROVISIONAL)")
 @export var pool_count: int = 2                  # grotto pools per cave (side chambers off ordinary rooms)
 @export var pool_depth: float = 1.0              # m below the floor at the centre of a pool's basin
@@ -241,6 +257,8 @@ static func get_default() -> Resource:
 	"player_splash": Vector2(20, 5),
 	"stone_impact": Vector2(22, 5),      # a sharp clack on rock: carries far in the air, little tremor
 	"stone_splash": Vector2(14, 0),      # a plop in water: shorter, no tremor
+	"burrower_dig": Vector2(10, 30),     # a grind in the rock: muffled in the air, a strong tremor (the warning)
+	"burrower_surge": Vector2(18, 34),   # the crack of surging up
 }
 
 @export_group("Event repeat intervals (s)")

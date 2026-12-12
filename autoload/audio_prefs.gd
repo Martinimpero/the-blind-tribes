@@ -64,7 +64,7 @@ func _apply_master() -> void:
 ## Category of a sensory event (see sensory_event.gd Type).
 static func category_of(ev_type: int) -> String:
 	match ev_type:
-		0, 1, 2, 3, 4, 9, 16, 17, 18, 19:  # STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, DODGE, DIG, CLING, GLIDE, STONE
+		0, 1, 2, 3, 4, 9, 16, 17, 18, 19, 20:  # STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, DODGE, DIG, CLING, GLIDE, STONE, BURROW
 			return "steps"
 		5:  # CLICK
 			return "sonar"

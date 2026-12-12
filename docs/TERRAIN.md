@@ -269,3 +269,24 @@ nothing between clicks.
   already hunting or attacking is not drawn away.
 * Test: `stone_test`. Open: no on-screen count of stones left and no sound for an empty pouch; prey do not react to stones
   (they could bolt from a clack); stones do not hit creatures; pouch refill is a time rule, not found stones in the cave.
+
+## M9 The burrower (PROVISIONAL)
+
+* One per cave (`burrower_count`), host only (`scripts/burrower.gd`, spawned by `Main._spawn_burrower`; `BT_NO_BURROWER=1`
+  turns it off for A/B runs). It starts inside diggable rock, at least `burrower_min_start_dist` (16 m) from the start chamber,
+  chosen from the seed. The guest has no copy: it gets the tunnels as ordinary host-accepted terrain edits and hears the
+  events.
+* It feels only GROUND noise from the tribe (and a stone landing): footsteps, dragging, digging. A click or a call has no
+  tremor and never draws it; noise from inside the start chamber is ignored. Strength is `1 - distance / (ground radius x
+  burrower_k_ground)`, so a run is felt at about 18 m, a walk at 8 m, rock digging at 22 m, a creep at 3 m.
+* It tunnels in a straight line at floor height (`BODY_Y` 1 m, radius `burrower_radius` 1 m) towards the latest tremor, steering
+  up to 80 degrees round what it cannot enter. It digs with power 2 through the same `TerrainSync.request_dig` any tool uses,
+  so hard rock stops it, pools and the start chamber (plus 2 m) are off limits, and its tunnels are walkable by every creature
+  that fits (navigation rebuilds from the edits). Speed: 0.9 m/s in earth, 0.5 in soft rock, 1.6 in open air.
+* Warning: each dig step is a heavy grind (`burrower_dig`, 10 m in the air, 30 m through the ground) every 0.9 s, so the
+  tremor is the tell. With no new tremor for 15 s it goes dormant again.
+* Attack: a standing player within 2 m (outside the start chamber): telegraph (`burrower_surge`, a loud crack, 1 s), then one
+  hit on everything within 2 m, then 8 s of rest. A step or dodge out of range during the telegraph avoids it.
+* Test: `burrower_test`. Open: it does not hunt the predator or prey; it does not return to hard-rock-free ground to pick
+  a smarter route (greedy steering can stall at a wall, then it gives up after 3 s); one burrower per cave regardless of
+  size; sound is synthesised only; it has not been tried by a person.
