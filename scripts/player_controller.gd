@@ -753,6 +753,8 @@ func _handle_actions(input_dir: Vector2, wish: Vector3, forward: Vector3) -> voi
 ## path is hit (any direction, so no aiming cone). The lunge carries on through a hit.
 func _check_melee_hit(forward: Vector3) -> void:
 	if not multiplayer.is_server():
+		if role == "hunter" and is_local:
+			NetSync.send_melee(forward)      # the host decides whether the strike catches a hider
 		return
 	if role == "hunter":
 		_hunter_catch(global_position, global_position + forward.normalized() * HUNTER_CATCH_REACH)

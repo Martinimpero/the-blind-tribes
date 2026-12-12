@@ -38,6 +38,8 @@ var last_message: String = ""          # shown on the menu after leaving a sessi
 const MAX_PLAYERS := 4                 # one host plus up to three guests (1 hunter against 3 hiders)
 var peer_slot := {1: 1}                # network peer id -> player slot (1 = host, 2..MAX_PLAYERS = guests in join order)
 var ready_flags := {1: false}          # player slot -> ready
+var round_no: int = 1                  # which round of the match this is; the hunter rotates through the players
+var scores := {}                       # player slot -> points over the match (PROVISIONAL scoring, see round_manager.gd)
 var in_game: bool = false              # the world scene is running
 const MAIN_SCENE := "res://scenes/main.tscn"
 const LOBBY_SCENE := "res://scenes/lobby.tscn"
@@ -150,6 +152,26 @@ func peer_of_slot(slot: int) -> int:
 			return int(p)
 	return 0
 
+## The slot that hunts in the current round: everybody takes a turn, host first.
+func hunter_slot_for_round() -> int:
+	var s := slots()
+	return int(s[(round_no - 1) % s.size()])
+
+## Host: start the next round of the match for everybody (the world is rebuilt, the terrain is fresh).
+func host_next_round() -> void:
+	if not multiplayer.is_server():
+		return
+	round_no += 1
+	if has_remote_peer():
+		_l_next.rpc(round_no, scores)
+	_enter_game()
+
+@rpc("authority", "call_remote", "reliable")
+func _l_next(r: int, sc: Dictionary) -> void:
+	round_no = r
+	scores = sc
+	_enter_game()
+
 ## Slots of everybody present, host first.
 func slots() -> Array:
 	var s: Array = peer_slot.values()
@@ -211,12 +233,16 @@ func can_start() -> bool:
 func host_start() -> void:
 	if not can_start():
 		return
+	round_no = 1
+	scores = {}
 	if has_remote_peer():
 		_l_start.rpc(terrain_seed)
 	_enter_game()
 
 @rpc("authority", "call_remote", "reliable")
 func _l_start(seed_value: int) -> void:
+	round_no = 1
+	scores = {}
 	terrain_seed = seed_value
 	_enter_game()
 
@@ -255,6 +281,8 @@ func leave_to_menu(message: String = "") -> void:
 	from_menu = true
 	peer_slot = {1: 1}
 	ready_flags = {1: false}
+	round_no = 1
+	scores = {}
 	last_message = message
 	get_tree().paused = false
 	get_tree().change_scene_to_file(MENU_SCENE)

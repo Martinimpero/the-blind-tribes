@@ -147,7 +147,7 @@ func _show_end() -> void:
 	get_tree().paused = false
 	if chamber.get("is_round") == true:
 		_end_title.text = chamber.result_title
-		_end_stats.text = chamber.result_stats
+		_end_stats.text = chamber.result_stats + "\n\n" + chamber.scores_text
 	else:
 		_end_title.text = "SESSION WON" if chamber.won else "SESSION LOST"
 		var m := int(_elapsed) / 60
@@ -157,7 +157,9 @@ func _show_end() -> void:
 		c.queue_free()
 	if multiplayer.is_server():
 		if NetSession.has_remote_peer():
-			_button(_end_buttons, "Back to the lobby (both players)", func() -> void: NetSession.host_return_to_lobby())
+			if chamber.get("is_round") == true:
+				_button(_end_buttons, "Next round (the hunter changes)", func() -> void: NetSession.host_next_round())
+			_button(_end_buttons, "Back to the lobby (end the match)", func() -> void: NetSession.host_return_to_lobby())
 		else:
 			_button(_end_buttons, "Play again", func() -> void:
 				get_tree().paused = false

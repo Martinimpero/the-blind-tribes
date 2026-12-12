@@ -1,6 +1,6 @@
 # Complete regression run: every automated suite, one summary. Run it on the exact commit you will build from.
-#   ./tests/run_all.ps1 [-SkipSim]      (the bot session takes up to ~7 minutes)
-param([switch]$SkipSim)
+#   ./tests/run_all.ps1 [-FoodBot]      (-FoodBot adds the old food-run bot session, up to ~7 minutes: archived with the co-op game)
+param([switch]$FoodBot)
 $godot = $env:GODOT
 if (-not $godot) {
     $godot = (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter "*console.exe" -ErrorAction SilentlyContinue |
@@ -39,6 +39,7 @@ Run-Scene "camera smooth while clinging" "res://tests/cling_camera_test.tscn" "C
 Run-Scene "gliding" "res://tests/glide_test.tscn" "GLIDETEST DONE failed=0"
 Run-Script "human hunter vs human hider, two peers" "run_net_round_test.ps1" @() "NET ROUND TEST PASSED"
 Run-Script "one hunter against three hiders, four peers" "run_net_round4_test.ps1" @() "NET ROUND 4 TEST PASSED"
+Run-Script "round rotation, guest hunter, scores, two peers" "run_net_round_rotate_test.ps1" @() "NET ROUND ROTATE TEST PASSED"
 Run-Script "prey respawn, two peers" "run_net_respawn_test.ps1" @() "NET RESPAWN TEST PASSED"
 Run-Scene "prey respawn" "res://tests/prey_respawn_test.tscn" "RESPAWNTEST DONE failed=0"
 Run-Script "crickets, two peers" "run_net_cricket_test.ps1" @() "NET CRICKET TEST PASSED"
@@ -57,7 +58,7 @@ Run-Scene "predator fit" "res://tests/predator_fit_test.tscn" "FITTEST DONE fail
 Run-Scene "controls" "res://tests/controls_test.tscn" "CTRLTEST DONE failed=0"
 Run-Scene "digging" "res://tests/dig_test.tscn" "DIGTEST DONE failed=0"
 Run-Scene "dig sounds and sensing" "res://tests/dig_sense_test.tscn" "SENSETEST DONE failed=0"
-if (-not $SkipSim) {
+if ($FoodBot) {
     # Bot sessions are noisy (94 to 420 s, and a bot can get the tribe killed), so up to 3 sessions are
     # played and the check passes if any one is won. Every outcome is listed.
     $outcomes = @()

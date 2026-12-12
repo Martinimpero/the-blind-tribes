@@ -82,6 +82,20 @@ func _send_own_state() -> void:
 		if NetSession.has_remote_peer():
 			_c_state.rpc_id(1, pos, yaw, pitch, flags, up, fwd))
 
+## A guest hunter's melee strike: the host decides what it hits.
+func send_melee(dir: Vector3) -> void:
+	NetSession.later(func() -> void:
+		if NetSession.has_remote_peer():
+			_c_melee.rpc_id(1, dir))
+
+@rpc("any_peer", "call_remote", "reliable")
+func _c_melee(dir: Vector3) -> void:
+	if not multiplayer.is_server():
+		return
+	var puppet := _player_by_id(NetSession.slot_of(multiplayer.get_remote_sender_id()))
+	if puppet != null and puppet.role == "hunter" and not puppet.incapacitated:
+		puppet._check_melee_hit(dir)
+
 ## Interact press is an edge, so it is reliable.
 func send_interact_press() -> void:
 	NetSession.later(func() -> void:

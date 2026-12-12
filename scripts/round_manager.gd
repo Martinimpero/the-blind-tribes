@@ -5,9 +5,10 @@ extends CanvasLayer
 ## the state a few times a second. Solo play is a host with no client.
 ## All numbers are PROVISIONAL starting hypotheses, to be tuned in prototypes.
 ##
-## Alone, the human is a hider and the AI predator is the hunter (a catch is one predator hit). With a second player,
-## that player is a hider and the host is the HUNTER (a human hunter replaces the AI predator; a catch is a touch).
-## Role rotation between rounds is later work. The hunter is the host for now, because the host validates catches.
+## Alone, the human is a hider and the AI predator is the hunter (a catch is one predator hit). With two or more players,
+## one human is the HUNTER (it replaces the AI predator; a catch is a touch) and the rest are hiders. The hunter changes every
+## round (NetSession.hunter_slot_for_round); a guest hunter's strikes are validated by the host (NetSync.send_melee).
+## Scoring (PROVISIONAL): the hunter gets 1 point per hider caught, every hider still free at the end gets 2.
 ## Hiding in the start chamber (a room the hunter cannot enter) is not allowed: after nest_grace_s the hider counts as caught.
 
 enum S { HIDING, HUNT, ENDED }
@@ -23,6 +24,9 @@ var t_left := 0.0
 var hunter_won := false
 var caught := 0
 var total := 0
+var hunter_slot := 1
+var _human_round := false
+var scores_text := ""
 var won := false                    # "the session is over" for SessionUI (either side may have won the round)
 var lost := false
 var result_title := ""
@@ -85,6 +89,14 @@ func _hold(on: bool) -> void:
 	var hp := _hunter_player()
 	if hp != null:
 		hp.held = on
+	if NetSession.has_remote_peer():
+		_rm_hold.rpc(on)
+
+@rpc("authority", "call_remote", "reliable")
+func _rm_hold(on: bool) -> void:
+	var hp := _hunter_player()
+	if hp != null:
+		hp.held = on
 
 func _apply_roles(hunter_id: int) -> void:
 	for p in get_tree().get_nodes_in_group("players"):
@@ -98,10 +110,12 @@ func _begin(players: Array) -> void:
 	_started = true
 	state = S.HIDING
 	t_left = hide_s
-	if players.size() >= 2:
-		_apply_roles(1)                       # a human hunter: the host
+	_human_round = players.size() >= 2
+	if _human_round:
+		hunter_slot = NetSession.hunter_slot_for_round()
+		_apply_roles(hunter_slot)
 		if NetSession.has_remote_peer():
-			_rm_roles.rpc(1)
+			_rm_roles.rpc(hunter_slot)
 	var hiders := _hiders(players)
 	total = hiders.size()
 	_hold(true)
@@ -112,6 +126,9 @@ func _begin(players: Array) -> void:
 		var wps: Array = cave.marker_positions("predator_waypoint") if cave != null and cave.has_method("marker_positions") else []
 		if not wps.is_empty():
 			hp.global_position = (wps[0] as Vector3) + Vector3.UP * 0.05
+			var hpeer := NetSession.peer_of_slot(hp.entity_id)
+			if hp.entity_id > 1 and hpeer > 1:
+				_rm_place.rpc_id(hpeer, hp.global_position)
 		hunter_pos = hp.global_position
 	elif hunter != null:
 		hunter_pos = hunter.global_position
@@ -184,6 +201,8 @@ func _physics_process(delta: float) -> void:
 			state = S.HUNT
 			t_left = hunt_s
 			_hold(false)
+	elif _human_round and _hunter_player() == null:
+		_end(false)                       # the hunter left: the hiders win the round
 	elif alive.is_empty():
 		_end(true)
 	elif t_left <= 0.0:
@@ -196,26 +215,49 @@ func _physics_process(delta: float) -> void:
 func _end(hunter_wins: bool) -> void:
 	state = S.ENDED
 	hunter_won = hunter_wins
-	_apply_end()
+	# scoring (PROVISIONAL): 1 per catch for the hunter, 2 for every hider that is still free
+	var sc: Dictionary = NetSession.scores
+	if _human_round:
+		sc[hunter_slot] = int(sc.get(hunter_slot, 0)) + caught
+	for p in _hiders(get_tree().get_nodes_in_group("players")):
+		if not p.dead:
+			sc[p.entity_id] = int(sc.get(p.entity_id, 0)) + 2
+	NetSession.scores = sc
+	_apply_end(_elapsed)
 	if NetSession.has_remote_peer():
-		_rm_sync.rpc(state, t_left, hunter_won, caught, total)
+		_rm_end.rpc(hunter_won, caught, total, sc, hunter_slot, _elapsed)
 
-func _apply_end() -> void:
+@rpc("authority", "call_remote", "reliable")
+func _rm_end(hw: bool, c: int, tot: int, sc: Dictionary, hslot: int, elapsed: float) -> void:
+	state = S.ENDED
+	hunter_won = hw
+	caught = c
+	total = tot
+	hunter_slot = hslot
+	NetSession.scores = sc
+	_apply_end(elapsed)
+
+func _apply_end(elapsed: float) -> void:
 	won = true
+	_elapsed = elapsed
 	result_title = "THE HUNTER WINS" if hunter_won else "THE HIDERS SURVIVE"
-	var m := int(_elapsed) / 60
-	var s := int(_elapsed) % 60
-	result_stats = "Hunt %d:%02d      Caught %d / %d" % [m, s, caught, total]
+	var m := int(elapsed) / 60
+	var s := int(elapsed) % 60
+	result_stats = "Round %d      Hunt %d:%02d      Caught %d / %d" % [NetSession.round_no, m, s, caught, total]
+	var lines: Array[String] = []
+	for slot in NetSession.slots():
+		lines.append("Player %d: %d points%s" % [slot, int(NetSession.scores.get(slot, 0)), "   (hunted this round)" if _human_round and slot == hunter_slot else ""])
+	scores_text = "\n".join(lines)
 
 @rpc("authority", "call_remote", "unreliable")
 func _rm_sync(st: int, tl: float, hw: bool, c: int, tot: int) -> void:
+	if state == S.ENDED:
+		return                      # the result arrived by its own reliable message
 	state = st
 	t_left = tl
 	hunter_won = hw
 	caught = c
 	total = tot
-	if st == S.ENDED and not won:
-		_apply_end()
 
 func _process(_delta: float) -> void:
 	var secs := int(ceil(maxf(t_left, 0.0)))
