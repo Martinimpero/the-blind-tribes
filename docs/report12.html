@@ -1,0 +1,90 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>THE BLIND TRIBES - Prototype Status Report 12</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 9.3pt; line-height: 1.35; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 8mm 0 2mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+</style>
+<style>
+.tag { display:inline-block; font-size:8pt; font-weight:700; padding:0 1.6mm; border-radius:1mm; color:#fff; }
+.t-new { background:#a65b00; } .t-ok { background:#14793a; } .t-chg { background:#1f5fa8; } .t-rev { background:#b3261e; }
+td.c { text-align:center; white-space:nowrap; }
+</style>
+<body>
+<h1>THE BLIND TRIBES</h1>
+<div class="sub">Prototype Status Report 12 &middot; 2026-12-12 &middot; consolidation after your review of report 11. Verified commit: <code>25ebb6a</code> (local, not pushed).</div>
+
+<h2>1. Verification of the exact commit</h2>
+<table><tr><th>Item</th><th>Result</th></tr>
+<tr><td>Full regression on <code>0cf9992</code> (the build you reviewed)</td><td><span class="ok">41 / 41 PASS</span>, no failure, no bot session.</td></tr>
+<tr><td>Full regression on <code>25ebb6a</code> (everything below)</td><td><span class="ok">43 / 43 PASS</span> (two new suites: the committed strike, the stillness rule).</td></tr>
+<tr><td>Four-instance flake</td><td><span class="warn">Not reproduced.</span> 8 runs back to back under heavy CPU load (a second Godot loop) all passed, plus 3 clean full suites. The one failure was seen on the commit <i>before</i> clients re-readied after the world loads; that fix landed later in the same stage. Most likely cause is that join race, not proven. The suite stays as it is and any new failure will have its logs kept.</td></tr>
+<tr><td>ENet "max channels" message at guest departure</td><td>Harmless: it appears when the host sends the last snapshot to a peer that has just disconnected. No state is lost; the round and scores were correct in every run. It is filtered in the runner, not fixed.</td></tr>
+<tr><td>Four-player bandwidth</td><td>Measured on the real data structures: snapshot 812 bytes (4 players), 20 Hz, so about 16 KB/s per peer and 48 KB/s (0.4 Mbit/s) upload for the host to three guests; client position packets about 92 bytes each. No immediate concern; nothing optimised.</td></tr>
+<tr><td>Capture validation, rotation, scoring</td><td>Covered by the two-peer, four-peer and rotation suites, all pass. A guest hunter's strike is still resolved by the host.</td></tr></table>
+
+<h2>2. Movement, measured with the player really walking</h2>
+<p>The old floor figures were weak: the test player was stuck against a wall. The test now follows the cave's own longest walkable route (142 points) with a human-like turn rate, windowed on the second screen.</p>
+<table><tr><th></th><th>Phase</th><th>Frames</th><th>Slow frames</th><th>Body step spread (cv)</th><th>Biggest camera turn</th></tr>
+<tr><td rowspan="3">Hider</td><td>floor</td><td>356</td><td>0 to 1.1 %</td><td>0.01</td><td>1.7 to 3.3&deg;</td></tr>
+<tr><td>wall</td><td>284</td><td>0 to 0.7 %</td><td>0.09</td><td>3.3&deg;</td></tr>
+<tr><td>ceiling</td><td>1014</td><td>0 %</td><td>0.02</td><td>4.0 to 4.3&deg;</td></tr>
+<tr><td rowspan="3">Hunter</td><td>floor</td><td>355</td><td>0.3 %</td><td>0.01</td><td>3.3&deg;</td></tr>
+<tr><td>wall</td><td>467</td><td>0.9 %</td><td>0.07</td><td class="warn">5.8&deg;</td></tr>
+<tr><td>ceiling</td><td>756</td><td>0 %</td><td>0.02</td><td class="warn">7.5&deg;</td></tr></table>
+<p>Walking itself is smooth for both roles (a body step varies by about 1 %). The remaining turns happen at surface changes (floor to wall, wall to ceiling) and are single-frame events, larger for the hunter because it is 20 % faster through the same easing. The test's 4&deg; limit fails there for the hunter and marginally for the hider. I have <b>not</b> changed the easing; I suggest a human judges whether it is noticeable before anyone tunes it.</p>
+
+<h2>3. Sensory readability</h2>
+<p><b>A bug was behind several of the "near identical" pairs.</b> In the synthesiser, a phase accumulator was captured by value inside a closure, so it never advanced: every tone, hoot, drip and the cricket's buzz was a constant (a DC offset), not a sound. The distinctness test measured the signal's band shares, so it saw them as the same. Fixed; the waveforms now have real pitch (checked by dumping them: centroid of the cricket 4.6 kHz, the tribe's calls about 400 Hz, the hunter's thump deep).</p>
+<table><tr><th>Pair (your list)</th><th>Distance before</th><th>After</th><th>How they now differ</th></tr>
+<tr><td>drip / distress call</td><td>0.03</td><td class="ok">0.58</td><td>a short high drop vs a long wavering low cry</td></tr>
+<tr><td>cricket / danger call</td><td>0.06</td><td class="ok">0.83</td><td>4.4 kHz triple buzz vs three low harsh barks</td></tr>
+<tr><td>predator step / earth digging</td><td>0.09</td><td class="ok">0.32</td><td>single heavy thud vs a rhythmic scrape</td></tr>
+<tr><td>drip / glide, distress / revive</td><td>0.22 / 0.11</td><td class="ok">0.22 / 0.27</td><td>drop vs wind; long cry vs two-note chime</td></tr></table>
+<p>The closest remaining pairs are 0.06 to 0.14 (drip / glide, prey chirp / stone clack, cling / prey breath, predator step / rumble): different in duration and rhythm but still similar in band share. A <span class="warn">human listening check</span> is the real test; the number is a floor, not a verdict.</p>
+<p><b>Hunter cling and glide.</b> A clinging or gliding hunter no longer sounds like a walker or a hider: new <code>hunter_cling</code> and <code>hunter_glide</code> events carry the predator faction and heavy signature, play an octave lower than the hider's and are louder. The hunter breath and steps are unchanged.</p>
+<p><b>Role-specific exposure, confirmed in code and tests:</b> a hider emits tribe sounds, a hunter predator sounds; active pulses show the surroundings to their own faction only and <b>never</b> creature markers in a round; a held hunter hears nothing; the hunter's own sounds are not heard by the player listening through it. <b>Found and fixed:</b> the developer overlay (faction names of every sound heard, position) and F3 labels (true positions) were visible by default in a played round. They are now hidden in rounds (debug builds only).</p>
+
+<h2>4. Hunter fairness</h2>
+<h3>AI hunter information audit (<code>predator_brain.gd</code>)</h3>
+<ul>
+<li>Its decisions come only from sensory events passed through the same propagation as a player's (its own ear and ground sense, thresholds, occlusion). Target = the event origin, <b>jittered by (1 &minus; strength)</b> unless the sound is exact by design.</li>
+<li>No access to player coordinates for searching, patrolling or chasing. Investigate, sniff, search, hunt and attack states are untouched.</li>
+<li>The only direct reads of player positions are the <b>attack</b>: choosing a victim inside 1.5 m and resolving the lunge hit. That is contact range, equivalent to touching someone. It ignores players in the nest.</li>
+<li>Minor leak noted, not changed: it reads the source's downed flag (a state that does not exist in hide-and-seek).</li></ul>
+<h3>Capture combination</h3>
+<p>The human hunter was an instant, free touch: +20 % speed, 1.6&times; ground sense, 1.4 m reach, one hit. It is now a <b>committed strike</b> (provisional numbers): LMB starts a 0.35 s wind-up with an audible tell (the predator's planting thud, heard by everyone in range), the hunter moves at half speed while winding up, the catch resolves at the end of the wind-up (a hider who steps out of reach in time is safe), then 1.4 s of recovery. Tested: no instant catch, tell is emitted, a dodge works, a second strike inside the recovery is ignored, staying in reach is caught. For comparison the AI hunter keeps its 0.8 s telegraph. The lunge (LMB while running) is unchanged and already announces itself with a whoosh.</p>
+
+<h2>5. Round completion</h2>
+<ul>
+<li><b>Caught hiders</b> are not left deaf or frozen: they listen through the hunter's ears (sound and ground sense from the hunter's position; the hunter's own noises are muted for them). Tested in the two-peer round. This is the basic sensory spectator; nothing visual.</li>
+<li><b>Stillness.</b> Your answer was to punish stillness; the lead's was no permanent tracking. Reconciled as a <b>lobby option, off by default</b>: when on, a hider that has not moved 0.6 m for 30 s calls out (a normal tribe call, so it can be heard and located like any other, never a beacon) and repeats every 5 s while it stays still; moving restarts the clock. Tested on and off.</li>
+<li>The archived co-op code was <b>not</b> deleted, as the lead asked.</li></ul>
+<div class="grid"><figure><img src="report_assets/r12_lobby.png"><figcaption>Lobby with the new option (the cave line is a test-script artefact).</figcaption></figure>
+<figure><img src="report_assets/r12_hiding.png"><figcaption>Hiding period, hider's view: timer, role, ground contours only.</figcaption></figure></div>
+
+<h2>6. Remaining blockers for stage 4</h2>
+<ol>
+<li>Human validation, still pending and not organised: whether the 0.35 s wind-up and 1.4 s recovery make capture fair, whether 180 s of hunt and 20 s of hiding are right, whether the sounds can be told apart by ear.</li>
+<li>Surface-change camera turns for the hunter (section 2).</li>
+<li>Solo (one human against the AI hunter) shows "THE HUNTER WINS" when the lone hider is caught: correct but blunt; wording only.</li>
+<li>The tester package in <code>build/</code> predates these changes; it should be rebuilt before anyone plays (not published).</li></ol>
+</body></html>
