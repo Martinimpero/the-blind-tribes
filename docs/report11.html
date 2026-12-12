@@ -1,0 +1,70 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>THE BLIND TRIBES - Prototype Status Report 11</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 9.3pt; line-height: 1.35; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 8mm 0 2mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+</style>
+<style>
+.tag { display:inline-block; font-size:8pt; font-weight:700; padding:0 1.6mm; border-radius:1mm; color:#fff; }
+.t-new { background:#a65b00; } .t-ok { background:#14793a; } .t-chg { background:#1f5fa8; } .t-rev { background:#b3261e; }
+td.c { text-align:center; white-space:nowrap; }
+</style>
+<body>
+<h1>THE BLIND TRIBES</h1>
+<div class="sub">Prototype Status Report 11 &middot; 2026-12-12 &middot; the transition to blind hide-and-seek: what is done, what I think about it, what is missing. Everything described here is pushed to <code>main</code> (93ea0c3).</div>
+
+<h2>1. Summary</h2>
+<p>After your review of report 10 I finished the consolidation checks, then your new direction arrived and replaced the co-op food run. In one session I carried the project through <b>stages 0 to 3 of the approved transition roadmap and the first half of stage 4</b>. The game is now a round-based, asymmetric hide-and-seek: one hunter against one to three hiders, up to four players, the hunter changing every round, with a scoreboard. The automated regression passes: <b>41 of 41 suites</b> on commit 26e956d, including three new multi-instance tests. <b>No person has played it yet.</b> I have not seen any of it in a real window; every check was headless. All balance numbers are guesses.</p>
+
+<h2>2. Consolidation work from your review of report 10</h2>
+<table><tr><th style="width:22%">Item</th><th style="width:78%">Result</th></tr><tr><td>Bot reliability (decision 4)</td><td>I ran the bot with and without the burrower, three runs each: <b>1 win in 3 both ways</b> (with: lost 59 s, timeout, won 347 s; without: won 284 s, two timeouts). The burrower hit nobody in any run, so it is not the cause. The bot is simply unreliable on this seed. The old food-run bot session was then retired with the co-op game, so I did not dig further.</td></tr><tr><td>Source distinction (decision 1)</td><td>I wrote a sound-distinctness test (duration, spread over low, mid and high bands, number of hits). Sixteen chosen pairs sound different, and the three footstep families (predator, tribe, prey) sit in separate pitch bands. <b>But its table also shows pairs that are almost identical by those measures</b>: drip and distress call, cricket and danger call, predator step and dig earth. The measures are crude, so this is a warning, not a verdict. I did not change any sound.</td></tr><tr><td>Movement jitter (decision 5)</td><td>Floor, wall and ceiling measured separately: no identical camera frames, worst frame 50 ms (ceiling, 1 in 943), biggest turn in one frame 3.4 degrees at the wall-to-ceiling transition. <b>The floor phase did not really walk</b> (the body barely moved), so the floor figures prove little. I have not redone it. The camera issue is therefore not marked resolved.</td></tr><tr><td>Contour lines</td><td>Rewritten as constant on-screen width lines with a narrow glow, replacing wide soft bands. Before and after image in <code>docs/report_assets/m6_contours_before_after.png</code>. Faceted tunnel walls and double lines near the wavefront remain.</td></tr></table>
+
+<h2>3. The transition, stage by stage</h2>
+<table><tr><th style="width:15%">Stage</th><th style="width:9%">Status</th><th style="width:62%">What exists</th><th style="width:14%">Commits</th></tr><tr><td>0 Freeze</td><td>Done</td><td>Last co-op build committed, tagged <code>coop-food-final</code>, branch <code>archive/coop-food</code>. Includes the constant-width contour lines and three new tests.</td><td>32fb2fa</td></tr><tr><td>1 Solo round skeleton</td><td>Done</td><td>Round manager: hiding period (20 s, hunter held back and deaf), hunt (180 s), result. Hiders placed far from the hunter and outside the nest. A catch is one hunter hit. Round mode has no food, prey or burrower. The AI predator is the hunter when you play alone.</td><td>8f965b2, 86ce24d</td></tr><tr><td>2 Human hunter, 1 vs 1</td><td>Done</td><td>Hunter role: 20% faster, 1.6 times the ground sense, predator-like steps, no crawling, catches by touch (melee or lunge). Pulses show their surroundings to their own kind and never show creatures. The AI predator is not spawned when a human hunts.</td><td>48a6b9b</td></tr><tr><td>3 N players</td><td>Done</td><td>Network generalised: player slots, up to 3 guests, corrections sent to the right peer, lobby with four rows. 1 hunter against 3 hiders works across four instances.</td><td>f4fa132</td></tr><tr><td>4 Round loop</td><td>Partly done</td><td>Done: the hunter rotates every round (a guest hunter's strike is validated by the host), next-round flow with a fresh world, provisional scoring and scoreboard, a leaving hunter ends the round. Not done: balance, silent-hider problem, spectating, source distinction, hunter AI quality.</td><td>26e956d</td></tr></table>
+<p><b>Tests added:</b> round test (17 checks: states, hunter held back, placement outside the nest, capture, both win conditions, nest rule); two-instance human hunter test; four-instance test (hunter against three hiders, catches one by one, the round goes on until the last); two-instance rotation test (the guest hunts in round 2, the host validates its strike, scores add up); sound-distinctness test. The food-run bot session was moved out of the default suite (<code>-FoodBot</code> adds it).</p>
+
+<h2>4. Insights</h2>
+<ul>
+<li><b>The audit was right about where the cost is.</b> The sensory stack, terrain, digging, clinging, water and stones needed no change. The real work was the two blockers I named: the one-guest network cap and the faction-based hearing. Both were solved with small, local changes.</li>
+<li><b>The "no radar" rule needed an actual code change.</b> A pulse used to list creatures in line of sight, which would have given the hunter free positions. In round mode a pulse now shows its surroundings only to its own kind and never shows a creature.</li>
+<li><b>Biggest gameplay risk: the silent hider.</b> A hider who stands still gives off only breath noise, and the AI hunter only patrols if it hears nothing. I expect rounds to stall or end on the timer. The human hunter has a stronger ground sense (1.6 times), but I have not measured whether that is enough. This needs a prototype with people, and possibly a rule that makes stillness cost something.</li>
+<li><b>Decoys depend on sound identity.</b> The hunter's job is to tell a person from a stone, a cricket or a drip. Section 2 shows some of those sounds are close, so the source-distinction work is now on the critical path, not polish.</li>
+<li><b>The catch is probably too easy.</b> It is a touch at about 1.4 m or a 3 m lunge for a hunter 20% faster. I picked it for simplicity. A hider caught is out for the round and can only look around.</li>
+<li><b>The old systems are retired, not deleted.</b> Food, the start chamber and the bot are still in the tree and used by the older tests. The tag <code>coop-food-final</code> preserves the last co-op build. Deleting them is cleanup I deferred on purpose.</li>
+<li><b>Two flakes.</b> The four-instance test failed once inside the full run and passed alone four times; the cause is unknown. The host prints an ENet "max channels" message when guests leave at the very end, which the test script ignores. I treat both as unexplained, not closed.</li>
+<li><b>Bandwidth is unmeasured.</b> The host sends a full 20 Hz snapshot to every guest. It should be fine for four players, but I have not measured it.</li>
+</ul>
+
+<h2>5. From step to step</h2>
+<p><b>Worked on:</b> consolidation checks from your report 10 review, then the transition roadmap <b>from stage 0 (freeze) through stage 3 (N players)</b> completely, and <b>stage 4 (round loop) up to rotation, scoring and the next-round flow</b>. A tester package (<code>build/BlindTribes-Playtest.zip</code>, 42 MB, not published) and a rewritten handout are ready for the first session with friends.</p>
+
+<h2>6. What is still missing</h2>
+<table><tr><th style="width:22%">Area</th><th style="width:78%">What is missing</th></tr><tr><td>Stage 4 remainder</td><td>Balance of the round (hiding length, hunt length, hunter speed and catch reach, scoring); a rule or sense that deals with the silent hider; spectator camera for caught hiders; configurable round settings in the lobby; hunter AI search quality (investigation memory, interception) and a mixed round with humans and the AI hunter.</td></tr><tr><td>Source distinction</td><td>Make the near-identical pairs in section 2 distinct, and extend the test to the new hunter sounds (it has no hunter-specific check for cling or glide; a clinging hunter currently makes only step sounds).</td></tr><tr><td>Movement checks</td><td>Redo the floor phase so the player really walks, then repeat for the hunter role; wall and ceiling physics jitter is measured only for the hider.</td></tr><tr><td>Verification in a real window</td><td>Round screens, lobby rows, hunter and hider views, the result and scoreboard have only been checked by tests.</td></tr><tr><td>Cleanup</td><td>Remove the food, carcass, chamber and bot code from the tree (kept for now for the older tests); README and <code>docs/TERRAIN.md</code> still describe the co-op game.</td></tr><tr><td>Deferred by decision</td><td>Burrower as a role or tool, explored-area memory for the hunter, lineage progression, extra creatures, prey as ambient wildlife in rounds.</td></tr><tr><td>Human gates</td><td>M1 and M5 remain recorded as pending. The first friends session will be the first time anyone but me has played the new loop; I am not planning it further.</td></tr></table>
+
+<h2>7. Questions for you</h2>
+<ol>
+<li>Should a caught hider keep playing in some way (spectate, a decoy sound, help the others), or is being out acceptable for a 3-minute round?</li>
+<li>For the silent hider: do you prefer a cost for stillness (the hider slowly gives off more), a hunter ability, or leave it until people have played?</li>
+<li>May I delete the retired co-op code from the tree now that it is preserved by the tag?</li>
+</ol>
+<p class="small">Sizes and impressions in this report are mine and not measured except where numbers are given. Commits: 32fb2fa, 8f965b2, 86ce24d, 48a6b9b, f4fa132, 26e956d, 93ea0c3.</p>
+</body></html>
