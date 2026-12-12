@@ -27,7 +27,11 @@ func _physics_process(delta: float) -> void:
 		# The hunter is big and heavy: it sounds like the predator, not like a tribe member.
 		if player.held:
 			return
-		if player.is_moving and depth > T.wade_depth:
+		if player.gliding or player.net_gliding:
+			_tick("hunter_glide", delta, 1.0)       # a heavy rush of air, not a hider's glide
+		elif player.is_moving and clinging:
+			_tick("hunter_cling", delta, 1.0)       # big claws on stone, never ordinary footsteps
+		elif player.is_moving and depth > T.wade_depth:
 			_tick("predator_wade", delta, 1.0)
 		elif player.is_moving:
 			_tick("predator_run" if player.current_mode == "run" else "predator_walk", delta, 0.5 if player.current_mode == "creep" else 1.0)

@@ -91,8 +91,10 @@ func _ready() -> void:
 		["stone_clack", "dig_fail"], ["wade", "splash"], ["drip", "stone_clack"], ["cling", "tribe_step"], ["predator_step", "tribe_step"],
 		["prey_step", "tribe_step"], ["predator_step", "prey_step"], ["burrow", "drag"], ["burrow_surge", "predator_step"],
 		["distress", "prey_chirp"], ["danger", "predator_growl"], ["stone_clack", "click"],
+		# the lead's three problem pairs (report 11 review)
+		["drip", "distress"], ["cricket", "danger"], ["predator_step", "dig_earth"], ["drip", "glide"], ["distress", "revive"],
 	]
-	var min_d := 0.12
+	var min_d := 0.12      # synthesised keys only; the real recordings (footsteps, crickets) are separated by pitch below
 	for p in pairs:
 		var d := dist(f[p[0]], f[p[1]])
 		ok(d >= min_d, "%s and %s sound different (distance %.2f, at least %.2f)" % [p[0], p[1], d, min_d])

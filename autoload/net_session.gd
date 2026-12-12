@@ -22,6 +22,8 @@ var bot_mode: bool = false   # a bot plays this peer's player, open-ended (play_
 var demo_level: bool = false   # the dev demo level (menu): every cave style, outlined, no creatures
 var terrain_seed: int = -1   # >= 0: play in a generated terrain cave (--terrain[=SEED]); both peers must match
 var sim_mode: bool = false   # bots play a whole session (scripts/sim_bot.gd)
+## Lobby option (host decides, off by default): a hider who stays still for 30 s calls out by itself.
+var still_call: bool = false
 var round_flag: bool = false   # the hide-and-seek round: set by the menu and by --round
 
 ## The hide-and-seek round is the game. The old food-run session only survives for the scripted tests, which start scenes directly.

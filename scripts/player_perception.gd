@@ -39,10 +39,14 @@ func _on_event(ev) -> void:
 		return      # a hunter held back during the hiding period hears nothing
 	if ev.is_pulse() and player.entity_id in ev.reveal_receivers and renderer != null:
 		renderer.add_pulse(ev)
+	if player.spectating:
+		var h = player._spectate_target()
+		if h != null and ev.source_id == h.entity_id:
+			return      # the hunter does not hear itself: neither does the one listening through its ears
 	if ev.source_id == player.entity_id:
 		_own_feedback(ev)
 		return
-	var r := Propagation.evaluate(ev, player.get_ear_position(), player.global_position,
+	var r := Propagation.evaluate(ev, player.get_ear_position(), player.listen_ground_position(),
 		T.k_air_player, player.get_k_ground())
 	var s_air: float = r["s_air"]
 	var s_ground: float = r["s_ground"]

@@ -158,6 +158,9 @@ func _client() -> void:
 			if _players()["hider"].dead or t > 3.0:       # the snapshot arrives a moment after the result
 				ok(_players()["hider"].dead, "guest: its hider is caught")
 				next(7)
+			if _players()["hider"].dead:
+				await get_tree().process_frame
+				ok(_players()["hider"].spectating, "guest: a caught hider listens through the hunter's ears")
 		7:
 			if t > 1.0:
 				NetSession.leave_to_menu()

@@ -102,6 +102,11 @@ var _test_prev: bool = false
 const HUNTER_SPEED_MULT := 1.2
 const HUNTER_GROUND_MULT := 1.6
 const HUNTER_CATCH_REACH := 1.4
+## The hunter's strike is committed (provisional numbers): a short wind-up with an audible tell (the planting thud), slower
+## movement while committed, the catch resolves at the end of the wind-up, then a recovery before the next strike.
+const HUNTER_WINDUP := 0.35
+const HUNTER_WINDUP_SLOW := 0.5
+const HUNTER_STRIKE_COOLDOWN := 1.4
 var role: String = "hider"
 var held: bool = false           # the hunter is held back during the hiding period: cannot move, act or hear
 
@@ -134,6 +139,8 @@ var _col := CollisionShape3D.new()
 var _eye_height: float = 0.5
 var _pounce_cd: float = 0.0
 var _melee_cd: float = 0.0
+var _windup: float = 0.0            # the hunter's strike wind-up left (0 = not winding up)
+var _windup_dir: Vector3 = Vector3.FORWARD
 var test_melee: bool = false
 var _dodge_cd: float = 0.0
 var _lunge_time: float = 0.0
@@ -248,6 +255,12 @@ func _spawn_afterimage() -> void:
 ## Render-rate camera: lerps between the last two physics positions; yaw and pitch apply
 ## instantly so mouse look has no lag.
 func _process(delta: float) -> void:
+	if is_local and dead and _spectate_target() != null:
+		# A caught hider is out, but not left deaf and frozen: it keeps listening through the hunter's ears (sound only).
+		spectating = true
+		camera.global_transform = _spectate_target().camera.global_transform
+		return
+	spectating = false
 	if not is_local:
 		_eye_height = move_toward(_eye_height, T.eye_height_crawl if (crawling or downed) else T.eye_height_stand, 2.0 * delta)
 		camera.global_transform = Transform3D(
@@ -290,6 +303,21 @@ func _process(delta: float) -> void:
 	camera.global_transform = Transform3D(
 		Basis.from_euler(Vector3(_pitch, rotation.y, 0.0)), pos + Vector3.UP * _eye_height)
 
+## A caught hider in a round follows the human hunter's ears. No hunter to follow (the AI hunter): it stays where it fell.
+var spectating := false
+func _spectate_target() -> Node3D:
+	if not NetSession.is_round() or role == "hunter":
+		return null
+	for p in get_tree().get_nodes_in_group("players"):
+		if p != self and p.role == "hunter" and not p.dead and p.camera != null:
+			return p
+	return null
+
+## Where the ground is felt from: the body, or the hunter's body while spectating.
+func listen_ground_position() -> Vector3:
+	var s := _spectate_target() if (dead and is_local) else null
+	return s.global_position if s != null else global_position
+
 func get_ear_position() -> Vector3:
 	return camera.global_position
 
@@ -329,6 +357,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	_pounce_cd = maxf(_pounce_cd - delta, 0.0)
 	_melee_cd = maxf(_melee_cd - delta, 0.0)
+	_tick_windup(delta)
 	_dodge_cd = maxf(_dodge_cd - delta, 0.0)
 	if not is_local:
 		if multiplayer.is_server():
@@ -729,6 +758,13 @@ func _handle_actions(input_dir: Vector2, wish: Vector3, forward: Vector3) -> voi
 	var running := Input.is_action_pressed("sprint") and input_dir.length() > 0.1
 	var want_melee := (lmb and not running) or test_melee
 	test_melee = false
+	if want_melee and role == "hunter":
+		if _melee_cd <= 0.0 and _windup <= 0.0 and not incapacitated and _lunge_time <= 0.0:
+			_windup = HUNTER_WINDUP
+			_windup_dir = forward
+			_melee_cd = HUNTER_STRIKE_COOLDOWN
+			SensoryBus.request_action(entity_id, "hunter_windup")      # the tell: everyone nearby hears the planting thud
+		want_melee = false
 	if want_melee and _melee_cd <= 0.0 and not carrying and _lunge_time <= 0.0 and _dash_time <= 0.0:
 		_melee_cd = 0.6
 		_check_melee_hit(forward)   # strike first, then the noise (the noise would make prey bolt)
@@ -747,6 +783,17 @@ func _handle_actions(input_dir: Vector2, wish: Vector3, forward: Vector3) -> voi
 		_dash_time = T.dodge_time
 		_dodge_cd = T.dodge_cooldown
 		SensoryBus.request_action(entity_id, "dodge")
+
+## Resolves the hunter's committed strike when its wind-up ends (the host decides what it catches).
+func _tick_windup(delta: float) -> void:
+	if _windup <= 0.0:
+		return
+	_windup -= delta
+	if incapacitated or role != "hunter":
+		_windup = 0.0
+	elif _windup <= 0.0:
+		_windup = 0.0
+		_check_melee_hit(_windup_dir)
 
 ## Pounce hit: for the whole lunge your body is the weapon. Every physics frame the path
 ## travelled since the last frame is swept, and any prey within pounce_hit_radius of that
@@ -953,6 +1000,8 @@ func _mode_speed() -> float:
 		_: s = T.carry_walk_speed if carrying else T.speed_walk
 	if role == "hunter":
 		s *= HUNTER_SPEED_MULT
+		if _windup > 0.0:
+			s *= HUNTER_WINDUP_SLOW      # committed: it cannot chase while it strikes
 	if injured:
 		s *= T.injured_speed_mult
 	if pushing:

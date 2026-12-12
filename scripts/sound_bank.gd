@@ -80,6 +80,8 @@ static func playback_for(ev) -> Dictionary:
 			_:                                                 # the tribe: bare feet on stone and packed earth
 				r = real("stone01.ogg" if _prng.randf() < 0.6 else "mud02.ogg")
 				pb["pitch"] = _prng.randf_range(0.92, 1.1)
+	elif (ev.type == SE.Type.CLING or ev.type == SE.Type.GLIDE) and ev.faction == SE.Faction.PREDATOR:
+		pb["pitch"] = _prng.randf_range(0.5, 0.58) if ev.type == SE.Type.CLING else _prng.randf_range(0.62, 0.7)     # the hunter: much deeper
 	elif ev.type == SE.Type.AMBIENT and ev.signature == SE.Signature.CRICKET:
 		r = real("crickets_1.mp3")
 		if r != null:
@@ -187,11 +189,11 @@ static func _burst(duration: float, lo: float, hi: float, decay: float, attack: 
 
 ## A soft low thump (a body weight landing): a falling sine, no pitch to speak of.
 static func _thump(duration: float, f0: float, f1: float, decay: float) -> PackedFloat32Array:
-	var ph := 0.0
+	var ph := [0.0]
 	var a := _arr(duration, func(t):
 		var f: float = lerpf(f0, f1, minf(t / 0.04, 1.0))
-		ph += TAU * f / RATE
-		return sin(ph) * exp(-t * decay) * minf(t / 0.003, 1.0))
+		ph[0] += TAU * f / RATE
+		return (sin(ph[0]) + 0.55 * sin(ph[0] * 2.0) + 0.3 * sin(ph[0] * 3.0)) * 0.6 * exp(-t * decay) * minf(t / 0.003, 1.0))   # harmonics, so a deep thump is audible on small speakers too
 	return a
 
 ## Peak-normalise to `peak`, fade the edges (no clicks), 16-bit.
@@ -220,13 +222,13 @@ static func _out(a: PackedFloat32Array, peak: float, lp_hz: float = 7500.0) -> A
 
 ## A voiced sound (a hoot, a growl): a few harmonics of a gliding fundamental, with vibrato and a breathy edge.
 static func _voice(duration: float, f0: float, f1: float, vib_hz: float, vib_depth: float, harm: Array, breath: float) -> PackedFloat32Array:
-	var ph := 0.0
+	var ph := [0.0]
 	var a := _arr(duration, func(t):
 		var f: float = lerpf(f0, f1, t / duration) * (1.0 + vib_depth * sin(TAU * vib_hz * t))
-		ph += TAU * f / RATE
+		ph[0] += TAU * f / RATE
 		var v := 0.0
 		for h in harm.size():
-			v += float(harm[h]) * sin(ph * float(h + 1))
+			v += float(harm[h]) * sin(ph[0] * float(h + 1))
 		return v + breath * _noise())
 	return a
 
@@ -325,10 +327,10 @@ static func _build(key: String) -> AudioStreamWAV:
 				_mul(v, func(t): return minf(t / 0.008, 1.0) * exp(-t * 26.0))
 				_add(a, v, 1.0, 0.1 * k)
 			return _out(a, 0.5, 3000.0)
-		"distress":
-			var a := _voice(0.5, 380.0, 330.0, 7.0, 0.07, [1.0, 0.35, 0.1], 0.04)
-			_mul(a, func(t): return pow(sin(PI * t / 0.5), 1.2))
-			return _out(a, 0.35, 2500.0)
+		"distress":      # a long wavering cry that sags: unmistakable next to the short chirps and the single 'revive' note
+			var a := _voice(0.65, 420.0, 280.0, 6.0, 0.13, [1.0, 0.5, 0.3, 0.1], 0.05)
+			_mul(a, func(t): return pow(sin(PI * t / 0.65), 1.1))
+			return _out(a, 0.38, 2500.0)
 		"revive":
 			var a := _voice(0.3, 330.0, 360.0, 4.0, 0.01, [1.0, 0.3], 0.02)
 			_mul(a, func(t): return pow(sin(PI * t / 0.3), 1.5))
@@ -394,31 +396,31 @@ static func _build(key: String) -> AudioStreamWAV:
 		# --- the world ---
 		"drip":
 			# a water drop: a quick rising bloop, then a faint wet echo
-			var ph := 0.0
+			var ph := [0.0]
 			var a := _arr(0.35, func(t):
 				var f: float = 650.0 + 1500.0 * minf(t / 0.05, 1.0) if t < 0.05 else 2150.0
-				ph += TAU * f / RATE
-				return sin(ph) * exp(-t * 45.0) * minf(t / 0.002, 1.0))
-			_add(a, _burst(0.3, 300.0, 1600.0, 9.0, 0.03), 0.08, 0.18)
+				ph[0] += TAU * f / RATE
+				return sin(ph[0]) * exp(-t * 45.0) * minf(t / 0.002, 1.0))
+			_add(a, _burst(0.2, 400.0, 1600.0, 16.0, 0.02), 0.04, 0.12)      # a faint wet echo, short, so a drip stays a drop and never reads as wind
 			return _out(a, 0.35, 3500.0)
 		"cricket":
 			# a cricket's song: three soft pulses of a ~4.4 kHz buzz, each shaped like a tiny tent
 			var a := PackedFloat32Array()
 			for k in 3:
-				var ph2 := 0.0
+				var ph2 := [0.0]
 				var p := _arr(0.07, func(t):
-					ph2 += TAU * (4400.0 + 60.0 * sin(TAU * 31.0 * t)) / RATE
-					return (sin(ph2) + 0.25 * sin(ph2 * 2.0) + 0.08 * _noise()) * pow(sin(PI * t / 0.07), 1.6))
+					ph2[0] += TAU * (4400.0 + 60.0 * sin(TAU * 31.0 * t)) / RATE
+					return (sin(ph2[0]) + 0.25 * sin(ph2[0] * 2.0) + 0.08 * _noise()) * pow(sin(PI * t / 0.07), 1.6))
 				_add(a, p, 1.0, 0.09 * k)
 			return _out(a, 0.28, 6500.0)
 		# Water (M9.3): wading is a sloshing of bubbly low noise, a splash is a bigger burst with a body thump, a lap is a soft slap.
 		"wade":
 			var a := _burst(0.25, 180.0, 1800.0, 10.0, 0.01)
 			_mul(a, func(t): return 0.6 + 0.4 * sin(TAU * 17.0 * t))
-			var ph := 0.0
+			var ph := [0.0]
 			var bub := _arr(0.09, func(t):
-				ph += TAU * (320.0 + 1800.0 * t) / RATE
-				return sin(ph) * exp(-t * 38.0))
+				ph[0] += TAU * (320.0 + 1800.0 * t) / RATE
+				return sin(ph[0]) * exp(-t * 38.0))
 			_add(a, bub, 0.25, 0.06)
 			return _out(a, 0.4, 2600.0)
 		"splash":
@@ -429,10 +431,10 @@ static func _build(key: String) -> AudioStreamWAV:
 		"lap":
 			var a := _burst(0.5, 120.0, 900.0, 5.0, 0.06)
 			_mul(a, func(t): return pow(sin(PI * minf(t / 0.5, 1.0)), 1.5))
-			var ph2 := 0.0
+			var ph2 := [0.0]
 			_add(a, _arr(0.07, func(t):
-				ph2 += TAU * (450.0 + 1500.0 * t) / RATE
-				return sin(ph2) * exp(-t * 45.0)), 0.18, 0.2)
+				ph2[0] += TAU * (450.0 + 1500.0 * t) / RATE
+				return sin(ph2[0]) * exp(-t * 45.0)), 0.18, 0.2)
 			return _out(a, 0.22, 1800.0)
 		"stream":
 			var a := _bp(_arr(1.0, func(t): return _noise()), 300.0, 2500.0)

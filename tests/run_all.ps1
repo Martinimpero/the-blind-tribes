@@ -27,6 +27,8 @@ Run-Script "lobby flow, host lost" "run_lobby_test.ps1" @("-Lost") "LOBBY TEST P
 Run-Script "terrain in the game, two peers" "run_terrain_game_test.ps1" @() "TERRAIN GAME TEST PASSED"
 Run-Script "two players digging at once" "run_dig_race_test.ps1" @() "DIG RACE TEST PASSED"
 Run-Scene "hide-and-seek round (states, capture, timer, nest rule)" "res://tests/round_test.tscn" "ROUNDTEST DONE failed=0"
+Run-Scene "the hunter's committed strike (wind-up, tell, dodge, recovery)" "res://tests/strike_test.tscn" "STRIKETEST DONE failed=0"
+Run-Scene "optional stillness rule (lobby option)" "res://tests/round_still_test.tscn" "STILLTEST DONE failed=0"
 Run-Scene "sounds of different sources are distinct" "res://tests/sound_distinct_test.tscn" "SOUNDDISTINCT DONE failed=0"
 Run-Scene "digging cannot open the world edge" "res://tests/dig_bounds_test.tscn" "BOUNDSTEST DONE failed=0"
 Run-Scene "creatures on dug terrain" "res://tests/terrain_creature_test.tscn" "TCTEST DONE failed=0"

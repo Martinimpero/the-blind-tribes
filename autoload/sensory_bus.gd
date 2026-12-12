@@ -169,6 +169,9 @@ func _host_action(entity_id: int, action: String) -> void:
 		"melee":
 			_ready_at[key] = t + 0.6
 			emit_preset("melee", ent.global_position, entity_id)
+		"hunter_windup":
+			_ready_at[key] = t + 1.0
+			emit_preset("predator_plant", ent.global_position, entity_id)
 		"dodge":
 			_ready_at[key] = t + T.dodge_cooldown
 			emit_preset("dodge", ent.global_position, entity_id)

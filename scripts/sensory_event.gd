@@ -34,6 +34,9 @@ const PRESETS := {
 	"player_cling": [Type.CLING, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
 	# Gliding (M8.5): air rushing past, only heard in the air.
 	"player_glide": [Type.GLIDE, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
+	# the hunter is big and heavy: its claws and its glide are deeper and louder than a hider's
+	"hunter_cling": [Type.CLING, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 0],
+	"hunter_glide": [Type.GLIDE, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 0],
 	"prey_feed": [Type.FEED, Faction.PREY, Signature.SMALL_QUICK, Size.S, 0],
 	"prey_step": [Type.STEP, Faction.PREY, Signature.SMALL_QUICK, Size.S, 0],
 	"prey_scrabble": [Type.SCRABBLE, Faction.PREY, Signature.SMALL_QUICK, Size.S, 0],

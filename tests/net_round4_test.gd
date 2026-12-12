@@ -106,8 +106,8 @@ func _host() -> void:
 				_strike = 2
 				next(6)
 		6:
-			# strike hider _strike: put the hunter beside it, facing it (after the melee cooldown of the last strike)
-			if t < 0.9:
+			# strike hider _strike: put the hunter beside it, facing it (after the strike cooldown of 1.4 s)
+			if t < 1.6:
 				return
 			var h := _pl(1)
 			var v := _pl(_strike)

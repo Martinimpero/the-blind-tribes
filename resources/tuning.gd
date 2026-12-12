@@ -225,8 +225,10 @@ static func get_default() -> Resource:
 	"player_dig_fail": Vector2(11, 16),
 	# Clinging and moving on a wall or ceiling (M8.4, PROVISIONAL): claws on stone, quieter in the air than a walk, strong in the rock.
 	"player_cling": Vector2(4, 9),
+	"hunter_cling": Vector2(7, 14),
 	# Gliding (M8.5, PROVISIONAL): wind rushing past, carried by the air only, no tremor.
 	"player_glide": Vector2(5, 0),
+	"hunter_glide": Vector2(8, 0),
 	"pounce": Vector2(10, 12),
 	"dodge": Vector2(6, 10),
 	"melee": Vector2(5, 6),
@@ -268,6 +270,7 @@ static func get_default() -> Resource:
 	"player_run": 0.3,
 	"player_crawl": 0.6,
 	"player_cling": 0.55,
+	"hunter_cling": 0.75,
 	"player_wade_creep": 0.8,
 	"player_wade_walk": 0.55,
 	"player_wade_run": 0.32,
@@ -276,6 +279,7 @@ static func get_default() -> Resource:
 	"prey_wade": 0.25,
 	"predator_wade": 0.7,
 	"player_glide": 0.5,
+	"hunter_glide": 0.6,
 	"carry_drag": 0.5,
 	"push_drag": 0.5,
 	"player_breath": 0.5,

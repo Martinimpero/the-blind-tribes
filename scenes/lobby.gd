@@ -77,6 +77,11 @@ func _build() -> void:
 		_dev_cave.toggled.connect(func(on: bool) -> void:
 			NetSession.host_set_cave(-1 if on else int(_seed.value)))
 		box.add_child(_dev_cave)
+		var still := CheckBox.new()
+		still.text = "A hider who stays still for 30 s calls out by itself"
+		still.button_pressed = NetSession.still_call
+		still.toggled.connect(func(on: bool) -> void: NetSession.still_call = on)
+		box.add_child(still)
 	_ready_btn = Button.new()
 	_ready_btn.custom_minimum_size.y = 44
 	_ready_btn.pressed.connect(func() -> void:

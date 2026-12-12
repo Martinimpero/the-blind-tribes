@@ -35,6 +35,9 @@ var result_stats := ""
 var _started := false
 var _elapsed := 0.0
 var _nest := {}
+var still_s := 30.0                 # PROVISIONAL: a hider who has not moved for this long gives itself away (lobby option, off by default)
+var still_period_s := 5.0           # while it stays still, it calls this often
+var _still := {}                    # hider -> {anchor, t, next_call}
 var _sync_acc := 0.0
 var _top := Label.new()
 var _role := Label.new()
@@ -193,6 +196,8 @@ func _physics_process(delta: float) -> void:
 				p.health.catch_now()
 		else:
 			_nest[p] = 0.0
+	if state == S.HUNT and NetSession.still_call:
+		_stillness(hiders, delta)
 	var alive := _alive(hiders)
 	caught = hiders.size() - alive.size()
 	total = hiders.size()
@@ -211,6 +216,21 @@ func _physics_process(delta: float) -> void:
 	if _sync_acc >= 0.25 and NetSession.has_remote_peer():
 		_sync_acc = 0.0
 		_rm_sync.rpc(state, t_left, hunter_won, caught, total)
+
+## Optional rule: staying perfectly still for too long makes the hider let slip a call (a normal tribe call: it can be heard
+## and located like any other, nothing tracks anyone). Moving even a little ends it and restarts the clock.
+func _stillness(hiders: Array, delta: float) -> void:
+	for p in hiders:
+		if p.dead:
+			continue
+		var s: Dictionary = _still.get(p, {})
+		if s.is_empty() or p.global_position.distance_to(s["anchor"]) > 0.6:
+			_still[p] = {"anchor": p.global_position, "t": 0.0}
+			continue
+		s["t"] = float(s["t"]) + delta
+		if float(s["t"]) >= still_s and float(s["t"]) >= float(s.get("next", still_s)):
+			s["next"] = float(s["t"]) + still_period_s
+			SensoryBus.emit_preset("tribe_here", p.global_position, p.entity_id)
 
 func _end(hunter_wins: bool) -> void:
 	state = S.ENDED
@@ -273,7 +293,7 @@ func _process(_delta: float) -> void:
 	if me != null and cave != null and state != S.ENDED and cave.in_start_chamber(me.global_position):
 		_warn.text = "Leave the nest: hiding here counts as caught"
 	if me != null and me.dead and state != S.ENDED:
-		_warn.text = "You were caught. The round goes on without you."
+		_warn.text = "You were caught. You listen through the hunter's ears while the round goes on."
 	if me != null:
 		_role.text = "You are the HUNTER" if me.role == "hunter" else "You are a HIDER"
 		if me.role == "hunter" and state == S.HIDING:
