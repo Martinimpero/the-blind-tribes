@@ -1,0 +1,55 @@
+extends Node
+## Screenshots of the round interface in a real window (not part of the suite): lobby, hiding period, hunt HUD for both roles,
+## caught state, result screen. Run: SHOT_DIR=<folder> Godot --path . --screen 1 res://tests/round_shots.tscn
+var world: Node
+var rm: Node
+var pl: Node3D
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+func snap(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT_DIR") + "/" + name)
+	print("saved ", name)
+
+func _ready() -> void:
+	DirAccess.make_dir_recursive_absolute(OS.get_environment("SHOT_DIR"))
+	# 1. the lobby, hosting, one guest slot empty
+	if OS.get_environment("MODE") == "lobby":
+		NetSession.round_flag = true
+		NetSession.from_menu = true
+		NetSession.host_game()
+		var lobby: Node = load("res://scenes/lobby.tscn").instantiate()
+		add_child(lobby)
+		await frames(20)
+		await snap("1_lobby.png")
+		get_tree().quit()
+		return
+	# 2. a round: hiding, hunt, hunter's view, caught, result
+	NetSession.round_flag = true
+	NetSession.terrain_seed = 1
+	world = load("res://scenes/main.tscn").instantiate()
+	add_child(world)
+	await frames(30)
+	rm = get_tree().get_first_node_in_group("round")
+	rm.hide_s = 4.0
+	rm.hunt_s = 60.0
+	pl = get_tree().get_first_node_in_group("players")
+	await frames(60)
+	await snap("2_hiding_hider.png")
+	while rm.state == rm.S.HIDING:
+		await frames(10)
+	await frames(30)
+	await snap("3_hunt_hider.png")
+	pl.set_role("hunter")
+	await frames(30)
+	await snap("4_hunt_hunter.png")
+	pl.set_role("hider")
+	pl.health.catch_now()
+	await frames(40)
+	await snap("5_caught.png")
+	await frames(120)
+	await snap("6_result.png")
+	get_tree().quit()

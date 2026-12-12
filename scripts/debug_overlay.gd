@@ -21,15 +21,18 @@ func _ready() -> void:
 	_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	_label.add_theme_constant_override("outline_size", 4)
 	add_child(_label)
+	# The overlay names the faction of every sound it hears: in a round that would tell a hider what is coming. It stays
+	# hidden there (F2 brings it back in debug builds only).
+	_label.visible = not NetSession.is_round()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
-	if event.keycode == KEY_F3:
+	if event.keycode == KEY_F3 and (OS.is_debug_build() or not NetSession.is_round()):      # dev labels show true positions: never in a played round
 		DevLabels.toggle(get_tree())
 	elif event.keycode == KEY_F4:
 		_toggle_audio_panel()
-	elif event.keycode == KEY_F2:
+	elif event.keycode == KEY_F2 and (OS.is_debug_build() or not NetSession.is_round()):
 		_label.visible = not _label.visible
 	elif event.keycode == KEY_F1 and OS.is_debug_build():
 		_fullbright = not _fullbright

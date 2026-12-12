@@ -18,6 +18,9 @@ var last_body := Vector3.ZERO
 var have_last := false
 var ceiling_t := 0.0
 var failed := 0
+var path: Array = []
+var role := "hider"      # MOVE_ROLE=hunter measures the hunter instead
+var floor_dist := 0.0
 
 func ok(cond: bool, what: String) -> void:
 	if not cond:
@@ -25,6 +28,8 @@ func ok(cond: bool, what: String) -> void:
 	print("MOVEJITTER %s: %s" % ["ok  " if cond else "FAIL", what])
 
 func _ready() -> void:
+	if OS.get_environment("MOVE_ROLE") == "hunter":
+		role = "hunter"
 	NetSession.terrain_seed = 1
 	for p in PHASES:
 		data[p] = {"dts": [], "cam": [], "rot": [], "still": 0, "body": []}
@@ -61,12 +66,25 @@ func _physics_process(delta: float) -> void:
 		0:
 			if t > 2.0:
 				pl.test_drive = true
-				pl.global_position = cave.get_node("deposit").global_position + Vector3(0, 0.05, 0)
-				pl.rotation.y = TAU * 2.0 / 8.0
+				if role == "hunter":
+					pl.set_role("hunter")
+				# really walk: follow the cave's own route from the nest to the farthest feeding spot
+				var start: Vector3 = cave.get_node("deposit").global_position + Vector3(0, 0.05, 0)
+				path = []
+				var spots: Array = cave.marker_positions("feeding_spot") + cave.marker_positions("predator_waypoint")
+				for m1 in spots:             # the pair of spots with the longest walkable route between them
+					for m2 in spots:
+						var cand: Array = cave.path_points(m1, m2, true)
+						if cand.size() > path.size():
+							path = cand
+							start = m1 + Vector3(0, 0.05, 0)
+				pl.global_position = start
+				print("MOVEJITTER route: %d points" % path.size())
 				pl.test_dir = Vector2(0, -1)
 				step = 1
 				t = 0.0
 		1:
+			_steer()
 			# walking on the floor: skip the first seconds (the start of the walk), then measure 6 s
 			if t > 1.0 and phase == "":
 				phase = "floor"
@@ -94,6 +112,19 @@ func _physics_process(delta: float) -> void:
 			if ceiling_t > 6.0 or t > 22.0:
 				phase = ""
 				_report()
+
+## Follows the route: face the next point that is still ahead.
+func _steer() -> void:
+	while path.size() > 1 and Vector2(path[0].x - pl.global_position.x, path[0].z - pl.global_position.z).length() < 0.8:
+		path.remove_at(0)
+	if path.is_empty():
+		return
+	var to: Vector3 = path[0] - pl.global_position
+	to.y = 0.0
+	if to.length() > 0.1:
+		# turn like a hand on a mouse would: at most 100 degrees a second, so the test's own steering is not measured as jitter
+		var want := atan2(-to.x, -to.z)
+		pl.rotation.y += clampf(wrapf(want - pl.rotation.y, -PI, PI), -deg_to_rad(100.0) / 60.0, deg_to_rad(100.0) / 60.0)
 
 func _stats(a: Array) -> Array:
 	if a.is_empty():
@@ -137,6 +168,8 @@ func _report() -> void:
 		print("MOVEJITTER %-7s frames %d | frame ms mean %.2f sd %.2f median %.2f worst %.1f, slow %d (%.1f %%) | camera step mean %.4f sd %.4f (cv %.2f), identical %.1f %%, biggest turn %.2f deg | body per tick mean %.4f sd %.4f (cv %.2f)" % [
 			p, n, ds[0], ds[1], med, worst, slow, 100.0 * slow / n, cs[0], cs[1], cs[1] / maxf(cs[0], 1e-6), still_pct,
 			rad_to_deg(biggest), bs[0], bs[1], bs[1] / maxf(bs[0], 1e-6)])
+		if p == "floor":
+			ok(bs[0] > 0.015, "floor: the body really walks (%.4f m per tick, %s)" % [bs[0], role])
 		ok(still_pct < 5.0, "%s: the camera moves on (almost) every frame (%.1f %% identical)" % [p, still_pct])
 		ok(rad_to_deg(biggest) < 4.0, "%s: no sudden camera turn (%.2f deg)" % [p, rad_to_deg(biggest)])
 		ok(100.0 * slow / n < 2.0, "%s: fewer than 2 %% slow frames (%.1f %%)" % [p, 100.0 * slow / n])
