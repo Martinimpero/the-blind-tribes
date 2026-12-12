@@ -12,7 +12,8 @@ func frames(n: int) -> void:
 
 func snap(name: String) -> void:
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(OUT + name)
+	var dir := OS.get_environment("SHOT_DIR")
+	get_viewport().get_texture().get_image().save_png((dir if dir != "" else OUT) + "/" + name if dir != "" else OUT + name)
 	print("saved ", name)
 
 func place(pos: Vector3, yaw: float, pitch: float = 0.0) -> void:
@@ -31,7 +32,8 @@ func yaw_to(from: Vector3, to: Vector3) -> float:
 func _ready() -> void:
 	NetSession.terrain_seed = 1
 	var styles := OS.get_environment("MODE") == "styles"
-	NetSession.demo_level = styles
+	var contours := OS.get_environment("MODE") == "contours"
+	NetSession.demo_level = styles or OS.get_environment("DEMO") == "1"
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await frames(15)
@@ -47,15 +49,49 @@ func _ready() -> void:
 		pred.set_physics_process(false)
 	# the report shows the map all the time as a wireframe (the demo level's view), with the sonar waves on top
 	for n in main.get_children():
-		if n.get("_mat") != null and n.has_method("add_pulse"):
+		if n.get("_mat") != null and n.has_method("add_pulse") and not contours:
 			n._mat.set_shader_parameter("reveal_all", 1.0)
 		if n is CanvasLayer and n.get("perception") != null:
 			n.visible = false          # the developer overlay
-	if styles:
+	if contours:
+		await _contours()
+	elif styles:
 		await _styles()
 	else:
 		await _game()
 	get_tree().quit()
+
+## The contour lines as the game draws them (no forced wireframe): a click in three places, plus the demo level's grid.
+func _contours() -> void:
+	var tag := OS.get_environment("TAG")
+	if NetSession.demo_level:
+		var r: Dictionary = cave.demo_regions[1]
+		var s: Vector3 = r["start"]
+		await place(s + Vector3(-1.2, 0.05, 0), yaw_to(s, r["centre"]))
+		await get_tree().create_timer(1.5).timeout
+		await snap("c_%s_demo_warren.png" % tag)
+		return
+	var start: Vector3 = cave.get_node("deposit").global_position
+	var mouth: Vector3 = cave.mouth
+	var spots := [
+		["chamber", start + Vector3(0, 0.05, 0), yaw_to(start, mouth), 0.0],
+		["tunnel", mouth + (start - mouth).normalized() * 3.0 + Vector3(0, 0.05, 0), yaw_to(start, mouth), 0.0],
+		["tunnel_down", mouth + Vector3(0, 0.05, 0), yaw_to(start, mouth), -0.4],
+	]
+	for sp in spots:
+		await place(sp[1], sp[2], sp[3])
+		await get_tree().create_timer(1.2).timeout
+		SensoryBus._ready_at.clear()
+		SensoryBus.request_action(pl.entity_id, "click")
+		await get_tree().create_timer(0.55).timeout
+		await snap("c_%s_%s_a.png" % [tag, sp[0]])
+		await get_tree().create_timer(0.5).timeout
+		await snap("c_%s_%s_b.png" % [tag, sp[0]])
+	# a long pulse (call): the rings spread far, the grazing floor is where they bunch up
+	SensoryBus._ready_at.clear()
+	SensoryBus.request_action(pl.entity_id, "call")
+	await get_tree().create_timer(1.3).timeout
+	await snap("c_%s_call.png" % tag)
 
 func _styles() -> void:
 	# a top-down view of each style, lit, with the wireframe contour lines

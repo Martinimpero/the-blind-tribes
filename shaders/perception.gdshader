@@ -39,6 +39,16 @@ void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
 }
 
+// A line of constant width on the screen: k is the distance (world units) to the nearest line, fw the world distance one
+// pixel covers there. Width does not grow with distance or at grazing angles (that was the smear); where lines would be
+// packed closer than a few pixels they fade out instead of turning into a haze (spacing / fw = pixels between lines).
+float px_line(float k, float fw, float spacing, float width_px) {
+	float f = max(fw, 0.00001);
+	float line = 1.0 - smoothstep(width_px * 0.5, width_px * 0.5 + 1.0, k / f);
+	float room = smoothstep(5.0, 12.0, spacing / f);
+	return line * room;
+}
+
 float depth_at(vec2 uv) {
 	return texture(depth_tex, uv).x;
 }
@@ -87,12 +97,14 @@ void fragment() {
 		float lead = 1.0 + 1.5 * exp(-(front - dist_o) * 3.0);
 		lines = max(lines, clamp(vis * fade * lead, 0.0, 1.0));
 		// the bright sonar front itself, visible on flat floor too
-		float band = exp(-pow((dist_o - front) / 0.35, 2.0));
-		sweep = max(sweep, vis * band * min(1.0, fade * 2.0));
+		// a thin bright front (about 3 px) with a faint short glow behind it, not a wide soft band
+		float fwd = fwidth(dist_o);
+		float core = 1.0 - smoothstep(1.2, 2.4, abs(dist_o - front) / max(fwd, 0.00001));
+		float glow = 0.22 * exp(-pow((dist_o - front) / (max(fwd, 0.00001) * 7.0), 2.0));   // about 7 px wide, whatever the angle
+		sweep = max(sweep, vis * max(core, glow) * min(1.0, fade * 2.0));
 		if (contour > 0.0) {
 			float k = abs(fract(dist_o / contour_spacing + 0.5) - 0.5) * contour_spacing;
-			float w = fwidth(dist_o) * 1.0 + 0.012;
-			float cl = 1.0 - smoothstep(w * 0.5, w * 1.5, k);
+			float cl = px_line(k, fwd, contour_spacing, 1.8);
 			cont = max(cont, cl * clamp(vis * fade * lead, 0.0, 1.0) * contour);
 		}
 	}
@@ -122,13 +134,15 @@ void fragment() {
 		}
 		float u = age / ping_b[i].y;
 		float d = distance(world, ping_a[i].xyz);
-		float band = exp(-pow((d - ping_a[i].w * u) / 0.16, 2.0));
+		float fwp = max(fwidth(d), 0.00001);
+		// a thin ring (about 3 px) with a faint glow, whatever the distance or angle (it used to smear into a wide band)
+		float band = max(1.0 - smoothstep(1.2, 2.4, abs(d - ping_a[i].w * u) / fwp), 0.2 * exp(-pow((d - ping_a[i].w * u) / (fwp * 6.0), 2.0)));
 		if (ping_b[i].w > 1.5) {
 			if (abs(n.y) < 0.7) {
 				continue; // tremor rides the floor only
 			}
 			float u2 = clamp(u - 0.2, 0.0, 1.0);
-			band = max(band, 0.7 * exp(-pow((d - ping_a[i].w * u2) / 0.16, 2.0)));
+			band = max(band, 0.7 * max(1.0 - smoothstep(1.2, 2.4, abs(d - ping_a[i].w * u2) / fwp), 0.2 * exp(-pow((d - ping_a[i].w * u2) / (fwp * 6.0), 2.0))));
 		}
 		float rs = band * (1.0 - u) * ping_b[i].z;
 		if (rs > ring) {
@@ -142,17 +156,12 @@ void fragment() {
 		// smooth rock has no creases: height contours every 0.5 m (walls and slopes only: a flat floor would sit
 		// exactly on one) and a 2 m floor-plan grid; both thin out where the surface is seen at a grazing angle
 		float ky = abs(fract((world.y + 0.25) / 0.5 + 0.5) - 0.5) * 0.5;
-		float wy = min(fwidth(world.y), 0.06) + 0.012;
 		float kx = abs(fract(world.x / 2.0 + 0.5) - 0.5) * 2.0;
-		float wx = min(fwidth(world.x), 0.06) + 0.012;
 		float kz = abs(fract(world.z / 2.0 + 0.5) - 0.5) * 2.0;
-		float wz = min(fwidth(world.z), 0.06) + 0.012;
 		float steep = 1.0 - smoothstep(0.6, 0.85, abs(n.y));
-		float gy = (1.0 - smoothstep(wy * 0.5, wy * 1.5, ky)) * steep;
-		float gxz = 0.6 * max(1.0 - smoothstep(wx * 0.5, wx * 1.5, kx), 1.0 - smoothstep(wz * 0.5, wz * 1.5, kz));
-		float fw = max(max(fwidth(world.x), fwidth(world.y)), fwidth(world.z));
-		float thin = 1.0 - smoothstep(0.5, 1.6, fw);
-		cont = max(cont, max(gy, gxz) * thin * 0.5);
+		float gy = px_line(ky, fwidth(world.y), 0.5, 1.8) * steep;
+		float gxz = 0.6 * max(px_line(kx, fwidth(world.x), 2.0, 1.8), px_line(kz, fwidth(world.z), 2.0, 1.8));
+		cont = max(cont, max(gy, gxz) * 0.5);
 	}
 
 	vec3 col = line_color * lines * edge + line_color * sweep * 0.9 + line_color * cont + ring_col * ring;

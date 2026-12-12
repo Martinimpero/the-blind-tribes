@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>THE BLIND TRIBES - Direction brief</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 9.4pt; line-height: 1.36; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 5mm 0 1.5mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+</style>
+<style>
+.tag { display:inline-block; font-size:8pt; font-weight:700; padding:0 1.6mm; border-radius:1mm; color:#fff; }
+.t-new { background:#a65b00; } .t-ok { background:#14793a; } .t-chg { background:#1f5fa8; } .t-rev { background:#b3261e; }
+td.c { text-align:center; white-space:nowrap; }
+</style>
+<body>
+<h1>THE BLIND TRIBES</h1>
+<div class="sub">Direction brief for the lead &middot; 2026-12-12 &middot; one question about what the game is for. Nothing here is built, and nothing changes in the consolidation work you asked for in your review of report 10.</div>
+
+<h2>1. The idea</h2>
+<p>Make the game closer to <b>Prop Hunt, where everyone is blind</b>. One side hides, the other side hunts, and nobody can see. Sound is the only sense: your own steps, a thrown stone, the water, the ground trembling. In Prop Hunt the hiders disguise themselves as props; here the disguise would be noise discipline and decoy sounds, and the hunter would have to find a presence it can only hear. Today the game is a cooperative stealth game: two players bring food to a start chamber while an AI predator and now a burrower listen for them.</p>
+
+<h2>2. What already carries over</h2>
+<table>
+<tr><th style="width:30%">What exists now</th><th>Role it could play in a hunt</th></tr>
+<tr><td>Sound radii per action, creep, walk and run, ground tremor against air sound</td><td>The hider's "disguise" skill: how much you give away by how you move.</td></tr>
+<tr><td>Thrown stones (3 in the pouch), crickets, drips, pool laps</td><td>Decoys and masking noise: the equivalents of props.</td></tr>
+<tr><td>Water swallows sonar; hard rock stops digging; tunnels are real terrain edits</td><td>Places to hide, routes to flee, and things that change who can hear whom.</td></tr>
+<tr><td>The predator listens and walks to what it hears; the burrower feels only ground noise and digs towards it</td><td>A hunter's senses: a ready-made model of "what a listener can know".</td></tr>
+<tr><td>Host-authoritative events, four cave styles chosen by seed, clinging and gliding</td><td>The same server model and the same worlds.</td></tr>
+</table>
+
+<h2>3. What would be new or different</h2>
+<ul>
+<li><b>More than two players.</b> The code fixes the two player slots (entity ids 1 and 2) and the session is one host plus one guest. A hunt needs at least four, so lobby, state sync and the sound events would need to scale. This is the largest change.</li>
+<li><b>A different win condition.</b> Today the tribe wins by bringing food to the chamber. A hunt needs a state for "found and caught", a round timer, and a reason to keep moving.</li>
+<li><b>A human hunter.</b> The AI predator is tuned as a slow ambusher with a telegraphed lunge. A player hunter needs its own speed, senses and fairness rules, so it is not a simple swap.</li>
+<li><b>Revealing yourself.</b> A sonar click is private today (creatures never hear it). With a human hunter, whether a click or a call gives you away becomes a central balance question.</li>
+<li><b>Size of the world.</b> The caves were sized for two players and a handful of creatures.</li>
+</ul>
+
+<h2>4. Options</h2>
+<table>
+<tr><th style="width:26%">Option</th><th>What it means</th></tr>
+<tr><td><b>A. Keep co-op only</b></td><td>Carry on with the current loop. No change.</td></tr>
+<tr><td><b>B. Co-op stays, add a hunt mode later</b> (my suggestion)</td><td>The sound, creature and terrain systems are shared; the hunt mode adds players, a round structure and a human hunter. The co-op game stays the base and is not rewritten.</td></tr>
+<tr><td><b>C. Switch the core to the hunt</b></td><td>Co-op would become a side mode or be dropped. The biggest change, and it would reopen decisions you consider settled.</td></tr>
+</table>
+<p class="small">The existing co-op loop has not yet been experienced by other people (the M1 and M5 gates are recorded as pending). That is a fact about what we know, not a request to plan sessions now.</p>
+
+<h2>5. Questions for you (a line each is enough)</h2>
+<ol>
+<li>Which is the target: co-op only, co-op plus a hunt mode, or the hunt as the core game?</li>
+<li>If a hunt mode: how many players (for example 1 hunter and 3 hiders, or 2 against 4)?</li>
+<li>Is the hunter a player, the AI, or both modes?</li>
+<li>What ends a round: time survived, everyone found, or something else?</li>
+<li>What are the "props" in a blind game: decoy sounds (stones, crickets, water), objects that can be moved, or something you would rather see?</li>
+<li>When: after the current consolidation, or never until the co-op game is validated?</li>
+</ol>
+<p class="small">Sizes are my own rough estimate and have not been measured: option A none; option B medium for the mode itself, large for more than two players; option C large.</p>
+</body></html>

@@ -129,6 +129,7 @@ func _surge() -> void:
 		if _flat_dist(p.global_position) <= T.burrower_hit_range and p.has_method("take_hit"):
 			p.take_hit(self)
 			hits_made += 1
+			print("BURROWER: hit player %d (%d so far)" % [p.get("entity_id") if p.get("entity_id") != null else 0, hits_made])
 	_pause_until = _t + T.burrower_hit_pause
 	_enter(S.DORMANT)
 

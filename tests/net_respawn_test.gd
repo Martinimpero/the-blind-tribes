@@ -160,10 +160,12 @@ func _client() -> void:
 				var cave := get_tree().get_first_node_in_group("cave")
 				var bad := 0
 				for p in get_tree().get_nodes_in_group("prey"):
-					var c: Vector2i = cave.world_to_cell(p.global_position)
-					if not cave.is_open(c.x, c.y):
+					# not inside rock: prey also hide in crawl-only crevices and wade in pools, which the standing-height grid reads as closed
+					var inside_rock: bool = cave.has_method("is_terrain") and cave.volume.sample(cave._local(p.global_position + Vector3.UP * 0.3)) > 0.0
+					if inside_rock or (not cave.has_method("is_terrain") and not cave.is_open(cave.world_to_cell(p.global_position).x, cave.world_to_cell(p.global_position).y)):
 						bad += 1
-				ok(bad == 0, "guest: all prey stand on open ground (%d not)" % bad)
+						print("RSNETTEST note: prey at ", p.global_position, " is inside rock")
+				ok(bad == 0, "guest: no prey stands inside rock (%d do)" % bad)
 				next(7)
 		7:
 			if t > 8.0:
