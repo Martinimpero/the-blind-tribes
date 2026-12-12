@@ -109,6 +109,7 @@ func _go(kind: String) -> void:
 	NetSession.terrain_seed = int(_seed.value) if _terrain.button_pressed else -1
 	NetSession.simulated_latency_ms = int(_latency.value)
 	NetSession.from_menu = true
+	NetSession.round_flag = true
 	_status.text = ""
 	var err := OK
 	match kind:
