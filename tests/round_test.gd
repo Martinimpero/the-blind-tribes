@@ -76,7 +76,7 @@ func _phase_a() -> void:
 			if t > 0.4:
 				ok(pl.dead, "one hunter hit is a capture")
 				ok(rm.state == rm.S.ENDED and rm.hunter_won, "everyone caught: the hunter wins")
-				ok(rm.won and not rm.lost and rm.result_title == "THE HUNTER WINS", "the result screen says so (%s)" % rm.result_title)
+				ok(rm.won and not rm.lost and rm.result_title == "YOU WERE CAUGHT", "the result screen says so (%s)" % rm.result_title)
 				phase = "wait"
 				world.queue_free()
 				await get_tree().process_frame
@@ -89,7 +89,7 @@ func _phase_b() -> void:
 		0:
 			if t > 4.8:
 				ok(rm.state == rm.S.ENDED and not rm.hunter_won, "the timer runs out with a hider alive: the hiders survive")
-				ok(rm.result_title == "THE HIDERS SURVIVE", "the result says so (%s)" % rm.result_title)
+				ok(rm.result_title == "YOU SURVIVED", "the result says so (%s)" % rm.result_title)
 				phase = "wait"
 				world.queue_free()
 				await get_tree().process_frame

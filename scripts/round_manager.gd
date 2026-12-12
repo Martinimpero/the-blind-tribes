@@ -261,6 +261,8 @@ func _apply_end(elapsed: float) -> void:
 	won = true
 	_elapsed = elapsed
 	result_title = "THE HUNTER WINS" if hunter_won else "THE HIDERS SURVIVE"
+	if NetSession.slots().size() < 2 and not _human_round:            # solo: you are the lone hider against the AI hunter
+		result_title = "YOU WERE CAUGHT" if hunter_won else "YOU SURVIVED"
 	var m := int(elapsed) / 60
 	var s := int(elapsed) % 60
 	result_stats = "Round %d      Hunt %d:%02d      Caught %d / %d" % [NetSession.round_no, m, s, caught, total]
