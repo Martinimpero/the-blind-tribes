@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>THE BLIND TRIBES - Prototype status report no. 10</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.42; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 8mm 0 2mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+</style>
+<style>
+.tag { display:inline-block; font-size:8pt; font-weight:700; padding:0 1.6mm; border-radius:1mm; color:#fff; }
+.t-new { background:#a65b00; } .t-ok { background:#14793a; } .t-chg { background:#1f5fa8; } .t-rev { background:#b3261e; }
+td.c { text-align:center; white-space:nowrap; }
+</style>
+<body>
+<h1>THE BLIND TRIBES</h1>
+<div class="sub">Prototype status report no. 10 &middot; 2026-12-12 &middot; everything done since report 9 and its addendum (9 December): milestones M7, M8, M9 (all five parts), M6 prototype, throwable stones, the burrower, the feedback rounds and the manual interventions behind them. Godot 4.7.2, branch <code>main</code>, last commit <code>6c4067e</code>.</div>
+
+<h2>1. Summary</h2>
+<ul>
+<li><b>Built and pushed:</b> M7 cave styles, M8 clinging and gliding, M9.1 prey respawn, M9.2 crickets, M9.3 water, M9.4 two rounds of hands-on feedback, M9.5 creatures in water, the M6 explored-area memory (prototype), throwable stones, and the burrowing creature. 15 commits since the addendum, all on the private repository.</li>
+<li><b>Regression:</b> the complete run (<code>tests/run_all.ps1</code>) passed with 37 suites, including the new burrower suite. The bot session is the weak spot: it needed a retry in this run (timeout at 420 s, then won in 229 s) and failed its best-of-3 once earlier today (section 6).</li>
+<li><b>Nothing here has been felt by a second person.</b> Everything marked PROVISIONAL (water, stones, burrower, memory) is tuned by numbers and tests only. The hands-on feedback in section 2 comes from one person, the developer, playing for short periods.</li>
+<li><b>Left on the roadmap:</b> the human validation gates M1 and M5 are still pending, as before. The remaining M6 items (cleaner contour lines, clearer source distinction, audio refinement) need a decision on what is actually wrong.</li>
+</ul>
+
+<h2>2. Manual interventions (what you did and what it caused)</h2>
+<p>These are your messages in this session since the addendum, in order, with what each one changed. Approvals of the form "start Mx" or "push" are grouped at the end.</p>
+<table>
+<tr><th style="width:11%">When</th><th style="width:36%">You said</th><th>What happened</th></tr>
+<tr><td>12-09 21:37</td><td>Forget about the playtest until we have a full game.</td><td>Standing rule: no playtest planning in the work; this report only notes the gates as pending.</td></tr>
+<tr><td>12-09 22:43</td><td>(interrupted the M7 work)</td><td>M7 resumed after the stop; finished as commits 96cd670 and b5ceefb.</td></tr>
+<tr><td>12-10 19:08</td><td>Once all tasks finish, if the result is appropriate, commit, push and tag.</td><td>Tag <code>m7-cave-styles</code> on the pushed M7 commit.</td></tr>
+<tr><td>12-10 21:35</td><td>Fix jitters and then commit and push.</td><td>Clinging camera stutter fixed (position and up vector interpolated between physics ticks) in 117e773.</td></tr>
+<tr><td>12-11 09:58</td><td>Make "where did we leave off" a skill, /dayafter.</td><td>Created the <code>dayafter</code> skill (in <code>.claude/skills</code>, deliberately not committed).</td></tr>
+<tr><td>12-11 12:47</td><td>Tell me what I should test myself; I have not tested since the first dig version.</td><td>A written checklist of everything to try by hand.</td></tr>
+<tr><td>12-11 14:37</td><td><b>Feedback round 1.</b> "R to dig" is still disliked: left click to attack, left click while sprinting to lunge, hold right click to dig. Digging itself is fine, but dug tunnels interact oddly with the sonar: some straight parts show an outline when clicking.</td><td>Controls rebuilt: LMB melee, LMB while sprinting lunge, RMB hold dig, Space for jump, double Space next to a surface to cling, hold Space to glide. Sonar made to see dug tunnels. Also in 2f6e324: audible crickets, the demo level, softer synthesised sounds.</td></tr>
+<tr><td>12-11 15:02</td><td>Yes, download them (the real sound recordings).</td><td>CC0 footstep and cricket recordings added with credits (<code>assets/audio/real</code>); you approved the download explicitly.</td></tr>
+<tr><td>12-11 16:39 and 16:59</td><td>Stopped the run: the game window took focus of the main window while you were playing another game.</td><td>New rule: windowed test runs only on the second screen or headless, and ask first when you may be playing. Regression run waited until you said you were done.</td></tr>
+<tr><td>12-11 20:29</td><td><b>Feedback round 2.</b> Water should be at least black, with the whole pool outline marked when clicking or calling; water cancels your sonar but must be visibly water. Everything else looks fine.</td><td>Water drawn black and swallowing sonar, a click or call outlines the whole waterline (49e6001). Crickets stopped cutting corners across closed ground.</td></tr>
+<tr><td>12-12 11:02</td><td>Jitters are back when moving.</td><td>Measured frame hitches up to 88 ms while walking. Cause: per-listener ground-path searches and sounds built on first play. Fixed in 940c1c4 (section 4). Not confirmed by you yet.</td></tr>
+<tr><td>12-12 12:38</td><td>How many more points are left before a full report?</td><td>Answered with the remaining list (M6, stones, burrower, this report).</td></tr>
+<tr><td>12-12 (last message)</td><td>Make the screenshots with a full-time wireframed map: the screen is almost all black with the UI.</td><td>The screenshots in section 5 were retaken with the wireframe always on (the demo level's view) and the developer overlay hidden.</td></tr>
+<tr><td>Approvals</td><td>Yes, start M7, M8.3, M8.4, M8.5, M9, M9.1, M9.2, M9.3, M9.4, M9.5, M6; stones; burrower. "Commit and push when it passes" and "Yes, push" (several times).</td><td>Each milestone was built, tested and pushed only after these. Nothing was pushed without a push instruction.</td></tr>
+</table>
+
+<h2>3. What was built</h2>
+<table>
+<tr><th style="width:10%">Part</th><th style="width:54%">Result</th><th>Tests and commit</th></tr>
+<tr><td><b>M7</b></td><td>Four cave styles chosen by seed (classic, warren, caverns, galleries): world size, room shapes, pillars, winding tunnels, refuge room. The start tunnel is straight and never leads into the refuge; hiding pockets need standing room.</td><td>Layout and marker tests over many seeds. 96cd670, b5ceefb, tag <code>m7-cave-styles</code></td></tr>
+<tr><td><b>M8</b></td><td>Clinging to walls and ceilings (surface-following up vector and camera), over the network, with claw-scrape sounds and tremor instead of footsteps, and gliding (no lift, wind sounds, network flag).</td><td>Climb test in every wall direction, two-peer cling test both ways, cling sensing test. 444bd52 to 117e773</td></tr>
+<tr><td><b>M9.1</b></td><td>Prey respawn: the host adds one prey per 90 s while there are fewer than 3, at the feeding spot farthest from the players; the guest is told.</td><td>Solo and two-peer tests. a69b014</td></tr>
+<tr><td><b>M9.2</b></td><td>Crickets: small ambient animals that hop between feeding spots, go quiet after loud sounds and keep out of closed ground.</td><td>Cricket test (one rare flake remains, section 6). 2f6e324</td></tr>
+<tr><td><b>M9.3</b></td><td>Water: seeded grotto pools in side chambers (identical on both peers); wading and deep water slow you, no sprint or jump in deep water; splash and wade sounds; no digging near pools (host-enforced).</td><td>Generation test over 8 seeds, wading test. 93504ed</td></tr>
+<tr><td><b>M9.4</b></td><td>Two feedback rounds (section 2): new controls, sonar sees dug tunnels, dev demo level with every cave style outlined, real sound recordings, black water with a full waterline outline.</td><td>Demo level test. 2f6e324, 49e6001</td></tr>
+<tr><td><b>Hitch fix</b></td><td>Ground-path searches are skipped for listeners out of reach (the ground path is never shorter than the straight line); all sounds and recordings load at cave load (about 230 ms once).</td><td>Jitter test now prints slow frames: walking spikes gone, 3 single 33 ms drops remain while standing at the start. 940c1c4</td></tr>
+<tr><td><b>M9.5</b></td><td>Creatures in water: pools cost 4x for path-finding (routes go round), prey and predator slowed, wading sounds carry further in the air and less through the ground.</td><td>Creature water test. 2a84122</td></tr>
+<tr><td><b>M6 prototype</b></td><td>Explored-area memory: the outline of what you have seen with your own click or call stays faintly visible, fades over 150 s, is refreshed only by looking again; switch in the audio panel or F6.</td><td>Memory test. 99ea394</td></tr>
+<tr><td><b>Stones (M9)</b></td><td>G throws a stone: pouch of 3, 0.8 s cooldown, one found again every 25 s. It flies an arc, clacks where it lands, bounces once, clacks quieter, or plops in water. The predator walks over to look (no suspicion; a hunting predator is not drawn away). The other player hears it as a direction cue.</td><td>Stone test, 20 checks. e7098c0</td></tr>
+<tr><td><b>Burrower (M9)</b></td><td>One per cave, host only, lives in the rock. It feels only ground noise (steps, dragging, digging, a stone), never a click or call, and tunnels towards it digging real terrain edits through the same dig path any tool uses. Hard rock, pools and the start chamber stop it; its tunnels are walkable by other creatures. A heavy grind with strong tremor is the warning; a standing player within 2 m gets a 1 s telegraph and one hit, then it rests 8 s.</td><td>Burrower test. 6c4067e</td></tr>
+</table>
+
+<h2 class="pb">4. Current controls</h2>
+<table>
+<tr><th style="width:24%">Key</th><th>Action</th></tr>
+<tr><td>W A S D, Shift, Ctrl, C</td><td>Move, sprint, creep, crawl toggle</td></tr>
+<tr><td>Q / E</td><td>Short sonar click / long call pulse</td></tr>
+<tr><td>Left mouse</td><td>Claw strike; while sprinting a lunge</td></tr>
+<tr><td>Hold right mouse</td><td>Dig</td></tr>
+<tr><td>Space</td><td>Jump; a second Space next to a surface clings; hold Space while falling to glide</td></tr>
+<tr><td>Alt</td><td>Dodge</td></tr>
+<tr><td>F</td><td>Interact (pick up, push, revive)</td></tr>
+<tr><td>Z / X</td><td>Tribe call: here / danger</td></tr>
+<tr><td>G (new)</td><td>Throw a stone</td></tr>
+<tr><td>F6 (new), F4, F3</td><td>Explored-area memory on or off, audio panel, developer labels</td></tr>
+</table>
+<p class="small">Report 9 listed Space as dodge and R as dig; both changed in feedback round 1.</p>
+
+<h2>5. Screenshots</h2>
+<p class="box"><b>How these were taken.</b> The game is deliberately almost black: you see only what a pulse has just touched. These pictures were taken with a developer view that draws the whole map all the time as a wireframe (the demo level's view), at 1280x720 on the second screen. Sounds, memory and the stone have no useful still picture (they are sound, or faint by design), so they are covered by tests in section 3 and not shown.</p>
+<div class="grid">
+<figure><img src="report_assets/r10_01_click_start.png"><figcaption>A click in the start chamber, toward the tunnel mouth: the wave on top of the wireframe map.</figcaption></figure>
+<figure><img src="report_assets/r10_03_water_click.png"><figcaption>Water, M9.3 and M9.4 round 2: a click at the edge of a pool. The pool is black, the wireframe stops at the waterline and the whole waterline is outlined.</figcaption></figure>
+<figure><img src="report_assets/r10_04_water_call.png"><figcaption>The same pool during a call pulse.</figcaption></figure>
+<figure><img src="report_assets/r10_09_water_lit.png"><figcaption>The same pool seen from above with the developer lights on: a black disc in a bowl, no sonar.</figcaption></figure>
+</div>
+<h3>Cave styles (M7), seen from above</h3>
+<div class="grid">
+<figure><img src="report_assets/r10_style_1_classic.png"><figcaption>Classic.</figcaption></figure>
+<figure><img src="report_assets/r10_style_2_warren.png"><figcaption>Warren: many small rooms joined by winding tunnels. Black discs are pools.</figcaption></figure>
+<figure><img src="report_assets/r10_style_3_caverns.png"><figcaption>Caverns.</figcaption></figure>
+<figure><img src="report_assets/r10_style_4_galleries.png"><figcaption>Galleries. The four styles sit side by side in the demo map, so each picture also shows parts of its neighbours; the camera is centred on the style's middle.</figcaption></figure>
+</div>
+<h3>The burrower's work</h3>
+<figure><img src="report_assets/r10_08_burrower_tunnel_top.png" style="max-width:70%"><figcaption>Top view after the burrower was fed a tremor target in the rock for 26 s: the isolated corridor at the upper right is the 10.8 m tunnel it dug, with the player's rooms at the lower left. It is a real terrain edit: every creature small enough can walk it.</figcaption></figure>
+<p class="small">A picture of clinging was taken too; it showed only wall lines and nothing the text does not already say, so it is left out.</p>
+
+<h2>6. Regression and the bot session</h2>
+<table>
+<tr><th style="width:68%">Run</th><th>Result</th></tr>
+<tr><td>Full run before the burrower (on e7098c0, stones included)</td><td>Reported failed: "prey respawn, two peers" failed once, then passed 3 of 3 alone (a flake). The bot passed on its third try.</td></tr>
+<tr><td>Full run with the burrower</td><td><b class="ok">Passed</b>, 37 suites. Bot session: timeout at 420 s, then won in 229 s.</td></tr>
+<tr><td>Run with the M6 memory (earlier today)</td><td>Bot best-of-3 failed once (timeout 420 s, lost at 122 s, lost at 56 s); replays lost at 167 s and 142 s, then won at 290 s. One win in six attempts on that build.</td></tr>
+</table>
+<p>The suites other than the bot passed in every full run listed here except the single flake above. The bot is the least reliable gate: earlier builds won within one or two tries, recent ones need more. I have not found the cause. The bot may simply be hit more often by creatures in water or by the new styles' routes; this is a guess and untested.</p>
+
+<h2>7. Open items and what was not verified</h2>
+<ul>
+<li><b>Human gates M1 and M5</b> are still pending.</li>
+<li><b>Water outline:</b> the screenshots in section 5 are the first time the waterline outline has been seen on screen in my own checks; earlier attempts at capturing it failed.</li>
+<li><b>Jitter:</b> the hitches I measured while walking are fixed; wall and physics jitter was not measured, and you have not yet confirmed that it feels fixed.</li>
+<li><b>Stones:</b> no on-screen count of stones left and no sound for an empty pouch; prey do not react; stones do not hit creatures; the refill is a timer.</li>
+<li><b>Burrower:</b> steers greedily and can stall at a wall (it gives up after 3 s); ignores the predator and prey; synthesised sounds only; nobody has met it in play.</li>
+<li><b>Memory:</b> one player's memory only, not shared; not judged by a person, which the roadmap asks for before it becomes permanent.</li>
+<li><b>M6 refinements:</b> cleaner contour lines, clearer source distinction, audio refinement are not done.</li>
+<li><b>Cricket test:</b> one rare flake in "a predator close by silences it for longer" (1 in about 9 runs).</li>
+<li><b>All tuning numbers</b> for water, stones, the burrower and memory are provisional (<code>resources/tuning.gd</code>, groups marked PROVISIONAL).</li>
+</ul>
+
+<h2>8. Questions for you</h2>
+<ol>
+<li>Which of the remaining M6 items bothers you most: the contour lines, telling sound sources apart, or the audio?</li>
+<li>Should the burrower also hunt the predator or prey, or stay a threat to the tribe only?</li>
+<li>Should stones be found in the cave (limited supply) instead of refilling on a timer?</li>
+<li>Do you want the bot gate relaxed (for example best of 5) or its cause investigated first?</li>
+</ol>
+</body></html>
