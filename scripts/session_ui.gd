@@ -179,13 +179,13 @@ func _notify(text: String, secs: float = 5.0) -> void:
 	_toast.visible = true
 	_toast_left = secs
 
-func _on_peer_left(_id: int) -> void:
+func _on_peer_left(id: int) -> void:
 	if NetSession.test_mode or NetSession.sim_mode:
 		return  # scripted runs keep the leaver's puppet so their timelines continue
 	var world := get_tree().get_first_node_in_group("world")
-	if world != null and world.has_method("remove_second_player"):
-		world.remove_second_player()
-	_notify("The other player left the session")
+	if world != null and world.has_method("remove_player_slot"):
+		world.remove_player_slot(NetSession.slot_of(id))
+	_notify("A player left the session")
 
 func _on_host_lost() -> void:
 	if _automated:

@@ -38,6 +38,7 @@ Run-Scene "clinging sounds and sensing" "res://tests/cling_sense_test.tscn" "CLI
 Run-Scene "camera smooth while clinging" "res://tests/cling_camera_test.tscn" "CAMTEST DONE failed=0"
 Run-Scene "gliding" "res://tests/glide_test.tscn" "GLIDETEST DONE failed=0"
 Run-Script "human hunter vs human hider, two peers" "run_net_round_test.ps1" @() "NET ROUND TEST PASSED"
+Run-Script "one hunter against three hiders, four peers" "run_net_round4_test.ps1" @() "NET ROUND 4 TEST PASSED"
 Run-Script "prey respawn, two peers" "run_net_respawn_test.ps1" @() "NET RESPAWN TEST PASSED"
 Run-Scene "prey respawn" "res://tests/prey_respawn_test.tscn" "RESPAWNTEST DONE failed=0"
 Run-Script "crickets, two peers" "run_net_cricket_test.ps1" @() "NET CRICKET TEST PASSED"

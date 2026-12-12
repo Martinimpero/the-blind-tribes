@@ -3,8 +3,7 @@ extends Control
 ## The host also chooses the cave; the guest just follows. Leaving goes back to the menu.
 
 var _status: Label
-var _p1: Label
-var _p2: Label
+var _rows: Array = []
 var _ready_btn: Button
 var _start_btn: Button
 var _seed: SpinBox
@@ -49,11 +48,11 @@ func _build() -> void:
 	_addr.modulate = Color(0.7, 0.8, 0.9)
 	box.add_child(_addr)
 	box.add_child(HSeparator.new())
-	_p1 = Label.new()
-	_p2 = Label.new()
-	for l in [_p1, _p2]:
+	for i in NetSession.MAX_PLAYERS:
+		var l := Label.new()
 		l.add_theme_font_size_override("font_size", 18)
 		box.add_child(l)
+		_rows.append(l)
 	box.add_child(HSeparator.new())
 	_cave_label = Label.new()
 	box.add_child(_cave_label)
@@ -108,21 +107,31 @@ func _flag(r: bool) -> String:
 	return "READY" if r else "not ready"
 
 func _refresh() -> void:
-	if _p1 == null:
+	if _rows.is_empty():
 		return
 	var host := NetSession.is_host()
-	_am_ready = NetSession.ready_flags[1 if host else 2]
+	var mine := 1 if host else NetSession.my_slot()
+	_am_ready = NetSession.ready_flags.get(mine, false)
 	_ready_btn.text = "Not ready" if _am_ready else "I am ready"
-	_p1.text = "Player 1 (host):  %s" % _flag(NetSession.ready_flags[1])
+	for i in NetSession.MAX_PLAYERS:
+		var slot := i + 1
+		var who := "Player %d" % slot
+		if slot == 1:
+			who += " (host, the HUNTER)" if NetSession.slots().size() > 1 else " (host, a hider against the AI hunter)"
+		elif slot == mine:
+			who += " (you, a hider)"
+		else:
+			who += " (a hider)"
+		var present: bool = slot in NetSession.slots()
+		(_rows[i] as Label).text = "%s:  %s" % [who, _flag(NetSession.ready_flags.get(slot, false)) if present else "waiting for someone to join"]
+		(_rows[i] as Label).modulate = Color(1, 1, 1, 1.0 if present else 0.45)
 	if host:
-		_p2.text = "Player 2:  %s" % (_flag(NetSession.ready_flags[2]) if NetSession.has_remote_peer() else "waiting for someone to join")
 		var ips: Array[String] = []
 		for a in IP.get_local_addresses():
 			if a.count(".") == 3 and not a.begins_with("127.") and not a.begins_with("169.254."):
 				ips.append(a)
-		_addr.text = "Your friend joins at: %s   port %d" % [", ".join(ips) if not ips.is_empty() else "(address unknown)", NetSession.DEFAULT_PORT]
+		_addr.text = "Your friends join at: %s   port %d" % [", ".join(ips) if not ips.is_empty() else "(address unknown)", NetSession.DEFAULT_PORT]
 	else:
-		_p2.text = "Player 2 (you):  %s" % _flag(NetSession.ready_flags[2])
 		_addr.text = "Connected to the host"
 	if NetSession.terrain_seed >= 0:
 		_cave_label.text = "Cave: generated, seed %d" % NetSession.terrain_seed

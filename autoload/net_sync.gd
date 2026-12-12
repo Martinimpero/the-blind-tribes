@@ -19,7 +19,7 @@ var snapshots_received: int = 0   # client
 var _acc: float = 0.0
 var _next_food_id: int = 1
 var _targets: Dictionary = {}     # Node -> [pos, yaw] smoothed toward on clients
-var _last_c_time: float = 0.0
+var _last_c_time: Dictionary = {}   # player slot -> time of its last move packet
 var _foods: Dictionary = {}       # net id -> food node
 
 func _ready() -> void:
@@ -42,10 +42,10 @@ func _player_by_id(id: int) -> Node:
 	var e = SensoryBus.entities.get(id)
 	return e if e != null and is_instance_valid(e) else null
 
-func _on_peer_joined(_id: int) -> void:
+func _on_peer_joined(id: int) -> void:
 	var main := get_tree().get_first_node_in_group("world")
-	if main != null and main.has_method("spawn_second_player"):
-		main.spawn_second_player()
+	if main != null and main.has_method("spawn_player_for_slot"):
+		main.spawn_player_for_slot(NetSession.slot_of(id))
 
 # ---- client -> host: own movement, validated -----------------------------------------------
 
@@ -92,21 +92,23 @@ func send_interact_press() -> void:
 func _c_state(pos: Vector3, yaw: float, pitch: float, flags: int, up: Vector3 = Vector3.UP, fwd: Vector3 = Vector3.FORWARD) -> void:
 	if not multiplayer.is_server():
 		return
-	var puppet := _player_by_id(2)
+	var sender := multiplayer.get_remote_sender_id()
+	var slot := NetSession.slot_of(sender)
+	var puppet := _player_by_id(slot)
 	if puppet == null:
 		return
 	var now := Time.get_ticks_msec() / 1000.0
-	var dt := clampf(now - _last_c_time, 0.016, 0.5)
-	_last_c_time = now
+	var dt := clampf(now - float(_last_c_time.get(slot, 0.0)), 0.016, 0.5)
+	_last_c_time[slot] = now
 	if puppet.incapacitated:
-		_maybe_correct(puppet, pos, 0.4)
+		_maybe_correct(sender, puppet, pos, 0.4)
 		return
 	# Validation: the fastest legal motion is a lunge or dodge (~8 m/s), with slack for jitter.
 	var from: Vector3 = puppet.global_position
 	var flat := Vector2(pos.x - from.x, pos.z - from.z).length()
 	if flat > 8.0 * dt * 1.6 + 0.4 or absf(pos.y - from.y) > 3.0:
 		corrections += 1
-		_send_correction(from)
+		_send_correction(sender, from)
 		return
 	# Walls: the step may not cross solid cave geometry (layer 1).
 	var lift := (up.normalized() if (flags & 64) != 0 and up.length() > 0.5 else Vector3.UP) * 0.3   # a clinger's body stands on its surface, not on the floor
@@ -114,7 +116,7 @@ func _c_state(pos: Vector3, yaw: float, pitch: float, flags: int, up: Vector3 = 
 	if not puppet.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 		corrections += 1
 		wall_rejections += 1
-		_send_correction(from)
+		_send_correction(sender, from)
 		return
 	puppet.global_position = pos
 	puppet.apply_net_orientation((flags & 64) != 0, up, fwd, yaw)
@@ -126,19 +128,19 @@ func _c_state(pos: Vector3, yaw: float, pitch: float, flags: int, up: Vector3 = 
 	puppet.net_interact_held = (flags & 8) != 0
 	puppet.current_mode = ["creep", "walk", "run", "crawl"][(flags >> 4) & 3]
 
-func _maybe_correct(puppet: Node, pos: Vector3, tol: float) -> void:
+func _maybe_correct(peer: int, puppet: Node, pos: Vector3, tol: float) -> void:
 	if Vector2(pos.x - puppet.global_position.x, pos.z - puppet.global_position.z).length() > tol:
-		_send_correction(puppet.global_position)
+		_send_correction(peer, puppet.global_position)
 
-func _send_correction(pos: Vector3) -> void:
+func _send_correction(peer: int, pos: Vector3) -> void:
 	NetSession.later(func() -> void:
-		if NetSession.has_remote_peer():
-			_h_correct.rpc(pos))
+		if NetSession.has_remote_peer() and peer in multiplayer.get_peers():
+			_h_correct.rpc_id(peer, pos))
 
 @rpc("any_peer", "call_remote", "reliable")
 func _c_interact() -> void:
 	if multiplayer.is_server():
-		var puppet := _player_by_id(2)
+		var puppet := _player_by_id(NetSession.slot_of(multiplayer.get_remote_sender_id()))
 		if puppet != null:
 			puppet.net_interact_pressed = true
 

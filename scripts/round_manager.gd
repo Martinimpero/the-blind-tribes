@@ -141,8 +141,9 @@ func _begin(players: Array) -> void:
 		var p: Node = hiders[i]
 		p.global_position = pos + Vector3.UP * 0.05
 		p.velocity = Vector3.ZERO
-		if p.entity_id == 2 and NetSession.has_remote_peer():
-			_rm_place.rpc(pos + Vector3.UP * 0.05)
+		var peer := NetSession.peer_of_slot(p.entity_id)
+		if p.entity_id > 1 and peer > 1:
+			_rm_place.rpc_id(peer, pos + Vector3.UP * 0.05)
 
 @rpc("authority", "call_remote", "reliable")
 func _rm_place(pos: Vector3) -> void:

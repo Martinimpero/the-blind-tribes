@@ -35,7 +35,9 @@ var simulated_latency_ms: int = 0
 ## direct path (no lobby) so the test scripts behave as before.
 var from_menu: bool = false
 var last_message: String = ""          # shown on the menu after leaving a session
-var ready_flags := {1: false, 2: false}
+const MAX_PLAYERS := 4                 # one host plus up to three guests (1 hunter against 3 hiders)
+var peer_slot := {1: 1}                # network peer id -> player slot (1 = host, 2..MAX_PLAYERS = guests in join order)
+var ready_flags := {1: false}          # player slot -> ready
 var in_game: bool = false              # the world scene is running
 const MAIN_SCENE := "res://scenes/main.tscn"
 const LOBBY_SCENE := "res://scenes/lobby.tscn"
@@ -44,6 +46,8 @@ const MENU_SCENE := "res://scenes/menu.tscn"
 func _ready() -> void:
 	multiplayer.connected_to_server.connect(func() -> void:
 		connected = true
+		if peer_slot.size() < 2:
+			peer_slot = {1: 1, multiplayer.get_unique_id(): 2}     # joined without a lobby (scripted runs): the first guest
 		joined.emit())
 	multiplayer.server_disconnected.connect(func() -> void:
 		print("NET: host disconnected")
@@ -59,15 +63,21 @@ func _ready() -> void:
 		get_tree().quit(1))
 	multiplayer.peer_connected.connect(func(id: int) -> void:
 		if multiplayer.is_server():
-			ready_flags = {1: false, 2: false}
+			var slot := 2
+			while slot in peer_slot.values():
+				slot += 1
+			peer_slot[id] = slot
+			_reset_flags()
 			peer_joined.emit(id)
 			lobby_changed.emit()
 			_broadcast_lobby())
 	multiplayer.peer_disconnected.connect(func(id: int) -> void:
 		if multiplayer.is_server():
-			ready_flags = {1: false, 2: false}
-			peer_left.emit(id)
-			lobby_changed.emit())
+			peer_left.emit(id)            # listeners can still look up the leaver's slot
+			peer_slot.erase(id)
+			_reset_flags()
+			lobby_changed.emit()
+			_broadcast_lobby())
 	var port := DEFAULT_PORT
 	var join_ip := ""
 	var host := false
@@ -105,7 +115,7 @@ func is_host() -> bool:
 
 func host_game(port: int = DEFAULT_PORT) -> Error:
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_server(port, 1)
+	var err := peer.create_server(port, MAX_PLAYERS - 1)
 	if err == OK:
 		multiplayer.multiplayer_peer = peer
 		mode = "host"
@@ -127,6 +137,30 @@ func join_game(ip: String, port: int = DEFAULT_PORT) -> Error:
 func has_guest() -> bool:
 	return multiplayer.is_server() and has_remote_peer()
 
+func slot_of(peer_id: int) -> int:
+	return int(peer_slot.get(peer_id, 0))
+
+func my_slot() -> int:
+	return slot_of(multiplayer.get_unique_id())
+
+## The network peer that plays a player slot (0 if nobody does).
+func peer_of_slot(slot: int) -> int:
+	for p in peer_slot:
+		if peer_slot[p] == slot:
+			return int(p)
+	return 0
+
+## Slots of everybody present, host first.
+func slots() -> Array:
+	var s: Array = peer_slot.values()
+	s.sort()
+	return s
+
+func _reset_flags() -> void:
+	ready_flags = {}
+	for s in peer_slot.values():
+		ready_flags[s] = false
+
 ## Any peer: my own ready flag. The host's own is set locally.
 func set_ready(r: bool) -> void:
 	if multiplayer.is_server():
@@ -139,7 +173,9 @@ func set_ready(r: bool) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _s_ready(r: bool) -> void:
 	if multiplayer.is_server():
-		ready_flags[2] = r
+		var slot := slot_of(multiplayer.get_remote_sender_id())
+		if slot > 0:
+			ready_flags[slot] = r
 		lobby_changed.emit()
 		_broadcast_lobby()
 
@@ -148,17 +184,18 @@ func host_set_cave(seed_value: int) -> void:
 	if not multiplayer.is_server():
 		return
 	terrain_seed = seed_value
-	ready_flags = {1: false, 2: false}
+	_reset_flags()
 	lobby_changed.emit()
 	_broadcast_lobby()
 
 func _broadcast_lobby() -> void:
 	if multiplayer.is_server() and has_remote_peer():
-		_l_state.rpc(ready_flags[1], ready_flags[2], terrain_seed)
+		_l_state.rpc(ready_flags, peer_slot, terrain_seed)
 
 @rpc("authority", "call_remote", "reliable")
-func _l_state(r1: bool, r2: bool, seed_value: int) -> void:
-	ready_flags = {1: r1, 2: r2}
+func _l_state(flags: Dictionary, slots_map: Dictionary, seed_value: int) -> void:
+	ready_flags = flags
+	peer_slot = slots_map
 	terrain_seed = seed_value
 	lobby_changed.emit()
 
@@ -166,7 +203,10 @@ func _l_state(r1: bool, r2: bool, seed_value: int) -> void:
 func can_start() -> bool:
 	if not multiplayer.is_server():
 		return false
-	return ready_flags[1] and (not has_remote_peer() or ready_flags[2])
+	for s in peer_slot.values():
+		if not ready_flags.get(s, false):
+			return false
+	return true
 
 func host_start() -> void:
 	if not can_start():
@@ -199,7 +239,7 @@ func _l_back() -> void:
 
 func _enter_lobby() -> void:
 	in_game = false
-	ready_flags = {1: false, 2: false}
+	_reset_flags()
 	get_tree().paused = false
 	get_tree().change_scene_to_file(LOBBY_SCENE)
 
@@ -213,7 +253,8 @@ func leave_to_menu(message: String = "") -> void:
 	connected = false
 	in_game = false
 	from_menu = true
-	ready_flags = {1: false, 2: false}
+	peer_slot = {1: 1}
+	ready_flags = {1: false}
 	last_message = message
 	get_tree().paused = false
 	get_tree().change_scene_to_file(MENU_SCENE)

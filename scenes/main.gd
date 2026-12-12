@@ -76,15 +76,19 @@ func _ready() -> void:
 		if cave.has_method("pool_zones"):
 			ts.protected_zones = cave.pool_zones()       # no digging into or under the pools
 		ts.reach_check = func(peer: int, center: Vector3) -> bool:
-			var who: Node = SensoryBus.entities.get(1 if peer == 1 else 2)
+			var who: Node = SensoryBus.entities.get(NetSession.slot_of(peer))
 			return who != null and is_instance_valid(who) and who.global_position.distance_to(cave._world(center)) <= 4.0
 	# Player 1 is the host's, player 2 the client's. Solo play has only player 1; a client
 	# builds both at once, the host adds player 2 when the client connects (NetSync).
 	var is_client := NetSession.mode == "client"
 	var player: CharacterBody3D = _make_player("Player", 1, not is_client)
 	if is_client:
-		_make_player("Player2", 2, true)
-		player = get_node("Player2")
+		# a client builds every player of the session at once; its own is the local one
+		var mine := NetSession.my_slot()
+		for s in NetSession.slots():
+			if s != 1:
+				_make_player(_player_node_name(s), s, s == mine)
+		player = get_node(_player_node_name(mine))
 
 	var hud: Control = HudScript.new()
 	hud.camera = player.camera
@@ -140,7 +144,9 @@ func _ready() -> void:
 	if NetSession.sim_mode and NetSession.mode == "solo":
 		spawn_second_player()   # quick single-process bot run: the second player just stands there
 	if NetSession.is_host() and NetSession.has_remote_peer():
-		spawn_second_player()   # the guest was already connected (lobby): its player appears now
+		for s in NetSession.slots():
+			if s != 1:
+				spawn_player_for_slot(s)     # the guests were already connected (lobby): their players appear now
 	if not NetSession.demo_level:
 		_label_landmarks(cave)
 		_print_route_lengths(cave)
@@ -172,27 +178,37 @@ func _unhandled_input(event: InputEvent) -> void:
 	p.global_position = (r["start"] as Vector3) + Vector3(-1.2, 0.05, 0)
 	p.velocity = Vector3.ZERO
 
+static func _player_node_name(slot: int) -> String:
+	return "Player" if slot == 1 else "Player%d" % slot
+
 func _make_player(node_name: String, id: int, local: bool) -> CharacterBody3D:
 	var p: CharacterBody3D = PlayerScript.new()
 	p.name = node_name
 	p.is_local = local
 	p.fixed_id = id
 	add_child(p)
-	p.global_position = (_cave.get_node("spawn_%d" % id) as Node3D).global_position + Vector3.UP * 0.05
+	p.global_position = (_cave.get_node("spawn_%d" % mini(id, 2)) as Node3D).global_position + Vector3.UP * 0.05 + Vector3(0, 0, 1.2 * maxi(id - 2, 0))
 	return p
 
 ## Host: the guest left; its player disappears and the session goes on with the host alone.
-func remove_second_player() -> void:
-	if has_node("Player2"):
-		var p := get_node("Player2")
+func remove_player_slot(slot: int) -> void:
+	var n := _player_node_name(slot)
+	if slot > 1 and has_node(n):
+		var p := get_node(n)
 		p.remove_from_group("players")
 		p.queue_free()
 
+func remove_second_player() -> void:
+	remove_player_slot(2)
+
 ## Host: the client joined, so its player (a puppet moved by the client's packets) appears.
+func spawn_player_for_slot(slot: int) -> void:
+	if slot > 1 and not has_node(_player_node_name(slot)):
+		_make_player(_player_node_name(slot), slot, false)
+		print("NET: player %d joined" % slot)
+
 func spawn_second_player() -> void:
-	if not has_node("Player2"):
-		_make_player("Player2", 2, false)
-		print("NET: player 2 joined")
+	spawn_player_for_slot(2)
 
 func _spawn_test_emitters(cave: Node3D) -> void:
 	var human_hunter: bool = NetSession.is_round() and (NetSession.has_remote_peer() or NetSession.mode == "client")
