@@ -5,8 +5,8 @@ Nobody can see. One player is the **hunter**, the others are **hiders**. You fin
 ## How a round works
 
 1. **Hiding period (20 s).** The hiders run off and hide. The hunter is held in place and cannot hear anything.
-2. **The hunt (3 min).** The hunter is released and tries to catch every hider by touching them (left mouse, or a running lunge).
-3. A hider that is caught is out for the round. **The hunter wins if everybody is caught; the hiders win if one of them is still free when the timer ends.**
+2. **The hunt (3 min).** The hunter is released and tries to catch every hider with a strike (left mouse). The strike is committed: a short wind-up (about 0.35 s, with an audible thud and half speed), then the hit lands where you aimed, so a hider who steps away in time is safe. After a strike the hunter needs about 1.4 s before the next one.
+3. A hider that is caught is out for the round, but keeps listening: you hear the round through the hunter's ears until it ends. **The hunter wins if everybody is caught; the hiders win if one of them is still free when the timer ends.**
 4. The host starts the **next round**: the hunter changes every round (host first, then each guest). Points: the hunter gets 1 per catch, every hider still free at the end gets 2. Hiding in the start chamber does not work (the nest is off limits: 8 s there counts as caught).
 
 Alone, you are a hider and an AI hunter hunts you.
@@ -30,7 +30,7 @@ The host's PC must accept UDP port 24680 (allow it in the Windows firewall promp
 | Shift / Ctrl (hold) | Run (loud) / creep (quiet) |
 | Q | Short sonar click: shows the walls around you for a moment, **and other players can hear it** |
 | E | Long sonar pulse: longer, louder, heard further |
-| Left mouse | Hunter: strike (catches a hider within about 1.4 m). While running: a 3 m lunge |
+| Left mouse | Hunter: strike (wind-up about 0.35 s, then catches a hider within reach; about 1.4 s recovery). While running: a 3 m lunge |
 | Right mouse (hold) | Dig into earth, sediment and soft rock. Hard rock cannot be dug. Digging is loud and shakes the ground |
 | G | Throw a stone (3 in the pouch, one comes back every 25 s). It clacks where it lands: a false sound for the hunter |
 | Space | Jump. Space again next to a wall or ceiling: cling and walk along it. Hold Space while falling: glide (hiders; also the hunter) |
@@ -44,6 +44,8 @@ The host's PC must accept UDP port 24680 (allow it in the Windows firewall promp
 - Everything makes sound. The hunter is big and heavy: its steps are deeper and slower than yours. Hiders sound lighter and quicker. Creeping is quiet, running is loud.
 - The hunter feels the ground more strongly than a hider does. Standing still lowers what you give away; digging, running and calling raise it.
 - Water changes sound: wading is loud in the air and quiet in the ground. Stones and dripping water are not creatures.
+- Hunter climbing and gliding have their own deep, heavy sounds, different from walking.
+- The host can switch on an optional lobby rule: a hider who stays completely still for 30 s calls out by itself (like a tribe call, repeating every 5 s while still). It is off by default.
 - A sonar pulse tells **you** about the walls. It does not show creatures, to anybody. But it makes noise.
 
 ## What we want to learn
