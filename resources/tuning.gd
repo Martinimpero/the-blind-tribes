@@ -162,6 +162,13 @@ static func get_default() -> Resource:
 @export var memory_opacity: float = 0.32         # brightness of a just-seen remembered outline (a click is 1.0)
 @export var memory_floor: float = 0.07           # what a remembered outline fades down to, and stays at
 @export var memory_fade_s: float = 150.0         # seconds for the fade from full to the floor
+@export_group("Throwable stones (M9, PROVISIONAL)")
+@export var stone_pouch: int = 3                 # stones carried at the start, and the most you can hold
+@export var stone_regain_s: float = 25.0        # seconds to find another stone while the pouch is not full
+@export var stone_cooldown: float = 0.8         # s between throws
+@export var stone_speed: float = 13.0           # m/s at release
+@export var stone_lure_s: float = 0.15          # the predator walks to a stone landing it hears at least this strongly (it has no suspicion gain)
+@export var stone_second_clack: float = 0.5     # the bounce after the first landing: radius multiplier
 @export_group("Water (M9.3, PROVISIONAL)")
 @export var pool_count: int = 2                  # grotto pools per cave (side chambers off ordinary rooms)
 @export var pool_depth: float = 1.0              # m below the floor at the centre of a pool's basin
@@ -232,6 +239,8 @@ static func get_default() -> Resource:
 	"player_wade_walk": Vector2(9, 2),
 	"player_wade_run": Vector2(18, 4),
 	"player_splash": Vector2(20, 5),
+	"stone_impact": Vector2(22, 5),      # a sharp clack on rock: carries far in the air, little tremor
+	"stone_splash": Vector2(14, 0),      # a plop in water: shorter, no tremor
 }
 
 @export_group("Event repeat intervals (s)")

@@ -6,6 +6,7 @@ extends Node
 const SE = preload("res://scripts/sensory_event.gd")
 const Tuning = preload("res://resources/tuning.gd")
 const Propagation = preload("res://scripts/propagation.gd")
+const ThrownStone = preload("res://scripts/thrown_stone.gd")
 
 ## Fired on every peer for every event: on the host at creation, on clients at receipt.
 signal event_received(ev)
@@ -76,6 +77,56 @@ func emit_preset(preset: String, origin: Vector3, source_id: int, radius_mult: f
 	ev.ground_radius = r.y * radius_mult
 	_publish(ev)
 	return ev
+
+## Stones (M9): the pouch is counted on the host. Any peer asks to throw; the host checks the pouch and the cooldown,
+## then launches the stone from where the thrower's head is, along their view.
+var _pouch: Dictionary = {}     # entity id -> {n: int, next: float (time the next stone is found)}
+
+func stones_left(id: int) -> int:
+	var T := Tuning.get_default() as Tuning
+	var p: Dictionary = _pouch.get(id, {"n": T.stone_pouch, "next": 0.0})
+	var t := now()
+	while int(p["n"]) < T.stone_pouch and t >= float(p["next"]):
+		p["n"] = int(p["n"]) + 1
+		p["next"] = float(p["next"]) + T.stone_regain_s
+	if int(p["n"]) >= T.stone_pouch:
+		p["next"] = t + T.stone_regain_s
+	_pouch[id] = p
+	return int(p["n"])
+
+func request_throw(entity_id: int, origin: Vector3, dir: Vector3) -> void:
+	if multiplayer.is_server():
+		_host_throw(entity_id, origin, dir)
+	else:
+		NetSession.later(func() -> void:
+			if NetSession.has_remote_peer():
+				_rpc_throw.rpc_id(1, entity_id, origin, dir))
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_throw(entity_id: int, origin: Vector3, dir: Vector3) -> void:
+	if multiplayer.is_server():
+		_host_throw(entity_id, origin, dir)
+
+## Returns the stone (or null when refused) so tests can follow it.
+func _host_throw(entity_id: int, origin: Vector3, dir: Vector3):
+	var ent: Node3D = entities.get(entity_id)
+	if ent == null or not is_instance_valid(ent) or dir.length() < 0.1:
+		return null
+	if ent.get("downed") == true or ent.get("dead") == true:
+		return null
+	if origin.distance_to(ent.global_position) > 3.0:
+		return null   # a stone starts at the thrower's head, not across the map
+	var T := Tuning.get_default() as Tuning
+	var t := now()
+	var key := "%d:throw" % entity_id
+	if t < float(_ready_at.get(key, 0.0)):
+		return null
+	if stones_left(entity_id) <= 0:
+		return null
+	_ready_at[key] = t + T.stone_cooldown
+	var p: Dictionary = _pouch[entity_id]
+	p["n"] = int(p["n"]) - 1
+	return ThrownStone.launch(ent.get_parent(), origin, dir, entity_id)
 
 ## Any peer. Pulses, tribe calls, pounce and dodge are requests the host validates (Spec L).
 func request_action(entity_id: int, action: String) -> void:

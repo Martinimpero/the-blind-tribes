@@ -1,7 +1,7 @@
 extends RefCounted
 ## One sensory event (Spec B). Created on the host, broadcast to peers as a Dictionary.
 
-enum Type { STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, CLICK, CALL, TRIBE_CALL, POUNCE, DODGE, SNIFF, PLANT, GROWL, DISTRESS, REVIVE, AMBIENT, DIG, CLING, GLIDE }
+enum Type { STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, CLICK, CALL, TRIBE_CALL, POUNCE, DODGE, SNIFF, PLANT, GROWL, DISTRESS, REVIVE, AMBIENT, DIG, CLING, GLIDE, STONE }
 enum Faction { TRIBE, PREY, PREDATOR, WORLD }
 enum Signature { TRIBE_RHYTHM, SMALL_QUICK, LARGE_HEAVY, WATER, DRIP, CRICKET }
 enum Size { S, M, L }
@@ -57,6 +57,9 @@ const PRESETS := {
 	"player_wade_walk": [Type.STEP, Faction.TRIBE, Signature.WATER, Size.M, 0],
 	"player_wade_run": [Type.STEP, Faction.TRIBE, Signature.WATER, Size.M, 0],
 	"player_splash": [Type.STEP, Faction.TRIBE, Signature.WATER, Size.L, 1],
+	# A thrown stone landing (M9): belongs to nobody (WORLD), so it is no tribe member to the other player, and only the predator reacts.
+	"stone_impact": [Type.STONE, Faction.WORLD, Signature.SMALL_QUICK, Size.S, 0],
+	"stone_splash": [Type.STONE, Faction.WORLD, Signature.WATER, Size.S, 1],
 }
 
 var id: int = 0

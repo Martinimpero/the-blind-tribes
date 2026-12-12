@@ -254,3 +254,18 @@ nothing between clicks.
 * Test: `memory_test`. Not done: the other M6 items (cleaner contour lines, source distinction, audio refinement) need
   your call on what is wrong; memory is not shared between players; not judged by a person yet (the roadmap asks for a
   session before it becomes permanent).
+
+## M9 Throwable stones (PROVISIONAL)
+
+* G throws a stone along the view with a little loft (`PlayerController.throw_stone`, `SensoryBus.request_throw`). The host
+  owns the pouch (`stone_pouch` 3, one found again every `stone_regain_s` 25 s) and the `stone_cooldown` 0.8 s, and refuses a
+  throw that starts more than 3 m from the thrower or from a downed player.
+* The stone is invisible (`scripts/thrown_stone.gd`, host only): a ballistic arc at `stone_speed` 13 m/s checked with a ray
+  against the terrain each physics tick. First landing: a clack (`stone_impact`, 22 m in the air, 5 m through the ground) and
+  a bounce; the second landing is `stone_second_clack` (0.5) as loud and ends it. In a pool it is a plop (`stone_splash`,
+  14 m, no tremor) and stops.
+* A landing is a WORLD-faction event with no source: the other player hears it as an ordinary direction cue, prey and
+  crickets ignore it. The predator (`_on_stone`) walks over to look (Investigate) with no suspicion gain; one that is
+  already hunting or attacking is not drawn away.
+* Test: `stone_test`. Open: no on-screen count of stones left and no sound for an empty pouch; prey do not react to stones
+  (they could bolt from a clack); stones do not hit creatures; pouch refill is a time rule, not found stones in the cave.

@@ -127,7 +127,7 @@ static func ensure_input_actions() -> void:
 		"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
 		"sprint": KEY_SHIFT, "creep": KEY_CTRL, "crawl_toggle": KEY_C,
 		"click": KEY_Q, "call": KEY_E, "jump": KEY_SPACE, "dodge": KEY_ALT, "interact": KEY_F,
-		"tribe_here": KEY_Z, "tribe_danger": KEY_X,
+		"tribe_here": KEY_Z, "tribe_danger": KEY_X, "throw_stone": KEY_G,
 	}
 	for action in binds:
 		if InputMap.has_action(action):
@@ -676,6 +676,12 @@ func _i_pressed() -> bool:
 	net_interact_pressed = false
 	return p
 
+## G: throw a stone along the view (M9). The host owns the pouch and the cooldown.
+func throw_stone() -> void:
+	var dir := -camera.global_transform.basis.z
+	dir = (dir + Vector3.UP * 0.18).normalized()      # a little loft, as when throwing at a far wall
+	SensoryBus.request_throw(entity_id, get_ear_position(), dir)
+
 func cancel_lunge() -> void:
 	_lunge_time = 0.0
 	_dash_time = 0.0
@@ -689,6 +695,8 @@ func _handle_actions(input_dir: Vector2, wish: Vector3, forward: Vector3) -> voi
 		SensoryBus.request_action(entity_id, "tribe_here")
 	if Input.is_action_just_pressed("tribe_danger"):
 		SensoryBus.request_action(entity_id, "tribe_danger")
+	if Input.is_action_just_pressed("throw_stone") and not carrying and not clinging:
+		throw_stone()
 	# Left mouse: a short claw strike on whatever is right in front; while running (Shift + moving) it is a lunge
 	# instead. Digging is the right mouse button, so defending yourself can never start an excavation.
 	var lmb := Input.is_action_just_pressed("melee")

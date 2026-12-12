@@ -47,6 +47,7 @@ Run-Scene "water: pools in every cave" "res://tests/water_gen_test.tscn" "WATERG
 Run-Scene "water: wading, no digging" "res://tests/water_test.tscn" "WATERTEST DONE failed=0"
 Run-Scene "water: creatures wade" "res://tests/creature_water_test.tscn" "CREATUREWATER DONE failed=0"
 Run-Scene "explored-area memory" "res://tests/memory_test.tscn" "MEMTEST DONE failed=0"
+Run-Scene "throwable stones" "res://tests/stone_test.tscn" "STONETEST DONE failed=0"
 Run-Scene "predator fit" "res://tests/predator_fit_test.tscn" "FITTEST DONE failed=0"
 Run-Scene "controls" "res://tests/controls_test.tscn" "CTRLTEST DONE failed=0"
 Run-Scene "digging" "res://tests/dig_test.tscn" "DIGTEST DONE failed=0"

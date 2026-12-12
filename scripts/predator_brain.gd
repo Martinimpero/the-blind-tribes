@@ -67,7 +67,30 @@ func dev_label() -> String:
 
 # ---- hearing --------------------------------------------------------------
 
+## A stone landing somewhere (M9): it walks over to look. It is a lure only: no suspicion, and a predator already
+## hunting or attacking a player is not drawn away.
+func _on_stone(ev) -> void:
+	if state == S.HUNT or state == S.ATTACK:
+		return
+	if _t < _chamber_ignore_until and cave.in_start_chamber(ev.origin):
+		return
+	var r: Dictionary = Propagation.evaluate(ev, global_position + Vector3.UP * 0.6,
+		global_position, T.predator_k_air, T.predator_k_ground)
+	var s: float = maxf(r["s_air"], r["s_ground"])
+	if s < T.stone_lure_s:
+		return
+	_last_perceived = _t
+	_set_target(ev, s)
+	if state == S.INVESTIGATE:
+		_path_goal = Vector3(INF, 0, INF)   # re-plan towards the new sound
+		_sniffing = false
+	else:
+		_enter(S.INVESTIGATE)
+
 func _on_event(ev) -> void:
+	if multiplayer.is_server() and ev.type == SE.Type.STONE:
+		_on_stone(ev)
+		return
 	if not multiplayer.is_server() or ev.faction != SE.Faction.TRIBE:
 		return
 	if ev.type == SE.Type.CLICK:

@@ -41,6 +41,7 @@ static func stream_for(ev) -> AudioStreamWAV:
 		SE.Type.REVIVE: key = "revive"
 		SE.Type.CLING: key = "cling"
 		SE.Type.GLIDE: key = "glide"
+		SE.Type.STONE: key = "splash" if ev.variant == 1 else "stone_clack"
 		SE.Type.DIG: key = ["dig_earth", "dig_sediment", "dig_rock", "dig_fail"][clampi(ev.variant, 0, 3)]
 		SE.Type.AMBIENT:
 			match ev.signature:
@@ -91,7 +92,7 @@ static func playback_for(ev) -> Dictionary:
 const ALL_KEYS := ["tribe_step", "prey_step", "predator_step", "drag", "breath", "prey_breath", "predator_breath", "prey_feed",
 	"prey_scrabble", "prey_chirp", "click", "call", "here", "danger", "distress", "revive", "whoosh", "whoosh_short",
 	"dig_earth", "dig_sediment", "dig_rock", "dig_fail", "cling", "glide", "predator_sniff", "predator_plant",
-	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble"]
+	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble", "stone_clack"]
 const REAL_FILES := ["stone01.ogg", "mud02.ogg", "leaves01.ogg", "leaves02.ogg", "gravel.ogg", "crickets_1.mp3"]
 
 ## Builds every synthesised sound and loads every recording up front. Building one in GDScript takes tens of
@@ -231,6 +232,11 @@ static func _voice(duration: float, f0: float, f1: float, vib_hz: float, vib_dep
 static func _build(key: String) -> AudioStreamWAV:
 	_rng.seed = hash(key)
 	match key:
+		"stone_clack":   # a pebble on rock: a hard tick, a short ring, and a quieter second tick
+			var a := _burst(0.05, 1800.0, 7000.0, 150.0, 0.0005)
+			_add(a, _arr(0.18, func(t): return sin(TAU * 2300.0 * t) * exp(-t * 38.0) * 0.35), 1.0, 0.0)
+			_add(a, _burst(0.04, 1500.0, 6000.0, 170.0, 0.0005), 0.45, 0.09)
+			return _out(a, 0.6, 8000.0)
 		# --- footsteps: soft pads, light patter, heavy thud ---
 		"tribe_step":
 			var a := _burst(0.12, 150.0, 900.0, 55.0)
