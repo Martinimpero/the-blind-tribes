@@ -36,6 +36,7 @@ var simulated_latency_ms: int = 0
 ## Menu flow (M2): lobby between the menu and the game. Command-line flags keep the old
 ## direct path (no lobby) so the test scripts behave as before.
 var from_menu: bool = false
+var session_port: int = DEFAULT_PORT   # port of the current host or join
 var last_message: String = ""          # shown on the menu after leaving a session
 const MAX_PLAYERS := 4                 # one host plus up to three guests (1 hunter against 3 hiders)
 var peer_slot := {1: 1}                # network peer id -> player slot (1 = host, 2..MAX_PLAYERS = guests in join order)
@@ -117,7 +118,32 @@ func _ready() -> void:
 func is_host() -> bool:
 	return multiplayer.is_server()
 
+## Splits "192.168.1.5", "192.168.1.5:24680" or " host.name:2000 " into [address, port]. Empty address stays empty.
+static func parse_address(text: String, default_port: int = DEFAULT_PORT) -> Array:
+	var t := text.strip_edges()
+	for pre in ["udp://", "enet://", "http://"]:
+		if t.begins_with(pre):
+			t = t.trim_prefix(pre)
+	var port := default_port
+	if t.count(":") == 1:
+		var parts := t.split(":")
+		t = parts[0].strip_edges()
+		if parts[1].strip_edges().is_valid_int():
+			var pv := int(parts[1].strip_edges())
+			if pv >= 1024 and pv <= 65535:
+				port = pv
+	return [t, port]
+
+## The addresses a friend on the same network (or VPN) can use to reach this machine.
+static func local_addresses() -> Array[String]:
+	var out: Array[String] = []
+	for a in IP.get_local_addresses():
+		if a.count(".") == 3 and not a.begins_with("127.") and not a.begins_with("169.254."):
+			out.append(a)
+	return out
+
 func host_game(port: int = DEFAULT_PORT) -> Error:
+	session_port = port
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(port, MAX_PLAYERS - 1)
 	if err == OK:
@@ -127,6 +153,7 @@ func host_game(port: int = DEFAULT_PORT) -> Error:
 	return err
 
 func join_game(ip: String, port: int = DEFAULT_PORT) -> Error:
+	session_port = port
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(ip, port)
 	if err == OK:

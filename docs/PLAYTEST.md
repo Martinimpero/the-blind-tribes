@@ -15,12 +15,14 @@ Alone, you are a hider and an AI hunter hunts you.
 
 Unzip `BlindTribes-Playtest.zip` and run `Play.bat`. In the menu:
 
-- **Host a session**: you land in a lobby that shows your address. Friends type it in **Join**. Press **I am ready**; when everybody present is ready, the host presses **Start the session**. Up to 3 guests join. The host is the hunter in round 1.
-- **Join a friend's session**: type the host's IP, press Join, then **I am ready**.
-- **Play solo**: you against the AI hunter.
+- **Host a game**: you land in a lobby that shows the address to give your friends (**Copy the address** copies it). Friends press **Join a game**, paste it and press **Join**. Everybody presses **I am ready**; the host presses **Start the session**. Up to 3 guests join. The host is the hunter in round 1.
+- **Join a game**: paste the host's address (the port is optional), press **Join**, then **I am ready**.
+- **Play solo against the AI hunter**.
 - **Audio settings**: also in game with **F4** (please tell us what levels feel right).
 
-The host's PC must accept UDP port 24680 (allow it in the Windows firewall prompt; over the internet the host also needs that port forwarded). **Esc** opens the menu; the game keeps running while it is open.
+Step by step, including friends far away (Tailscale) and troubleshooting: see `SESSION_SETUP.txt` in this package.
+
+The host's PC must accept UDP port 24680 (allow it in the Windows firewall prompt; over the internet use a VPN such as Tailscale or forward that port). **Esc** opens the menu; the game keeps running while it is open.
 
 ## Controls
 

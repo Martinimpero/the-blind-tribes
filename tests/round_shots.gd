@@ -16,6 +16,21 @@ func snap(name: String) -> void:
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(OS.get_environment("SHOT_DIR"))
+	if OS.get_environment("MODE") == "menu":
+		var menu: Node = load("res://scenes/menu.tscn").instantiate()
+		add_child(menu)
+		await frames(20)
+		await snap("m1_menu.png")
+		menu._show_join(true)
+		menu._ip.text = "192.168.1.20"
+		await frames(10)
+		await snap("m2_join.png")
+		menu._show_join(false)
+		menu._advanced_box.visible = true
+		await frames(10)
+		await snap("m3_advanced.png")
+		get_tree().quit()
+		return
 	# 1. the lobby, hosting, one guest slot empty
 	if OS.get_environment("MODE") == "lobby":
 		NetSession.round_flag = true

@@ -12,6 +12,7 @@ New-Item -ItemType Directory -Force $pkg | Out-Null
 & $godot --headless --path $root --export-release "Windows Desktop" (Join-Path $pkg "TheBlindTribes.exe") | Out-Null
 Set-Content (Join-Path $pkg "Play.bat") "@echo off`r`nstart `"`" TheBlindTribes.exe" -Encoding ascii
 Copy-Item (Join-Path $root "docs\PLAYTEST.md") (Join-Path $pkg "README-PLAYTEST.txt")
+Copy-Item (Join-Path $root "docs\SESSION_SETUP.md") (Join-Path $pkg "SESSION_SETUP.txt")
 $zip = Join-Path $root "build\BlindTribes-Playtest.zip"
 Remove-Item $zip -Force -ErrorAction SilentlyContinue
 Compress-Archive -Path "$pkg\*" -DestinationPath $zip

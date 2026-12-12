@@ -10,6 +10,7 @@ var _seed: SpinBox
 var _cave_label: Label
 var _dev_cave: CheckBox
 var _addr: Label
+var _copy_btn: Button
 var _am_ready := false
 
 func _ready() -> void:
@@ -46,7 +47,18 @@ func _build() -> void:
 	box.add_child(title)
 	_addr = Label.new()
 	_addr.modulate = Color(0.7, 0.8, 0.9)
+	_addr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_addr)
+	if NetSession.is_host():
+		_copy_btn = Button.new()
+		_copy_btn.text = "Copy the address"
+		_copy_btn.pressed.connect(func() -> void:
+			var ips := NetSession.local_addresses()
+			if not ips.is_empty():
+				var txt := _best_address(ips) + ("" if NetSession.session_port == NetSession.DEFAULT_PORT else ":%d" % NetSession.session_port)
+				DisplayServer.clipboard_set(txt)
+				_copy_btn.text = "Copied: " + txt)
+		box.add_child(_copy_btn)
 	box.add_child(HSeparator.new())
 	for i in NetSession.MAX_PLAYERS:
 		var l := Label.new()
@@ -108,6 +120,25 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if _dev_cave != null and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
 		_dev_cave.visible = not _dev_cave.visible
 
+func _is_vpn(a: String) -> bool:
+	if not a.begins_with("100."):
+		return false
+	var second := int(a.split(".")[1])
+	return second >= 64 and second <= 127      # the carrier-grade range Tailscale uses
+
+func _is_virtual(a: String) -> bool:
+	return a.begins_with("192.168.137.") or a.begins_with("192.168.56.") or a.begins_with("172.")   # hotspot sharing, VirtualBox, WSL / Docker
+
+## The address to copy: a real home-network address first (virtual adapters last), a VPN one if that is all there is.
+func _best_address(ips: Array[String]) -> String:
+	for a in ips:
+		if (a.begins_with("192.168.") or a.begins_with("10.")) and not _is_virtual(a):
+			return a
+	for a in ips:
+		if _is_vpn(a):
+			return a
+	return ips[0]
+
 func _flag(r: bool) -> String:
 	return "READY" if r else "not ready"
 
@@ -131,11 +162,22 @@ func _refresh() -> void:
 		(_rows[i] as Label).text = "%s:  %s" % [who, _flag(NetSession.ready_flags.get(slot, false)) if present else "waiting for someone to join"]
 		(_rows[i] as Label).modulate = Color(1, 1, 1, 1.0 if present else 0.45)
 	if host:
-		var ips: Array[String] = []
-		for a in IP.get_local_addresses():
-			if a.count(".") == 3 and not a.begins_with("127.") and not a.begins_with("169.254."):
-				ips.append(a)
-		_addr.text = "Your friends join at: %s   port %d" % [", ".join(ips) if not ips.is_empty() else "(address unknown)", NetSession.DEFAULT_PORT]
+		var ips := NetSession.local_addresses()
+		if ips.is_empty():
+			_addr.text = "Your address is unknown (no network found)."
+		else:
+			var port_txt := "" if NetSession.session_port == NetSession.DEFAULT_PORT else ":%d" % NetSession.session_port
+			var lines: Array[String] = []
+			var vpn := ""
+			for x in ips:
+				if _is_vpn(x):
+					vpn = x
+			lines.append("Friends in the same home or house: Join with  %s%s" % [_best_address(ips) if not _is_vpn(_best_address(ips)) else ips[0], port_txt])
+			if vpn != "":
+				lines.append("Friends far away, with the same VPN (Tailscale): Join with  %s%s" % [vpn, port_txt])
+			else:
+				lines.append("Friends far away: see the setup guide (a VPN such as Tailscale is the easy way).")
+			_addr.text = "\n".join(lines)
 	else:
 		_addr.text = "Connected to the host"
 	if NetSession.terrain_seed >= 0:

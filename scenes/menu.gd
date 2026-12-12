@@ -1,10 +1,10 @@
 extends Control
-## Makeshift start menu: play on the generated cave (F3 reveals the developer switch for the handcrafted reference cave), then solo,
-## host or join, without the command line. Any game command-line flag skips the menu, so
-## the test scripts and play_coop.ps1 behave as before.
+## Start menu: Host a game, Join a game, Play solo. The developer options (cave seed, port, simulated latency, demo level)
+## sit behind "Advanced". Any game command-line flag skips the menu, so the test scripts behave as before.
 
 const MAIN := "res://scenes/main.tscn"
 const GAME_FLAGS := ["--host", "--join", "--terrain", "--sim", "--bot", "--net-test", "--solo"]
+const SAVE := "user://menu.cfg"
 
 var _terrain: CheckBox
 var _seed: SpinBox
@@ -12,6 +12,11 @@ var _ip: LineEdit
 var _port: SpinBox
 var _latency: SpinBox
 var _status: Label
+var _main_box: VBoxContainer
+var _join_box: VBoxContainer
+var _advanced_box: VBoxContainer
+var _join_btn: Button
+var _connecting := false
 
 func _ready() -> void:
 	for a in ([] if NetSession.from_menu else OS.get_cmdline_user_args()):
@@ -38,14 +43,27 @@ func _row(parent: Control, label: String, field: Control) -> void:
 	h.add_child(field)
 	parent.add_child(h)
 
-func _button(parent: Control, text: String, cb: Callable) -> void:
+func _button(parent: Control, text: String, cb: Callable, big := false) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size.y = 40
+	b.custom_minimum_size.y = 56 if big else 40
+	if big:
+		b.add_theme_font_size_override("font_size", 20)
 	b.pressed.connect(cb)
 	parent.add_child(b)
+	return b
+
+func _note(parent: Control, text: String) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.modulate = Color(0.7, 0.8, 0.9)
+	parent.add_child(l)
+	return l
 
 func _build() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SAVE)
 	var bg := ColorRect.new()
 	bg.color = Color(0.03, 0.03, 0.05)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -54,57 +72,106 @@ func _build() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var box := VBoxContainer.new()
-	box.custom_minimum_size.x = 440
+	box.custom_minimum_size.x = 460
 	box.add_theme_constant_override("separation", 10)
 	center.add_child(box)
 	var title := Label.new()
-	title.text = "THE BLIND TRIBES  -  test menu"
-	title.add_theme_font_size_override("font_size", 26)
+	title.text = "THE BLIND TRIBES"
+	title.add_theme_font_size_override("font_size", 30)
 	box.add_child(title)
 
-	_terrain = CheckBox.new()
-	_terrain.text = "Generated cave (untick = handcrafted reference cave)"
-	_terrain.button_pressed = true
-	_terrain.visible = false  # handcrafted cave is a developer test map: F3 reveals this switch
-	box.add_child(_terrain)
-	_seed = SpinBox.new()
-	_seed.min_value = 0
-	_seed.max_value = 9999
-	_seed.value = 1
-	_row(box, "Terrain seed", _seed)
-	_button(box, "Play solo", func() -> void: _go("solo"))
-	_button(box, "Demo level: every cave style, outlined, no creatures", func() -> void: _go("demo"))
-
-	box.add_child(HSeparator.new())
-	_port = SpinBox.new()
-	_port.min_value = 1024
-	_port.max_value = 65535
-	_port.value = NetSession.DEFAULT_PORT
-	_row(box, "Port", _port)
-	_latency = SpinBox.new()
-	_latency.min_value = 0
-	_latency.max_value = 500
-	_latency.value = 0
-	_row(box, "Simulated latency ms", _latency)
-	_button(box, "Host a session (friend joins)", func() -> void: _go("host"))
-	_ip = LineEdit.new()
-	_ip.text = "127.0.0.1"
-	_row(box, "Host address", _ip)
-	_button(box, "Join a friend's session (the host chooses the cave)", func() -> void: _go("join"))
+	# --- main page ---
+	_main_box = VBoxContainer.new()
+	_main_box.add_theme_constant_override("separation", 10)
+	box.add_child(_main_box)
+	_button(_main_box, "Host a game", func() -> void: _go("host"), true)
+	_note(_main_box, "You open a lobby and get an address to give your friends.")
+	_button(_main_box, "Join a game", func() -> void: _show_join(true), true)
+	_note(_main_box, "Your friend gives you their address.")
+	_button(_main_box, "Play solo against the AI hunter", func() -> void: _go("solo"))
 	var audio := preload("res://scripts/audio_panel.gd").new()
 	audio.visible = false
-	_button(box, "Audio settings", func() -> void:
+	_button(_main_box, "Audio settings", func() -> void:
 		if audio.visible:
 			audio.close_panel()
 		else:
 			audio.visible = true)
-	box.add_child(audio)
-	_button(box, "Quit", func() -> void: get_tree().quit())
+	_main_box.add_child(audio)
+	var adv_toggle := CheckButton.new()
+	adv_toggle.text = "Advanced options"
+	adv_toggle.toggled.connect(func(on: bool) -> void: _advanced_box.visible = on)
+	_main_box.add_child(adv_toggle)
+	_advanced_box = VBoxContainer.new()
+	_advanced_box.visible = false
+	_advanced_box.add_theme_constant_override("separation", 8)
+	_main_box.add_child(_advanced_box)
+	_terrain = CheckBox.new()
+	_terrain.text = "Generated cave (untick = handcrafted reference cave)"
+	_terrain.button_pressed = true
+	_terrain.visible = false  # handcrafted cave is a developer test map: F3 reveals this switch
+	_advanced_box.add_child(_terrain)
+	_seed = SpinBox.new()
+	_seed.min_value = 0
+	_seed.max_value = 9999
+	_seed.value = int(cfg.get_value("menu", "seed", 1))
+	_row(_advanced_box, "Cave seed", _seed)
+	_port = SpinBox.new()
+	_port.min_value = 1024
+	_port.max_value = 65535
+	_port.value = NetSession.DEFAULT_PORT
+	_row(_advanced_box, "Port (host)", _port)
+	_latency = SpinBox.new()
+	_latency.min_value = 0
+	_latency.max_value = 500
+	_latency.value = 0
+	_row(_advanced_box, "Simulated latency ms", _latency)
+	_button(_advanced_box, "Demo level: every cave style, outlined, no creatures", func() -> void: _go("demo"))
+	_button(_main_box, "Quit", func() -> void: get_tree().quit())
+
+	# --- join page ---
+	_join_box = VBoxContainer.new()
+	_join_box.add_theme_constant_override("separation", 10)
+	_join_box.visible = false
+	box.add_child(_join_box)
+	var jt := Label.new()
+	jt.text = "Join a game"
+	jt.add_theme_font_size_override("font_size", 22)
+	_join_box.add_child(jt)
+	_note(_join_box, "Paste the address your friend shows in their lobby, for example 192.168.1.20 (the port is optional: 192.168.1.20:24680).")
+	_ip = LineEdit.new()
+	_ip.placeholder_text = "Host address"
+	_ip.text = str(cfg.get_value("menu", "address", ""))
+	_ip.custom_minimum_size.y = 44
+	_ip.add_theme_font_size_override("font_size", 20)
+	_ip.text_submitted.connect(func(_t: String) -> void: _go("join"))
+	_join_box.add_child(_ip)
+	_join_btn = _button(_join_box, "Join", func() -> void: _go("join"), true)
+	_button(_join_box, "Back", func() -> void: _show_join(false))
+
 	_status = Label.new()
 	_status.modulate = Color(1, 0.6, 0.5)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_status)
 
+func _show_join(on: bool) -> void:
+	_main_box.visible = not on
+	_join_box.visible = on
+	_status.text = ""
+	if on:
+		_ip.grab_focus()
+		_ip.caret_column = _ip.text.length()
+
+func _remember(address: String) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SAVE)
+	if address != "":
+		cfg.set_value("menu", "address", address)
+	cfg.set_value("menu", "seed", int(_seed.value))
+	cfg.save(SAVE)
+
 func _go(kind: String) -> void:
+	if _connecting:
+		return
 	NetSession.demo_level = kind == "demo"
 	NetSession.terrain_seed = int(_seed.value) if _terrain.button_pressed else -1
 	NetSession.simulated_latency_ms = int(_latency.value)
@@ -114,17 +181,25 @@ func _go(kind: String) -> void:
 	var err := OK
 	match kind:
 		"host":
+			_remember("")
 			err = NetSession.host_game(int(_port.value))
 			if err != OK:
-				_status.text = "Could not start (error %d). Is the port already in use?" % err
+				_status.text = "Could not open the lobby (error %d). Is the game already running on this computer, using the same port?" % err
 				return
 			get_tree().change_scene_to_file(NetSession.LOBBY_SCENE)
 		"join":
-			err = NetSession.join_game(_ip.text.strip_edges(), int(_port.value))
-			if err != OK:
-				_status.text = "Could not start (error %d)." % err
+			var parsed := NetSession.parse_address(_ip.text)
+			if str(parsed[0]) == "":
+				_status.text = "Type the host's address first."
 				return
-			_status.text = "Connecting..."
+			_remember(_ip.text.strip_edges())
+			err = NetSession.join_game(str(parsed[0]), int(parsed[1]))
+			if err != OK:
+				_status.text = "That address does not look right (error %d)." % err
+				return
+			_connecting = true
+			_join_btn.disabled = true
+			_status.text = "Connecting to %s ..." % parsed[0]
 			if not NetSession.joined.is_connected(_on_joined):
 				NetSession.joined.connect(_on_joined)
 				NetSession.connect_failed.connect(_on_connect_failed)
@@ -135,7 +210,7 @@ func _on_joined() -> void:
 	get_tree().change_scene_to_file(NetSession.LOBBY_SCENE)
 
 func _on_connect_failed() -> void:
-	NetSession.leave_to_menu("Could not reach the host. Check the address and that the host is waiting in the lobby.")
+	NetSession.leave_to_menu("Could not reach the host. Check the address, that the host is already in the lobby, and that the same port is open (see the setup guide).")
 
 func _start() -> void:
 	get_tree().change_scene_to_file(MAIN)
