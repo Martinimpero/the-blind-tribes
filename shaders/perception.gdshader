@@ -25,6 +25,11 @@ uniform float edge_threshold = 0.03;
 uniform float contour = 0.0; // >0: sonar contour rings so smooth (generated) rock shows its shape
 uniform float contour_spacing = 1.2;
 uniform float reveal_all = 0.0; // >0: the demo level: every surface outlined all the time, with a world-space contour grid
+uniform sampler2D mem_tex : filter_nearest, repeat_disable; // M6: when each cell was last seen by this player
+uniform float mem_on = 1.0;
+uniform float mem_opacity = 0.3;
+uniform float mem_floor = 0.07;
+uniform float mem_fade = 150.0;
 uniform vec4 pool_a[4]; // x = centre x, y = water surface y, z = centre z, w = radius of the waterline
 uniform int pool_n = 0;
 uniform vec3 line_color : source_color = vec3(0.75, 0.88, 1.0);
@@ -89,6 +94,19 @@ void fragment() {
 			float w = fwidth(dist_o) * 1.0 + 0.012;
 			float cl = 1.0 - smoothstep(w * 0.5, w * 1.5, k);
 			cont = max(cont, cl * clamp(vis * fade * lead, 0.0, 1.0) * contour);
+		}
+	}
+
+	// Explored-area memory: cells this player has already seen with a click or a call keep a faint outline that
+	// fades slowly; it is only refreshed by looking again, so anything that changes after leaving stays unseen.
+	if (mem_on > 0.5) {
+		vec2 gm = (world.xz - grid_origin) / grid_size;
+		if (gm.x >= 0.0 && gm.y >= 0.0 && gm.x <= 1.0 && gm.y <= 1.0) {
+			float seen_at = texture(mem_tex, gm).r;
+			if (seen_at > 0.0) {
+				float k = clamp((now - seen_at) / mem_fade, 0.0, 1.0);
+				lines = max(lines, mix(mem_opacity, mem_floor, k));
+			}
 		}
 	}
 

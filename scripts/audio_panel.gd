@@ -29,6 +29,11 @@ func _ready() -> void:
 		h.add_child(s)
 		sliders[k] = s
 		box.add_child(h)
+	var mem := CheckBox.new()
+	mem.text = "Remember explored areas (prototype, F6)"
+	mem.button_pressed = AudioPrefs.get_flag("memory", true)
+	mem.toggled.connect(func(on: bool) -> void: AudioPrefs.set_flag("memory", on))
+	box.add_child(mem)
 	var row := HBoxContainer.new()
 	var reset := Button.new()
 	reset.text = "Defaults"

@@ -236,3 +236,21 @@ at the bottom (only the standard-height row, `is_open`, sees the pool as closed)
   predator is heard further through the air in water and less through the rock, so prey hear it coming sooner.
 * Test: `creature_water_test`. Not done: prey do not hide in pools, creatures do not swim or avoid deep water
   differently, no behaviour that uses water on purpose (crossing to shake pursuit).
+
+## M6: explored-area memory (PROVISIONAL, switchable prototype)
+
+A simple per-player record of what you have already looked at, so a cave you have explored does not go back to
+nothing between clicks.
+* **What it stores:** per grid cell, the clock time you last saw it with your OWN click or call (`PerceptionRenderer._mem_image`,
+  one float per cell, local to each peer so it is per player by construction). Other players' clicks never mark it.
+  The cells are the ones the pulse could see (the same line-of-sight set as the pulse, after its one-cell dilation).
+* **What it draws:** in remembered cells, the ordinary depth-edge outline at `memory_opacity` (0.32) fading to
+  `memory_floor` (0.07) over `memory_fade_s` (150 s); a click is 1.0. It is not refreshed except by looking again.
+* **After you leave:** a tunnel dug where you have not looked has no marked cells, so it stays black until you
+  come and click there. The edge case: a wall removed inside a remembered area shows its new geometry in that area
+  (the shader draws the current depth, not a snapshot).
+* **Switch:** "Remember explored areas" in the audio panel (F4 in game, and the start menu), or F6 in game; saved with the
+  audio settings (`AudioPrefs.get_flag("memory")`, default on).
+* Test: `memory_test`. Not done: the other M6 items (cleaner contour lines, source distinction, audio refinement) need
+  your call on what is wrong; memory is not shared between players; not judged by a person yet (the roadmap asks for a
+  session before it becomes permanent).

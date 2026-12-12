@@ -23,6 +23,8 @@ var camera: Camera3D
 var _mat := ShaderMaterial.new()
 var _vis_image: Image
 var _vis_tex: ImageTexture
+var _mem_image: Image          # M6: per cell, the clock time you last saw it with your own click or call (0 = never)
+var _mem_tex: ImageTexture
 var _pulse_a := PackedVector4Array()
 var _pulse_b := PackedVector4Array()
 var _next_slot: int = 0
@@ -43,6 +45,13 @@ func setup(p_camera: Camera3D, p_cave: Node3D, p_player: Node3D) -> void:
 	_mat.shader = load("res://shaders/perception.gdshader")
 	_vis_image = Image.create(cave.GW, cave.GH * MAX_PULSES, false, Image.FORMAT_R8)
 	_vis_tex = ImageTexture.create_from_image(_vis_image)
+	_mem_image = Image.create(cave.GW, cave.GH, false, Image.FORMAT_RF)
+	_mem_tex = ImageTexture.create_from_image(_mem_image)
+	_mat.set_shader_parameter("mem_tex", _mem_tex)
+	_mat.set_shader_parameter("mem_opacity", T.memory_opacity)
+	_mat.set_shader_parameter("mem_floor", T.memory_floor)
+	_mat.set_shader_parameter("mem_fade", T.memory_fade_s)
+	_mat.set_shader_parameter("mem_on", 1.0 if AudioPrefs.get_flag("memory", true) else 0.0)
 	for i in MAX_PULSES:
 		_pulse_a.append(Vector4.ZERO)
 		_pulse_b.append(Vector4.ZERO)
@@ -120,7 +129,7 @@ func add_pulse(ev) -> void:
 	var start := _clock()
 	_pulse_a[slot] = Vector4(ev.origin.x, ev.origin.y, ev.origin.z, ev.reveal_radius)
 	_pulse_b[slot] = Vector4(start, ev.pulse_fade, T.reveal_wave_speed, 1.0)
-	_write_visibility(slot, ev.origin, ev.reveal_radius)
+	_write_visibility(slot, ev.origin, ev.reveal_radius, ev.source_id == player.entity_id)
 	_push_pulses()
 	pulse_log.append([ev.reveal_radius, (Time.get_ticks_usec() - t0) / 1000.0, ev.source_id])
 	for entry in ev.revealed:
@@ -138,7 +147,7 @@ func clear_marks() -> void:
 
 ## Marks the cells the pulser can see (raycast from the origin), then dilates by one cell
 ## so the wall faces bordering visible floor are drawn too.
-func _write_visibility(slot: int, origin: Vector3, radius: float) -> void:
+func _write_visibility(slot: int, origin: Vector3, radius: float, remember: bool = false) -> void:
 	var gw: int = cave.GW
 	var gh: int = cave.GH
 	var base := slot * gh
@@ -182,7 +191,11 @@ func _write_visibility(slot: int, origin: Vector3, radius: float) -> void:
 				var y: int = cell.y + dj
 				if x >= 0 and y >= 0 and x < gw and y < gh:
 					_vis_image.set_pixel(x, base + y, Color(1, 1, 1, 1))
+					if remember:
+						_mem_image.set_pixel(x, y, Color(maxf(_clock(), 0.001), 0, 0, 1))
 	_vis_tex.update(_vis_image)
+	if remember:
+		_mem_tex.update(_mem_image)
 
 func _tag_text(e, faction: int) -> String:
 	if e != null and is_instance_valid(e) and e.has_method("dev_label"):
@@ -239,9 +252,27 @@ func _spawn_silhouette(entry: Dictionary, start: float, fade: float, origin: Vec
 	(mi.get_node("Tag") as Label3D).text = _tag_text(SensoryBus.entities.get(entry["id"]), entry.get("faction", 0))
 	_silhouettes.append({"node": mi, "start": start, "fade": fade, "id": entry["id"], "origin": origin, "radius": radius})
 
+## F6 switches the explored-area memory (the setting is saved with the audio panel's).
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F6:
+		AudioPrefs.set_flag("memory", not AudioPrefs.get_flag("memory", true))
+		AudioPrefs.save()
+
+## Forgets everything seen so far (tests).
+func clear_memory() -> void:
+	_mem_image.fill(Color(0, 0, 0, 1))
+	_mem_tex.update(_mem_image)
+
+## When this cell was last seen by this player (clock seconds), 0 if never.
+func memory_at(cell: Vector2i) -> float:
+	if cell.x < 0 or cell.y < 0 or cell.x >= cave.GW or cell.y >= cave.GH:
+		return 0.0
+	return _mem_image.get_pixel(cell.x, cell.y).r
+
 func _process(_delta: float) -> void:
 	var now := _clock()
 	_mat.set_shader_parameter("now", now)
+	_mat.set_shader_parameter("mem_on", 1.0 if AudioPrefs.get_flag("memory", true) else 0.0)
 	var dirty := false
 	for i in MAX_PULSES:
 		if _pulse_b[i].w > 0.5 and now - _pulse_b[i].x >= _pulse_b[i].y:

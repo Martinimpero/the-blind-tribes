@@ -24,7 +24,17 @@ func _ready() -> void:
 	if cf.load(PATH) == OK:
 		for k in CATEGORIES:
 			_vol[k] = clampf(float(cf.get_value("audio", k, _vol[k])), 0.0, 1.0)
+		_flags["memory"] = bool(cf.get_value("game", "memory", true))
 	_apply_master()
+
+## Game switches kept beside the volumes (M6): name -> bool, saved in the same file.
+var _flags: Dictionary = {}
+
+func get_flag(key: String, default: bool = true) -> bool:
+	return bool(_flags.get(key, default))
+
+func set_flag(key: String, v: bool) -> void:
+	_flags[key] = v
 
 func get_volume(key: String) -> float:
 	return _vol.get(key, 1.0)
@@ -43,6 +53,8 @@ func save() -> void:
 	var cf := ConfigFile.new()
 	for k in CATEGORIES:
 		cf.set_value("audio", k, _vol[k])
+	for fk in _flags:
+		cf.set_value("game", fk, _flags[fk])
 	cf.save(PATH)
 
 func _apply_master() -> void:
