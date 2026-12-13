@@ -15,7 +15,7 @@ Alone, you are a hider and an AI hunter hunts you.
 
 Unzip `BlindTribes-Playtest.zip` and run `Play.bat`. In the menu:
 
-- **Host a game**: you land in a lobby that shows the address to give your friends (**Copy the address** copies it). Friends press **Join a game**, paste it and press **Join**. Everybody presses **I am ready**; the host presses **Start the session**. Up to 3 guests join. The host is the hunter in round 1.
+- **Host a game**: you land in a lobby that shows the address to give your friends (**Copy the address** copies it). Friends press **Join a game**, paste it and press **Join**. In the lobby exactly one player is the **chaser** (the hunter): press **I want to be the chaser** to take the role when nobody has it; the host's checkbox decides whether the role passes to the next player after each round. Everybody presses **I am ready**; the host presses **Start the session**. Up to 3 guests join. By default the host is the chaser in round 1.
 - **Join a game**: paste the host's address (the port is optional), press **Join**, then **I am ready**.
 - **Play solo against the AI hunter**.
 - **Audio settings**: also in game with **F4** (please tell us what levels feel right).

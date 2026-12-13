@@ -36,6 +36,10 @@ func _ready() -> void:
 		NetSession.round_flag = true
 		NetSession.from_menu = true
 		NetSession.host_game()
+		if OS.get_environment("PEERS") != "":
+			NetSession.peer_slot = {1: 1, 555: 2, 556: 3}
+			NetSession.ready_flags = {1: true, 2: false, 3: true}
+			NetSession.chaser_slot = 2
 		var lobby: Node = load("res://scenes/lobby.tscn").instantiate()
 		add_child(lobby)
 		await frames(20)

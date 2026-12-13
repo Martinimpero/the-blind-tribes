@@ -41,6 +41,8 @@ var last_message: String = ""          # shown on the menu after leaving a sessi
 const MAX_PLAYERS := 4                 # one host plus up to three guests (1 hunter against 3 hiders)
 var peer_slot := {1: 1}                # network peer id -> player slot (1 = host, 2..MAX_PLAYERS = guests in join order)
 var ready_flags := {1: false}          # player slot -> ready
+var chaser_slot: int = 1               # the lobby's chosen chaser (exactly one; 0 = nobody has taken the role yet)
+var rotate_chaser: bool = true         # host option: after round 1 the chaser role passes on to the next player each round
 var round_no: int = 1                  # which round of the match this is; the hunter rotates through the players
 var scores := {}                       # player slot -> points over the match (PROVISIONAL scoring, see round_manager.gd)
 var in_game: bool = false              # the world scene is running
@@ -80,6 +82,8 @@ func _ready() -> void:
 		if multiplayer.is_server():
 			peer_left.emit(id)            # listeners can still look up the leaver's slot
 			peer_slot.erase(id)
+			if chaser_slot not in peer_slot.values():
+				chaser_slot = 1 if peer_slot.size() <= 1 else 0     # alone again: the host; otherwise somebody must take it
 			_reset_flags()
 			lobby_changed.emit()
 			_broadcast_lobby())
@@ -184,7 +188,10 @@ func peer_of_slot(slot: int) -> int:
 ## The slot that hunts in the current round: everybody takes a turn, host first.
 func hunter_slot_for_round() -> int:
 	var s := slots()
-	return int(s[(round_no - 1) % s.size()])
+	var start := maxi(s.find(chaser_slot), 0)          # the chosen chaser hunts round 1
+	if not rotate_chaser:
+		return int(s[start])
+	return int(s[(start + round_no - 1) % s.size()])
 
 ## Host: start the next round of the match for everybody (the world is rebuilt, the terrain is fresh).
 func host_next_round() -> void:
@@ -230,6 +237,41 @@ func _s_ready(r: bool) -> void:
 		lobby_changed.emit()
 		_broadcast_lobby()
 
+## Any peer: take the chaser role (true) or give it up (false). Only one player can be the chaser; taking it while somebody
+## else has it is refused. Returns "" or the reason it was refused (the host's own call; guests see the lobby state change).
+func set_chaser(on: bool) -> String:
+	if multiplayer.is_server():
+		return _apply_chaser(1, on)
+	_s_chaser.rpc_id(1, on)
+	return ""
+
+@rpc("any_peer", "call_remote", "reliable")
+func _s_chaser(on: bool) -> void:
+	if multiplayer.is_server():
+		_apply_chaser(slot_of(multiplayer.get_remote_sender_id()), on)
+
+func _apply_chaser(slot: int, on: bool) -> String:
+	if slot <= 0:
+		return "unknown player"
+	if on:
+		if chaser_slot != 0 and chaser_slot != slot:
+			return "Player %d is already the chaser" % chaser_slot
+		chaser_slot = slot
+	elif chaser_slot == slot:
+		chaser_slot = 0
+	_reset_flags()
+	lobby_changed.emit()
+	_broadcast_lobby()
+	return ""
+
+## Host: choose whether the chaser role rotates after round 1.
+func host_set_rotate(on: bool) -> void:
+	if not multiplayer.is_server():
+		return
+	rotate_chaser = on
+	lobby_changed.emit()
+	_broadcast_lobby()
+
 ## Host: change the cave (seed >= 0 generated; -1 handcrafted developer map). Resets readiness.
 func host_set_cave(seed_value: int) -> void:
 	if not multiplayer.is_server():
@@ -241,10 +283,12 @@ func host_set_cave(seed_value: int) -> void:
 
 func _broadcast_lobby() -> void:
 	if multiplayer.is_server() and has_remote_peer():
-		_l_state.rpc(ready_flags, peer_slot, terrain_seed)
+		_l_state.rpc(ready_flags, peer_slot, terrain_seed, chaser_slot, rotate_chaser)
 
 @rpc("authority", "call_remote", "reliable")
-func _l_state(flags: Dictionary, slots_map: Dictionary, seed_value: int) -> void:
+func _l_state(flags: Dictionary, slots_map: Dictionary, seed_value: int, chaser: int, rotate: bool) -> void:
+	chaser_slot = chaser
+	rotate_chaser = rotate
 	ready_flags = flags
 	peer_slot = slots_map
 	terrain_seed = seed_value
@@ -254,6 +298,8 @@ func _l_state(flags: Dictionary, slots_map: Dictionary, seed_value: int) -> void
 func can_start() -> bool:
 	if not multiplayer.is_server():
 		return false
+	if peer_slot.size() >= 2 and chaser_slot not in peer_slot.values():
+		return false                    # with other people present somebody has to be the chaser
 	for s in peer_slot.values():
 		if not ready_flags.get(s, false):
 			return false
@@ -310,6 +356,7 @@ func leave_to_menu(message: String = "") -> void:
 	from_menu = true
 	peer_slot = {1: 1}
 	ready_flags = {1: false}
+	chaser_slot = 1
 	round_no = 1
 	scores = {}
 	last_message = message

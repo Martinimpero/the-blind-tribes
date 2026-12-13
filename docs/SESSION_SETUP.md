@@ -15,7 +15,8 @@
 1. **Host:** start the game, press **Host a game**. The lobby shows `Friends in the same home or house: Join with  192.168.x.x`. Press **Copy the address** and send it to your friends in chat.
 2. **Friends:** press **Join a game**, paste the address, press **Join**.
 3. Windows asks once whether the game may use the network: the host presses **Allow** (private networks is enough).
-4. Everybody presses **I am ready**. The host presses **Start the session**. The host is the hunter in round 1; the hunter changes every round.
+4. Choose who is the **chaser** (the hunter): exactly one player. The host starts as the chaser; to change, the host presses "I am the chaser" to give the role up and somebody else presses **I want to be the chaser**. The session cannot start while nobody is the chaser. The host can tick whether the role passes on to the next player each round.
+5. Everybody presses **I am ready**. The host presses **Start the session**.
 
 ### Option B: friends far away (Tailscale)
 
