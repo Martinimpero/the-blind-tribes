@@ -22,7 +22,6 @@ const PreyBrain = preload("res://scripts/prey_brain.gd")
 const PredatorBrain = preload("res://scripts/predator_brain.gd")
 const StartChamber = preload("res://scripts/start_chamber.gd")
 const SessionUI = preload("res://scripts/session_ui.gd")
-const RoundManager = preload("res://scripts/round_manager.gd")
 
 var _cave: Node3D
 

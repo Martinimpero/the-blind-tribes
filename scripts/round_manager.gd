@@ -1,4 +1,5 @@
 extends CanvasLayer
+class_name RoundManager
 ## Round manager (stage 1 of the hide-and-seek transition): replaces the start chamber and the food session.
 ## One round: HIDING (hiders get away, the hunter is held back and hears nothing) -> HUNT (the hunter is released,
 ## hiders are caught or survive until the timer ends) -> ENDED (result screen). Host authoritative; the guest gets
@@ -146,18 +147,7 @@ func _begin(players: Array) -> void:
 				spots.append(p)
 	if spots.is_empty():
 		return
-	var from: Vector3 = hunter_pos
-	spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(from) > b.distance_to(from))
-	var chosen: Array = []
-	for s in spots:
-		var apart := true
-		for c in chosen:
-			if (c as Vector3).distance_to(s) < 8.0:
-				apart = false
-		if apart:
-			chosen.append(s)
-		if chosen.size() >= hiders.size():
-			break
+	var chosen: Array = pick_hider_spots(spots, hunter_pos, hiders.size())
 	hiders.sort_custom(func(a: Node, b: Node) -> bool: return a.entity_id < b.entity_id)
 	for i in hiders.size():
 		var pos: Vector3 = chosen[i % chosen.size()]
@@ -167,6 +157,22 @@ func _begin(players: Array) -> void:
 		var peer := NetSession.peer_of_slot(p.entity_id)
 		if p.entity_id > 1 and peer > 1:
 			_rm_place.rpc_id(peer, pos + Vector3.UP * 0.05)
+
+## Starting places for the hiders: far from the hunter first, never closer than 8 m to each other.
+static func pick_hider_spots(spots: Array, from: Vector3, n: int) -> Array:
+	var sorted := spots.duplicate()
+	sorted.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(from) > b.distance_to(from))
+	var chosen: Array = []
+	for s in sorted:
+		var apart := true
+		for c in chosen:
+			if (c as Vector3).distance_to(s) < 8.0:
+				apart = false
+		if apart:
+			chosen.append(s)
+		if chosen.size() >= n:
+			break
+	return chosen
 
 @rpc("authority", "call_remote", "reliable")
 func _rm_place(pos: Vector3) -> void:

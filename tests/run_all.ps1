@@ -28,6 +28,7 @@ Run-Script "terrain in the game, two peers" "run_terrain_game_test.ps1" @() "TER
 Run-Script "two players digging at once" "run_dig_race_test.ps1" @() "DIG RACE TEST PASSED"
 Run-Scene "hide-and-seek round (states, capture, timer, nest rule)" "res://tests/round_test.tscn" "ROUNDTEST DONE failed=0"
 Run-Scene "the hunter's committed strike (wind-up, tell, dodge, recovery)" "res://tests/strike_test.tscn" "STRIKETEST DONE failed=0"
+Run-Scene "starting places for 1 hunter vs 3 hiders (40 caves: spread, walkable, far from the hunter)" "res://tests/spawn_spread_test.tscn" "SPREADTEST DONE failed=0"
 Run-Scene "join address parsing (menu)" "res://tests/address_test.tscn" "ADDRTEST DONE failed=0"
 Run-Scene "random hunter each round (cycle, no repeat, leaver)" "res://tests/hunter_pick_test.tscn" "HUNTPICK DONE failed=0"
 Run-Scene "sonar clash shows two players to each other" "res://tests/sonar_clash_test.tscn" "CLASHTEST DONE failed=0"
