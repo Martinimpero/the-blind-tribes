@@ -297,6 +297,11 @@ func _process(_delta: float) -> void:
 	if me != null and me.dead and state != S.ENDED:
 		_warn.text = "You were caught. You listen through the hunter's ears while the round goes on."
 	if me != null:
-		_role.text = "You are the HUNTER" if me.role == "hunter" else "You are a HIDER"
+		if me.role == "hunter":
+			_role.text = "You are the HUNTER      left mouse: strike (2 hits catch a hider)"
+		else:
+			_role.text = "You are a HIDER      stay quiet, hide on walls and ceilings (Space twice)"
+			if me.hits >= 1 and not me.dead:
+				_role.text += "      WOUNDED: one more hit catches you"
 		if me.role == "hunter" and state == S.HIDING:
 			_top.text = "HIDING PERIOD  %d s      you are held back and cannot hear: the hunt starts soon" % secs
