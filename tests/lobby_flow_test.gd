@@ -77,28 +77,8 @@ func _host() -> void:
 			if NetSession.has_remote_peer() and scene_name() == "Lobby":
 				ok(true, "guest joined the lobby")
 				ok(not NetSession.can_start(), "cannot start before anyone is ready")
-				ok(NetSession.chaser_slot == 1, "the host is the chaser by default")
-				NetSession.set_chaser(false)
-				ok(NetSession.chaser_slot == 0 and not NetSession.can_start(), "with two players somebody has to be the chaser to start")
-				next(30)
-		30:
-				# the guest takes the chaser role; the host cannot take it too; the guest gives it back
-				if NetSession.chaser_slot == 2:
-					ok(NetSession.hunter_slot_for_round() == 2, "round 1: the chosen chaser hunts")
-					NetSession.round_no = 2
-					ok(NetSession.hunter_slot_for_round() == 1, "round 2: the role passes on")
-					NetSession.rotate_chaser = false
-					ok(NetSession.hunter_slot_for_round() == 2, "rotation off: the chosen chaser keeps hunting")
-					NetSession.rotate_chaser = true
-					NetSession.round_no = 1
-					ok(NetSession.set_chaser(true) != "" and NetSession.chaser_slot == 2, "the host cannot take the chaser role while the guest has it")
-					next(31)
-		31:
-				if NetSession.chaser_slot == 0:
-					ok(true, "the guest gave the role up")
-					ok(NetSession.set_chaser(true) == "" and NetSession.chaser_slot == 1, "the host takes it back")
-					NetSession.set_ready(true)
-					next(2)
+				NetSession.set_ready(true)
+				next(2)
 		2:
 			if NetSession.ready_flags[2]:
 				ok(NetSession.can_start(), "can start when both ready")
@@ -172,22 +152,8 @@ func _client() -> void:
 				get_tree().change_scene_to_file(NetSession.LOBBY_SCENE)
 				next(2)
 		2:
-			if scene_name() == "Lobby" and NetSession.terrain_seed == 1 and NetSession.chaser_slot == 0:
-				ok(true, "in the lobby, the host's cave seed arrived, the chaser role is free")
-				NetSession.set_chaser(true)
-				next(21)
-		21:
-			if NetSession.chaser_slot == 2:
-				ok(true, "the guest is the chaser")
-				t = 0.0
-				next(22)
-		22:
-			if t > 1.0:
-				NetSession.set_chaser(false)
-				next(23)
-		23:
-			if NetSession.chaser_slot == 1:
-				ok(true, "the host is the chaser again")
+			if scene_name() == "Lobby" and NetSession.terrain_seed == 1:
+				ok(true, "in the lobby and the host's cave seed arrived")
 				NetSession.set_ready(true)
 				next(3)
 		3:

@@ -29,6 +29,7 @@ Run-Script "two players digging at once" "run_dig_race_test.ps1" @() "DIG RACE T
 Run-Scene "hide-and-seek round (states, capture, timer, nest rule)" "res://tests/round_test.tscn" "ROUNDTEST DONE failed=0"
 Run-Scene "the hunter's committed strike (wind-up, tell, dodge, recovery)" "res://tests/strike_test.tscn" "STRIKETEST DONE failed=0"
 Run-Scene "join address parsing (menu)" "res://tests/address_test.tscn" "ADDRTEST DONE failed=0"
+Run-Scene "random hunter each round (cycle, no repeat, leaver)" "res://tests/hunter_pick_test.tscn" "HUNTPICK DONE failed=0"
 Run-Scene "optional stillness rule (lobby option)" "res://tests/round_still_test.tscn" "STILLTEST DONE failed=0"
 Run-Scene "sounds of different sources are distinct" "res://tests/sound_distinct_test.tscn" "SOUNDDISTINCT DONE failed=0"
 Run-Scene "digging cannot open the world edge" "res://tests/dig_bounds_test.tscn" "BOUNDSTEST DONE failed=0"

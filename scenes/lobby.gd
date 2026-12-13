@@ -12,8 +12,7 @@ var _dev_cave: CheckBox
 var _addr: Label
 var _copy_btn: Button
 var _am_ready := false
-var _role_btn: Button
-var _rotate: CheckBox
+var _role_note: Label
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -67,6 +66,10 @@ func _build() -> void:
 		l.add_theme_font_size_override("font_size", 18)
 		box.add_child(l)
 		_rows.append(l)
+	_role_note = Label.new()
+	_role_note.modulate = Color(0.7, 0.8, 0.9)
+	_role_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_role_note)
 	box.add_child(HSeparator.new())
 	_cave_label = Label.new()
 	box.add_child(_cave_label)
@@ -96,20 +99,6 @@ func _build() -> void:
 		still.button_pressed = NetSession.still_call
 		still.toggled.connect(func(on: bool) -> void: NetSession.still_call = on)
 		box.add_child(still)
-		_rotate = CheckBox.new()
-		_rotate.text = "The chaser role passes to the next player after each round"
-		_rotate.button_pressed = NetSession.rotate_chaser
-		_rotate.toggled.connect(func(on: bool) -> void: NetSession.host_set_rotate(on))
-		box.add_child(_rotate)
-	_role_btn = Button.new()
-	_role_btn.custom_minimum_size.y = 40
-	_role_btn.pressed.connect(func() -> void:
-		var mine_slot := 1 if NetSession.is_host() else NetSession.my_slot()
-		var err := NetSession.set_chaser(NetSession.chaser_slot != mine_slot)
-		if err != "":
-			_status.text = err
-		_refresh())
-	box.add_child(_role_btn)
 	_ready_btn = Button.new()
 	_ready_btn.custom_minimum_size.y = 44
 	_ready_btn.pressed.connect(func() -> void:
@@ -165,11 +154,6 @@ func _refresh() -> void:
 	var mine := 1 if host else NetSession.my_slot()
 	_am_ready = NetSession.ready_flags.get(mine, false)
 	_ready_btn.text = "Not ready" if _am_ready else "I am ready"
-	var i_chase: bool = NetSession.chaser_slot == mine
-	_role_btn.text = "I am the chaser (click to become a hider)" if i_chase else "I want to be the chaser"
-	_role_btn.visible = NetSession.slots().size() > 1
-	if _rotate != null and _rotate.button_pressed != NetSession.rotate_chaser:
-		_rotate.set_pressed_no_signal(NetSession.rotate_chaser)
 	for i in NetSession.MAX_PLAYERS:
 		var slot := i + 1
 		var who := "Player %d" % slot
@@ -177,14 +161,10 @@ func _refresh() -> void:
 			who += " (host" + (", you)" if host else ")")
 		elif slot == mine:
 			who += " (you)"
-		var role := "the CHASER" if slot == NetSession.chaser_slot else "a hider"
-		if NetSession.slots().size() < 2:
-			role = "a hider against the AI hunter"
-		if slot in NetSession.slots():
-			who += ", " + role
 		var present: bool = slot in NetSession.slots()
 		(_rows[i] as Label).text = "%s:  %s" % [who, _flag(NetSession.ready_flags.get(slot, false)) if present else "waiting for someone to join"]
 		(_rows[i] as Label).modulate = Color(1, 1, 1, 1.0 if present else 0.45)
+	_role_note.text = "Each round one player is picked at random to be the hunter; everybody else hides." if NetSession.slots().size() > 1 else "Waiting for friends. If you start alone, an AI hunter hunts you."
 	if host:
 		var ips := NetSession.local_addresses()
 		if ips.is_empty():
@@ -213,9 +193,7 @@ func _refresh() -> void:
 		if _seed != null and int(_seed.value) != NetSession.terrain_seed and NetSession.terrain_seed >= 0:
 			_seed.set_value_no_signal(NetSession.terrain_seed)
 	if host:
-		if NetSession.slots().size() > 1 and NetSession.chaser_slot not in NetSession.slots():
-			_status.text = "Somebody has to be the chaser: press \"I want to be the chaser\"."
-		elif not NetSession.can_start():
+		if not NetSession.can_start():
 			_status.text = "The host can start when everyone present is ready."
 		else:
 			_status.text = ""

@@ -70,6 +70,7 @@ func _host() -> void:
 		0:
 			NetSession.from_menu = true
 			NetSession.round_flag = true
+			NetSession.random_hunter = false        # these tests expect a fixed order: the host hunts first, then each guest
 			NetSession.terrain_seed = 1
 			NetSession.host_game(port)
 			get_tree().change_scene_to_file(NetSession.LOBBY_SCENE)
@@ -137,6 +138,7 @@ func _client() -> void:
 		0:
 			NetSession.from_menu = true
 			NetSession.round_flag = true
+			NetSession.random_hunter = false        # these tests expect a fixed order: the host hunts first, then each guest
 			NetSession.join_game("127.0.0.1", port)
 			next(1)
 		1:

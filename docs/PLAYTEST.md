@@ -7,7 +7,7 @@ Nobody can see. One player is the **hunter**, the others are **hiders**. You fin
 1. **Hiding period (20 s).** The hiders run off and hide. The hunter is held in place and cannot hear anything.
 2. **The hunt (3 min).** The hunter is released and tries to catch every hider with a strike (left mouse). The strike is committed: a short wind-up (about 0.35 s, with an audible thud and half speed), then the hit lands where you aimed, so a hider who steps away in time is safe. After a strike the hunter needs about 1.4 s before the next one.
 3. A hider that is caught is out for the round, but keeps listening: you hear the round through the hunter's ears until it ends. **The hunter wins if everybody is caught; the hiders win if one of them is still free when the timer ends.**
-4. The host starts the **next round**: the hunter changes every round (host first, then each guest). Points: the hunter gets 1 per catch, every hider still free at the end gets 2. Hiding in the start chamber does not work (the nest is off limits: 8 s there counts as caught).
+4. The host starts the **next round**: the hunter is drawn at random each round (everybody hunts once before anyone hunts twice). Points: the hunter gets 1 per catch, every hider still free at the end gets 2. Hiding in the start chamber does not work (the nest is off limits: 8 s there counts as caught).
 
 Alone, you are a hider and an AI hunter hunts you.
 
@@ -15,7 +15,7 @@ Alone, you are a hider and an AI hunter hunts you.
 
 Unzip `BlindTribes-Playtest.zip` and run `Play.bat`. In the menu:
 
-- **Host a game**: you land in a lobby that shows the address to give your friends (**Copy the address** copies it). Friends press **Join a game**, paste it and press **Join**. In the lobby exactly one player is the **chaser** (the hunter): press **I want to be the chaser** to take the role when nobody has it; the host's checkbox decides whether the role passes to the next player after each round. Everybody presses **I am ready**; the host presses **Start the session**. Up to 3 guests join. By default the host is the chaser in round 1.
+- **Host a game**: you land in a lobby that shows the address to give your friends (**Copy the address** copies it). Friends press **Join a game**, paste it and press **Join**. Each round one player is picked at random to be the hunter (everybody hunts once before anyone hunts twice); the others hide. Everybody presses **I am ready**; the host presses **Start the session**. Up to 3 guests join.
 - **Join a game**: paste the host's address (the port is optional), press **Join**, then **I am ready**.
 - **Play solo against the AI hunter**.
 - **Audio settings**: also in game with **F4** (please tell us what levels feel right).
