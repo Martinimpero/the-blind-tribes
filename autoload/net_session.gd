@@ -209,6 +209,15 @@ func leave_to_menu_state_for_test() -> void:
 	_last_hunter = 0
 	_picked_round = 0
 
+## Host: a fresh match with the same players: scores back to zero, round 1, the hunter draw starts over.
+func host_rematch() -> void:
+	if not multiplayer.is_server():
+		return
+	scores = {}
+	round_no = 0
+	leave_to_menu_state_for_test()
+	host_next_round()
+
 ## Host: start the next round of the match for everybody (the world is rebuilt, the terrain is fresh).
 func host_next_round() -> void:
 	if not multiplayer.is_server():

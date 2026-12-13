@@ -31,6 +31,9 @@ var won := false                    # "the session is over" for SessionUI (eithe
 var lost := false
 var result_title := ""
 var result_stats := ""
+var report: Array = []              # one entry per player for the summary: {slot, hunter, fate, pts}
+var next_votes := {}                # slot -> true: players who say they are ready for the next round (host reads it)
+var _caught_at := {}                # hider slot -> seconds into the round when it was caught
 
 var _started := false
 var _elapsed := 0.0
@@ -186,6 +189,8 @@ func _physics_process(delta: float) -> void:
 	var hiders := _hiders(players)
 	for p in hiders:
 		if p.dead:
+			if not _caught_at.has(p.entity_id):
+				_caught_at[p.entity_id] = _elapsed
 			continue
 		if p.hits >= 2 or p.downed:
 			p.health.catch_now()
@@ -237,24 +242,39 @@ func _end(hunter_wins: bool) -> void:
 	hunter_won = hunter_wins
 	# scoring (PROVISIONAL): 1 per catch for the hunter, 2 for every hider that is still free
 	var sc: Dictionary = NetSession.scores
+	var rep_: Array = []
 	if _human_round:
 		sc[hunter_slot] = int(sc.get(hunter_slot, 0)) + caught
+		rep_.append({"slot": hunter_slot, "hunter": true, "fate": "caught %d of %d" % [caught, total], "pts": caught})
 	for p in _hiders(get_tree().get_nodes_in_group("players")):
-		if not p.dead:
+		var pts := 0
+		var fate := ""
+		if p.dead:
+			var ct := int(_caught_at.get(p.entity_id, _elapsed))
+			fate = "caught at %d:%02d" % [ct / 60, ct % 60]
+		else:
+			pts = 2
+			fate = "survived"
 			sc[p.entity_id] = int(sc.get(p.entity_id, 0)) + 2
+		rep_.append({"slot": p.entity_id, "hunter": false, "fate": fate, "pts": pts})
+	rep_.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["slot"]) < int(b["slot"]))
 	NetSession.scores = sc
+	report = rep_
+	next_votes = {}
 	_apply_end(_elapsed)
 	if NetSession.has_remote_peer():
-		_rm_end.rpc(hunter_won, caught, total, sc, hunter_slot, _elapsed)
+		_rm_end.rpc(hunter_won, caught, total, sc, hunter_slot, _elapsed, rep_)
 
 @rpc("authority", "call_remote", "reliable")
-func _rm_end(hw: bool, c: int, tot: int, sc: Dictionary, hslot: int, elapsed: float) -> void:
+func _rm_end(hw: bool, c: int, tot: int, sc: Dictionary, hslot: int, elapsed: float, rep_: Array) -> void:
 	state = S.ENDED
 	hunter_won = hw
 	caught = c
 	total = tot
 	hunter_slot = hslot
 	NetSession.scores = sc
+	report = rep_
+	next_votes = {}
 	_apply_end(elapsed)
 
 func _apply_end(elapsed: float) -> void:
@@ -266,10 +286,41 @@ func _apply_end(elapsed: float) -> void:
 	var m := int(elapsed) / 60
 	var s := int(elapsed) % 60
 	result_stats = "Round %d      Hunt %d:%02d      Caught %d / %d" % [NetSession.round_no, m, s, caught, total]
+	scores_text = summary_text()
+
+## The end-of-round table: what each player did this round, the points it earned and the running total, then the match leader.
+func summary_text() -> String:
 	var lines: Array[String] = []
-	for slot in NetSession.slots():
-		lines.append("Player %d: %d points%s" % [slot, int(NetSession.scores.get(slot, 0)), "   (hunted this round)" if _human_round and slot == hunter_slot else ""])
-	scores_text = "\n".join(lines)
+	var multi := NetSession.slots().size() > 1
+	for r in report:
+		var slot := int(r["slot"])
+		lines.append("Player %d   %s   %s   +%d   (total %d)" % [slot, "HUNTER" if r["hunter"] else "hider", r["fate"], int(r["pts"]), int(NetSession.scores.get(slot, 0))])
+	if multi:
+		var best := -1
+		var leaders: Array[String] = []
+		for slot in NetSession.slots():
+			var v := int(NetSession.scores.get(slot, 0))
+			if v > best:
+				best = v
+				leaders = ["Player %d" % slot]
+			elif v == best:
+				leaders.append("Player %d" % slot)
+		if best > 0:
+			lines.append("")
+			lines.append("Match lead: %s with %d points" % [" and ".join(leaders), best])
+	return "\n".join(lines)
+
+## Any player: "I am ready for the next round" (the host sees who is).
+func vote_next() -> void:
+	if multiplayer.is_server():
+		next_votes[1] = true
+	else:
+		_rm_vote.rpc_id(1)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rm_vote() -> void:
+	if multiplayer.is_server():
+		next_votes[NetSession.slot_of(multiplayer.get_remote_sender_id())] = true
 
 @rpc("authority", "call_remote", "unreliable")
 func _rm_sync(st: int, tl: float, hw: bool, c: int, tot: int) -> void:

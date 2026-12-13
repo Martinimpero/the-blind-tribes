@@ -126,9 +126,12 @@ func _host() -> void:
 			if _players()["hider"].dead or t > 3.0:
 				ok(_players()["hider"].dead, "host: a second hit from the hunter catches the hider")
 				ok(rm.state == rm.S.ENDED and rm.hunter_won, "host: the hunter wins when the only hider is caught")
+				ok(rm.report.size() == 2 and rm.report[0]["hunter"] and int(rm.report[0]["pts"]) == 1 and int(rm.report[1]["pts"]) == 0, "host: summary has the hunter (+1) and the caught hider (+0) (%s)" % str(rm.report))
 				next(7)
 		7:
 			if t > 3.0:
+				var rm7 := get_tree().get_first_node_in_group("round")
+				ok(rm7.next_votes.has(2), "host: sees the guest is ready for the next round")
 				NetSession.leave_to_menu()
 				_finish()
 
@@ -168,6 +171,8 @@ func _client() -> void:
 		6:
 			if _players()["hider"].dead or t > 3.0:       # the snapshot arrives a moment after the result
 				ok(_players()["hider"].dead, "guest: its hider is caught")
+				ok(get_tree().get_first_node_in_group("round").report.size() == 2, "guest: received the summary")
+				get_tree().get_first_node_in_group("round").vote_next()
 				next(7)
 			if _players()["hider"].dead:
 				await get_tree().process_frame

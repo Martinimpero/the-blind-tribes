@@ -139,6 +139,15 @@ func _host() -> void:
 				next(11)
 		11:
 			if t > 3.0:
+				NetSession.host_rematch()
+				next(12)
+		12:
+			if scene_name() == "Main" and world_ready() and NetSession.round_no == 1 and _rm().state != _rm().S.ENDED:
+				ok(NetSession.scores.is_empty(), "rematch: scores are back to zero %s" % str(NetSession.scores))
+				ok(_pl(1).role == "hunter" and _pl(2).role == "hider", "rematch: the draw starts over (the host hunts first here)")
+				next(13)
+		13:
+			if t > 3.0:
 				NetSession.leave_to_menu()
 				_finish()
 
@@ -200,5 +209,12 @@ func _client() -> void:
 				next(10)
 		10:
 			if t > 1.5:
+				next(11)
+		11:
+			if scene_name() == "Main" and world_ready() and NetSession.round_no == 1 and _rm().state != _rm().S.ENDED:
+				ok(NetSession.scores.is_empty(), "rematch: the guest's scores are back to zero %s" % str(NetSession.scores))
+				next(12)
+		12:
+			if t > 0.8:
 				NetSession.leave_to_menu()
 				_finish()

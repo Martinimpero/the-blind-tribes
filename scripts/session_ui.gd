@@ -13,6 +13,8 @@ var _end_root: Control
 var _end_title: Label
 var _end_stats: Label
 var _end_buttons: VBoxContainer
+var _next_btn: Button
+var _ready_btn: Button
 var _lost_root: Control
 var _toast: Label
 var _toast_left := 0.0
@@ -140,6 +142,16 @@ func _process(delta: float) -> void:
 		_elapsed += delta
 	if chamber.won or chamber.lost:
 		_show_end()
+	if _ended and _next_btn != null and is_instance_valid(_next_btn):
+		var ready_n := 0
+		var need := 0
+		for slot in NetSession.slots():
+			if slot == 1:
+				continue
+			need += 1
+			if chamber.next_votes.has(slot):
+				ready_n += 1
+		_next_btn.text = "Next round (the hunter changes)" + ("   [%d of %d ready]" % [ready_n, need] if need > 0 else "")
 
 func _show_end() -> void:
 	_ended = true
@@ -158,7 +170,8 @@ func _show_end() -> void:
 	if multiplayer.is_server():
 		if NetSession.has_remote_peer():
 			if chamber.get("is_round") == true:
-				_button(_end_buttons, "Next round (the hunter changes)", func() -> void: NetSession.host_next_round())
+				_next_btn = _button(_end_buttons, "Next round (the hunter changes)", func() -> void: NetSession.host_next_round())
+				_button(_end_buttons, "Rematch (scores back to zero)", func() -> void: NetSession.host_rematch())
 			_button(_end_buttons, "Back to the lobby (end the match)", func() -> void: NetSession.host_return_to_lobby())
 		else:
 			_button(_end_buttons, "Play again", func() -> void:
@@ -169,6 +182,11 @@ func _show_end() -> void:
 		l.text = "Waiting for the host to choose what happens next"
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_end_buttons.add_child(l)
+		if chamber.get("is_round") == true:
+			_ready_btn = _button(_end_buttons, "I am ready for the next round", func() -> void:
+				chamber.vote_next()
+				_ready_btn.disabled = true
+				_ready_btn.text = "Ready: waiting for the host")
 	_button(_end_buttons, "Return to the menu", func() -> void: NetSession.leave_to_menu())
 	_end_root.visible = not _automated
 	if not _automated:
