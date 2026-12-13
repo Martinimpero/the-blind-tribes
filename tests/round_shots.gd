@@ -45,6 +45,22 @@ func _ready() -> void:
 		await snap("1_lobby.png")
 		get_tree().quit()
 		return
+	if OS.get_environment("MODE") == "sonar":
+		NetSession.round_flag = true
+		NetSession.terrain_seed = 1
+		world = load("res://scenes/main.tscn").instantiate()
+		add_child(world)
+		await frames(60)
+		pl = get_tree().get_first_node_in_group("players")
+		SensoryBus.request_action(pl.entity_id, "click")
+		await frames(40)
+		await snap("s1_click.png")
+		pl.rotate_y(PI * 0.6)
+		SensoryBus.request_action(pl.entity_id, "click")
+		await frames(40)
+		await snap("s2_click.png")
+		get_tree().quit()
+		return
 	# 2. a round: hiding, hunt, hunter's view, caught, result
 	NetSession.round_flag = true
 	NetSession.terrain_seed = 1

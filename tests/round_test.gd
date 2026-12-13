@@ -70,11 +70,19 @@ func _phase_a() -> void:
 		2:
 			# the hunter hits the hider once: caught, and with nobody left the hunter wins
 			pl.health.take_hit(hunter)
-			step = 3
+			ok(pl.hits == 1 and pl.injured and not pl.dead, "the first hit wounds the hider")
+			pl.health.take_hit(hunter)
+			ok(pl.hits == 1 and not pl.dead, "a second hit right after the first does not count (a moment to get away)")
+			step = 20
 			t = 0.0
+		20:
+			if t > 1.7:
+				pl.health.take_hit(hunter)
+				step = 3
+				t = 0.0
 		3:
 			if t > 0.4:
-				ok(pl.dead, "one hunter hit is a capture")
+				ok(pl.dead, "the second hit is a capture")
 				ok(rm.state == rm.S.ENDED and rm.hunter_won, "everyone caught: the hunter wins")
 				ok(rm.won and not rm.lost and rm.result_title == "YOU WERE CAUGHT", "the result screen says so (%s)" % rm.result_title)
 				phase = "wait"

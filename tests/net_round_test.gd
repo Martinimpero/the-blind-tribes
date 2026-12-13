@@ -111,11 +111,20 @@ func _host() -> void:
 				h.global_position = v.global_position + Vector3(0.8, 0, 0)
 				h.look_at(Vector3(v.global_position.x, h.global_position.y, v.global_position.z), Vector3.UP)
 				h.test_melee = true
+				next(60)
+		60:
+			if t > 2.4:
+				ok(_players()["hider"].hits == 1 and not _players()["hider"].dead, "host: the first hit only wounds the hider")
+				var h2: Node3D = _players()["hunter"]
+				var v2: Node3D = _players()["hider"]
+				h2.global_position = v2.global_position + Vector3(0.8, 0, 0)
+				h2.look_at(Vector3(v2.global_position.x, h2.global_position.y, v2.global_position.z), Vector3.UP)
+				h2.test_melee = true
 				next(6)
 		6:
 			var rm := get_tree().get_first_node_in_group("round")
 			if _players()["hider"].dead or t > 3.0:
-				ok(_players()["hider"].dead, "host: a touch from the hunter catches the hider")
+				ok(_players()["hider"].dead, "host: a second hit from the hunter catches the hider")
 				ok(rm.state == rm.S.ENDED and rm.hunter_won, "host: the hunter wins when the only hider is caught")
 				next(7)
 		7:

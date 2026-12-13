@@ -17,6 +17,7 @@ func ok(cond: bool, what: String) -> void:
 	print("STRIKETEST %s: %s" % ["ok  " if cond else "FAIL", what])
 
 func _ready() -> void:
+	NetSession.round_flag = true
 	NetSession.terrain_seed = 1
 	world = load("res://scenes/main.tscn").instantiate()
 	add_child(world)
@@ -75,6 +76,17 @@ func _physics_process(delta: float) -> void:
 				t = 0.0
 		5:
 			if t > 0.7:
-				ok(v.dead, "a hider who stays within reach is caught when the wind-up ends")
+				ok(not v.dead and v.hits == 1 and v.injured, "the first hit wounds the hider, it is not caught")
+				step = 6
+				t = 0.0
+		6:
+			if t > 1.6:
+				_aim_at_victim(0.8)
+				h.test_melee = true
+				step = 7
+				t = 0.0
+		7:
+			if t > 0.7:
+				ok(v.dead, "a second hit catches the hider")
 				print("STRIKETEST DONE failed=%d" % failed)
 				get_tree().quit(1 if failed > 0 else 0)

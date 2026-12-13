@@ -33,7 +33,15 @@ uniform float mem_fade = 150.0;
 uniform vec4 pool_a[4]; // x = centre x, y = water surface y, z = centre z, w = radius of the waterline
 uniform int pool_n = 0;
 uniform vec3 line_color : source_color = vec3(0.75, 0.88, 1.0);
-uniform vec3 ping_color : source_color = vec3(0.55, 0.85, 1.0);
+uniform vec3 ping_color : source_color = vec3(1.0, 1.0, 1.0);
+// Terrain material colouring: the outline of a surface takes the colour of the rock it is made of, so the map is not one white
+// that sounds and players could be mistaken for (earth, sediment, soft rock, hard rock, masonry).
+uniform sampler3D mat_tex : filter_nearest, repeat_disable;
+uniform vec3 mat_dims = vec3(1.0);
+uniform vec3 mat_offset = vec3(0.0, 2.0, 0.0);
+uniform float mat_voxel = 0.5;
+uniform float mat_on = 0.0;
+uniform vec3 mat_col[5];
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -164,7 +172,14 @@ void fragment() {
 		cont = max(cont, max(gy, gxz) * 0.5);
 	}
 
-	vec3 col = line_color * lines * edge + line_color * sweep * 0.9 + line_color * cont + ring_col * ring;
+	vec3 map_col = line_color;
+	if (mat_on > 0.5) {
+		vec3 vp = (world - n * 0.25 + mat_offset) / mat_voxel;
+		vec3 uvw = clamp((vp + 0.5) / mat_dims, vec3(0.0), vec3(1.0));
+		int mi = int(texture(mat_tex, uvw).r * 255.0 + 0.5);
+		map_col = mat_col[clamp(mi, 0, 4)];
+	}
+	vec3 col = map_col * lines * edge + map_col * sweep * 0.9 + map_col * cont + ring_col * ring;
 
 	// Water (M9.3): it swallows the sonar, so a pool is a black hole in the picture, but a click or a call
 	// outlines the whole waterline at once, so you can tell it is water and where it ends.

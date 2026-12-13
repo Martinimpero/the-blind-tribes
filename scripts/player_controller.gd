@@ -829,7 +829,7 @@ func _hunter_catch(from: Vector3, to: Vector3) -> void:
 		var q := Vector2(p.global_position.x, p.global_position.z) - a
 		var t := clampf(q.dot(seg) / len2, 0.0, 1.0) if len2 > 0.0001 else 0.0
 		if (q - seg * t).length() <= HUNTER_CATCH_REACH * 0.6 and absf(p.global_position.y - global_position.y) < 2.0:
-			p.health.catch_now()
+			p.health.take_hit(self)          # round mode: the first hit wounds, the second catches (see Health)
 
 func _check_pounce_hit(from: Vector3) -> void:
 	if not multiplayer.is_server():

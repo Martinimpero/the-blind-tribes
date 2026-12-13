@@ -5,7 +5,7 @@ Nobody can see. One player is the **hunter**, the others are **hiders**. You fin
 ## How a round works
 
 1. **Hiding period (20 s).** The hiders run off and hide. The hunter is held in place and cannot hear anything.
-2. **The hunt (3 min).** The hunter is released and tries to catch every hider with a strike (left mouse). The strike is committed: a short wind-up (about 0.35 s, with an audible thud and half speed), then the hit lands where you aimed, so a hider who steps away in time is safe. After a strike the hunter needs about 1.4 s before the next one.
+2. **The hunt (3 min).** The hunter is released and tries to catch every hider with a strike (left mouse). The strike is committed: a short wind-up (about 0.35 s, with an audible thud and half speed), then the hit lands where you aimed, so a hider who steps away in time is safe. After a strike the hunter needs about 1.4 s before the next one. **It takes two hits to catch a hider:** the first wounds (the hider cries out, moves slower and is louder for 20 s, and the next 1.5 s of hits do not count), the second catches.
 3. A hider that is caught is out for the round, but keeps listening: you hear the round through the hunter's ears until it ends. **The hunter wins if everybody is caught; the hiders win if one of them is still free when the timer ends.**
 4. The host starts the **next round**: the hunter is drawn at random each round (everybody hunts once before anyone hunts twice). Points: the hunter gets 1 per catch, every hider still free at the end gets 2. Hiding in the start chamber does not work (the nest is off limits: 8 s there counts as caught).
 
@@ -48,7 +48,8 @@ The host's PC must accept UDP port 24680 (allow it in the Windows firewall promp
 - Water changes sound: wading is loud in the air and quiet in the ground. Stones and dripping water are not creatures.
 - Hunter climbing and gliding have their own deep, heavy sounds, different from walking.
 - The host can switch on an optional lobby rule: a hider who stays completely still for 30 s calls out by itself (like a tribe call, repeating every 5 s while still). It is off by default.
-- A sonar pulse tells **you** about the walls. It does not show creatures, to anybody. But it makes noise.
+- A sonar pulse tells **you** about the walls. It does not show creatures, to anybody. But it makes noise. **Exception, the sonar clash:** if you and another player click within 2 seconds of each other, close enough and with a clear line between you, you each see the other for a moment.
+- Outline colours show what the rock is made of: orange earth, yellow sediment, green soft rock, blue hard rock (cannot be dug), magenta masonry. White rings are sounds.
 
 ## What we want to learn
 

@@ -9,6 +9,7 @@ var t := 0.0
 var wait_t := 0.0
 var failed := 0
 var _strike := 0
+var _hit_no := 0
 
 func _ready() -> void:
 	if not has_meta("driver"):
@@ -116,13 +117,19 @@ func _host() -> void:
 			h.global_position = v.global_position + Vector3(0.8, 0, 0)
 			h.look_at(Vector3(v.global_position.x, h.global_position.y, v.global_position.z), Vector3.UP)
 			h.test_melee = true
+			_hit_no += 1
 			next(7)
 		7:
+			if _hit_no < 2:
+				if t > 0.8:
+					next(6)            # the second hit comes after the grace between hits
+				return
 			if _pl(_strike).dead or t > 3.0:
 				ok(_pl(_strike).dead, "hider %d is caught" % _strike)
 				if _strike < 4:
 					ok(rm.state == rm.S.HUNT and rm.caught == _strike - 1, "the round goes on with hiders left (caught %d)" % rm.caught)
 					_strike += 1
+					_hit_no = 0
 					next(6)
 				else:
 					ok(rm.state == rm.S.ENDED and rm.hunter_won and rm.caught == 3, "the last catch ends the round for the hunter")

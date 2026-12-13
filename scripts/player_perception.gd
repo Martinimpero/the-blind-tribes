@@ -34,11 +34,49 @@ func _ensure_occluded_bus() -> void:
 	lp.cutoff_hz = T.occluded_lowpass_hz
 	AudioServer.add_bus_effect(idx, lp)
 
+## Sonar clash: if my pulse and somebody else's go off within CLASH_WINDOW_S of each other, each inside the other's reach and
+## with a clear line between, we see each other for CLASH_SHOW_S (a marker that follows the other while the line stays clear).
+const CLASH_WINDOW_S := 2.0
+const CLASH_SHOW_S := 2.5
+var _pulse_log := {}        # source id -> {t, origin, radius}
+var _clashed := {}          # other id -> clock of the last clash shown
+
+func _clock() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+func _note_pulse(ev) -> void:
+	var now := _clock()
+	_pulse_log[ev.source_id] = {"t": now, "origin": ev.origin, "radius": ev.reveal_radius}
+	var mine = _pulse_log.get(player.entity_id)
+	if mine == null or renderer == null:
+		return
+	var other_id: int = ev.source_id if ev.source_id != player.entity_id else -1
+	for oid in _pulse_log:
+		if oid == player.entity_id or (other_id != -1 and oid != other_id):
+			continue
+		var theirs: Dictionary = _pulse_log[oid]
+		if absf(float(theirs["t"]) - float(mine["t"])) > CLASH_WINDOW_S:
+			continue
+		if now - float(_clashed.get(oid, -100.0)) < CLASH_SHOW_S:
+			continue
+		var d: float = (mine["origin"] as Vector3).distance_to(theirs["origin"])
+		if d > minf(float(mine["radius"]), float(theirs["radius"])):
+			continue
+		if not Propagation.has_los(mine["origin"], theirs["origin"]):
+			continue
+		var e = SensoryBus.entities.get(oid)
+		if e == null or not is_instance_valid(e) or e.get("dead") == true:
+			continue
+		_clashed[oid] = now
+		renderer.show_player_marker(oid, mine["origin"], float(mine["radius"]), CLASH_SHOW_S)
+
 func _on_event(ev) -> void:
 	if player == null or player.held:
 		return      # a hunter held back during the hiding period hears nothing
 	if ev.is_pulse() and player.entity_id in ev.reveal_receivers and renderer != null:
 		renderer.add_pulse(ev)
+	if ev.is_pulse():
+		_note_pulse(ev)
 	if player.spectating:
 		var h = player._spectate_target()
 		if h != null and ev.source_id == h.entity_id:
@@ -106,13 +144,13 @@ func _own_feedback(ev) -> void:
 		if ev.type == SE.Type.STEP:
 			strength = 0.35
 		renderer.add_ping(feet, radius, strength, 1, 0.8 if ev.type == SE.Type.STEP else 1.6,
-			DevLabels.faction_color(SE.Faction.TRIBE), "YOU: " + SE.Type.keys()[ev.type])
+			Color(1.0, 1.0, 1.0), "YOU: " + SE.Type.keys()[ev.type])
 
 ## Dev label for a ping. These rings are DIRECTION HINTS drawn 2.5 m from you toward the
 ## sound (the source itself is only marked for exact-position clicks and calls).
 func _src_color(ev) -> Color:
 	if not DevLabels.on:
-		return Color(0.55, 0.85, 1.0)  # neutral ring colour; source colours are dev-only
+		return Color(1.0, 1.0, 1.0)  # neutral ring colour (the map outline has its own colours); source colours are dev-only
 	var e = SensoryBus.entities.get(ev.source_id)
 	if e != null and is_instance_valid(e) and e.get("marker_color") != null:
 		return e.get("marker_color")

@@ -187,7 +187,7 @@ func _physics_process(delta: float) -> void:
 	for p in hiders:
 		if p.dead:
 			continue
-		if p.hits > 0 or p.downed:
+		if p.hits >= 2 or p.downed:
 			p.health.catch_now()
 			continue
 		if cave != null and cave.in_start_chamber(p.global_position):

@@ -58,7 +58,7 @@ func setup(p_camera: Camera3D, p_cave: Node3D, p_player: Node3D) -> void:
 	for i in MAX_PINGS:
 		_ping_a.append(Vector4.ZERO)
 		_ping_b.append(Vector4.ZERO)
-		_ping_c.append(Vector4(0.55, 0.85, 1.0, 1.0))
+		_ping_c.append(Vector4(1.0, 1.0, 1.0, 1.0))
 	_mat.set_shader_parameter("ping_a", _ping_a)
 	_mat.set_shader_parameter("ping_b", _ping_b)
 	_mat.set_shader_parameter("ping_c", _ping_c)
@@ -81,6 +81,7 @@ func setup(p_camera: Camera3D, p_cave: Node3D, p_player: Node3D) -> void:
 		pool_arr[i] = Vector4(pl["pos"].x, pl["surface"], pl["pos"].z, wl)
 	_mat.set_shader_parameter("pool_a", pool_arr)
 	_mat.set_shader_parameter("pool_n", np)
+	_setup_material_colours()
 	_mat.set_shader_parameter("near_opacity", T.nearfield_opacity)
 	_mat.set_shader_parameter("edge_threshold", T.edge_threshold)
 	_push_pulses()
@@ -93,6 +94,42 @@ func setup(p_camera: Camera3D, p_cave: Node3D, p_player: Node3D) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	camera.add_child(mi)
 
+## Colour of an outline by what the surface is made of. Sound rings stay white, so they cannot be mistaken for the map.
+const MAT_COLOURS := [
+	Color(1.0, 0.55, 0.2),    # earth: orange
+	Color(0.95, 0.88, 0.3),   # sediment: yellow
+	Color(0.35, 0.9, 0.45),   # soft rock: green
+	Color(0.35, 0.55, 1.0),   # hard rock: blue
+	Color(0.9, 0.35, 0.85),   # masonry: magenta
+]
+
+func _setup_material_colours() -> void:
+	var vol = cave.get("volume") if cave != null else null
+	if vol == null or not (vol is TerrainVolume):
+		_mat.set_shader_parameter("mat_on", 0.0)
+		return
+	var w: int = vol.nx + 1
+	var h: int = vol.nz + 1
+	var layers: Array[Image] = []
+	for y in vol.ny + 1:
+		var data := PackedByteArray()
+		data.resize(w * h)
+		for z in h:
+			for x in w:
+				data[x + w * z] = vol.material[vol.idx(x, y, z)]
+		layers.append(Image.create_from_data(w, h, false, Image.FORMAT_R8, data))
+	var tex := ImageTexture3D.new()
+	tex.create(Image.FORMAT_R8, w, h, vol.ny + 1, false, layers)
+	_mat.set_shader_parameter("mat_tex", tex)
+	_mat.set_shader_parameter("mat_dims", Vector3(w, vol.ny + 1, h))
+	_mat.set_shader_parameter("mat_offset", Vector3(0.0, float(cave.get("FLOOR")), 0.0))
+	_mat.set_shader_parameter("mat_voxel", vol.voxel)
+	var cols := PackedVector3Array()
+	for c in MAT_COLOURS:
+		cols.append(Vector3(c.r, c.g, c.b))
+	_mat.set_shader_parameter("mat_col", cols)
+	_mat.set_shader_parameter("mat_on", 1.0)
+
 func _push_pulses() -> void:
 	_mat.set_shader_parameter("pulse_a", _pulse_a)
 	_mat.set_shader_parameter("pulse_b", _pulse_b)
@@ -100,7 +137,7 @@ func _push_pulses() -> void:
 ## A short sonar ring left on nearby surfaces by a sound. kind 1 = air (any surface),
 ## kind 2 = tremor (floor only, double ring).
 func add_ping(center: Vector3, max_radius: float, strength: float, kind: int, duration: float = 0.9,
-		color: Color = Color(0.55, 0.85, 1.0), label: String = "") -> void:
+		color: Color = Color(1.0, 1.0, 1.0), label: String = "") -> void:
 	var slot := _next_ping
 	_next_ping = (_next_ping + 1) % MAX_PINGS
 	_ping_a[slot] = Vector4(center.x, center.y, center.z, max_radius)
@@ -134,6 +171,16 @@ func add_pulse(ev) -> void:
 	pulse_log.append([ev.reveal_radius, (Time.get_ticks_usec() - t0) / 1000.0, ev.source_id])
 	for entry in ev.revealed:
 		_spawn_silhouette(entry, start, ev.pulse_fade, ev.origin, ev.reveal_radius)
+
+## A live marker of another player, shown for `fade` seconds (sonar clash). It follows the player while the line from `origin`
+## stays clear, like the markers of the old creature reveal.
+func show_player_marker(id: int, origin: Vector3, radius: float, fade: float) -> void:
+	var e = SensoryBus.entities.get(id)
+	if e == null or not is_instance_valid(e):
+		return
+	var entry := {"id": id, "faction": e.get("faction"), "color": e.get("marker_color"),
+		"pos": (e as Node3D).global_position, "size": e.get("size_class")}
+	_spawn_silhouette(entry, _clock(), fade, origin, radius, 2.0)   # a short ghost only: a clash is a glimpse, not a track
 
 ## Removes every pulse contour, creature marker and ghost left by earlier pulses.
 func clear_marks() -> void:
@@ -246,11 +293,11 @@ func _make_silhouette(size_class: int, alpha: float, faction: int, tint = null) 
 	add_child(mi)
 	return mi
 
-func _spawn_silhouette(entry: Dictionary, start: float, fade: float, origin: Vector3, radius: float) -> void:
+func _spawn_silhouette(entry: Dictionary, start: float, fade: float, origin: Vector3, radius: float, ghost_s: float = -1.0) -> void:
 	var mi := _make_silhouette(entry["size"], 1.0, entry.get("faction", SE.Faction.TRIBE), entry.get("color"))
 	mi.global_position = (entry["pos"] as Vector3) + Vector3.UP * (mi.mesh as CapsuleMesh).radius * 1.5
 	(mi.get_node("Tag") as Label3D).text = _tag_text(SensoryBus.entities.get(entry["id"]), entry.get("faction", 0))
-	_silhouettes.append({"node": mi, "start": start, "fade": fade, "id": entry["id"], "origin": origin, "radius": radius})
+	_silhouettes.append({"node": mi, "start": start, "fade": fade, "id": entry["id"], "origin": origin, "radius": radius, "ghost": ghost_s if ghost_s > 0.0 else T.ghost_fade})
 
 ## F6 switches the explored-area memory (the setting is saved with the audio panel's).
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -291,7 +338,7 @@ func _process(_delta: float) -> void:
 		else:
 			mi.visible = true
 		if age > entry["fade"]:
-			alpha = T.ghost_opacity * (1.0 - (age - entry["fade"]) / T.ghost_fade)
+			alpha = T.ghost_opacity * (1.0 - (age - entry["fade"]) / float(entry["ghost"]))
 		if alpha <= 0.0:
 			mi.queue_free()
 			_silhouettes.erase(entry)

@@ -24,6 +24,9 @@ var rest_progress: float = 0.0       # seconds rested in the start chamber while
 var revive_progress: float = 0.0     # seconds of an uninterrupted rescue so far
 
 var _t: float = 0.0
+var _grace_until: float = -1.0        # round mode: right after a hit the next one does not count (a chance to get away)
+const ROUND_GRACE_S := 1.5
+const ROUND_HEAL_S := 20.0           # round mode: a wounded hider heals after this long without being hit
 var _hold_until: float = -1.0
 var _rescuer: Node3D = null
 var _distress_acc: float = 1000.0
@@ -47,6 +50,10 @@ func reset() -> void:
 func take_hit(_source: Node) -> void:
 	if state == State.DEAD:
 		return
+	if NetSession.is_round():
+		if _t < _grace_until:
+			return
+		_grace_until = _t + ROUND_GRACE_S
 	_cancel_own_rescue()  # a hit on the rescuer cancels the rescue
 	if state == State.DOWNED:
 		_die()
@@ -54,10 +61,14 @@ func take_hit(_source: Node) -> void:
 	player.hits += 1
 	rest_progress = 0.0
 	if player.hits >= T.max_hits:
-		_down()
+		if NetSession.is_round():
+			_die()          # round mode: the second hit is the catch
+		else:
+			_down()
 	else:
 		_injure()
 
+## Round mode: a hit wounds (slower, louder, a cry); the second hit within 20 s catches. Any hit while downed is final.
 ## Round mode: one catch is final (the hunter's hit counts as a capture).
 func catch_now() -> void:
 	if state != State.DEAD:
@@ -68,6 +79,8 @@ func _injure() -> void:
 	state = State.INJURED
 	player.injured = true
 	player.release_food()  # food drops on the first hit (A3)
+	if NetSession.is_round():
+		SensoryBus.emit_preset("distress", player.global_position, player.entity_id)   # a wounded hider cries out: the hit is heard
 
 func _down() -> void:
 	state = State.DOWNED

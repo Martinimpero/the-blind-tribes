@@ -98,6 +98,14 @@ func _host() -> void:
 				h.global_position = v.global_position + Vector3(0.8, 0, 0)
 				h.look_at(Vector3(v.global_position.x, h.global_position.y, v.global_position.z), Vector3.UP)
 				h.test_melee = true
+				next(40)
+		40:
+			if t > 2.4:
+				var h2 := _pl(1)
+				var v2 := _pl(2)
+				h2.global_position = v2.global_position + Vector3(0.8, 0, 0)
+				h2.look_at(Vector3(v2.global_position.x, h2.global_position.y, v2.global_position.z), Vector3.UP)
+				h2.test_melee = true
 				next(5)
 		5:
 			if _rm().state == _rm().S.ENDED:
@@ -176,10 +184,16 @@ func _client() -> void:
 				g.test_drive = true
 				g.look_at(Vector3(_pl(1).global_position.x, g.global_position.y, _pl(1).global_position.z), Vector3.UP)
 				g.test_melee = true
-				next(9)
+				next(90)
 			elif t > 20.0:
 				ok(false, "the host's hider never came close (%.1f m)" % d)
 				_finish()
+		90:
+			if t > 2.4:
+				var g2 := _pl(2)
+				g2.look_at(Vector3(_pl(1).global_position.x, g2.global_position.y, _pl(1).global_position.z), Vector3.UP)
+				g2.test_melee = true
+				next(9)
 		9:
 			if _rm().state == _rm().S.ENDED:
 				ok(_rm().hunter_won and int(NetSession.scores.get(2, 0)) == 1, "round 2: sees the result and the scores %s" % str(NetSession.scores))
