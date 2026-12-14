@@ -7,10 +7,61 @@ const CARD := Vector2(78, 84)
 const GAP := 8.0
 var slots: Array = []        # [{key, name, icon, cd, max}]
 var dim := false             # senses overwhelmed or listening: the whole bar greys out
+var _prev := {}              # key -> last cooldown seen
+var _used := {}              # key -> seconds left of the "you just used it" flash (a ring that opens out of the card)
+var _ready_flash := {}       # key -> seconds left of the "ready again" pulse
+## What using it means, shown for a moment above the bar: the cost as well as the effect (everything you do is heard).
+const CONSEQUENCE := {
+	"LOUD SONAR": "Loud sonar: you lit the walls, and everyone nearby heard it",
+	"SCREECH": "Screech: the hunter is deafened, but everyone heard you",
+	"FALSE CALL": "False call: a fake sound ahead of you, and a little noise at your feet",
+	"BURROW": "Burrow: a fast tunnel, and a very loud one",
+	"HUSH": "Hush: stay still, you are nearly silent until you move",
+	"STOMP": "Stomp: fresh tunnels near you creak and will collapse; everyone heard it",
+	"ROAR": "Roar: hiders nearby are scared into moving, and everyone heard it",
+	"LISTEN": "Listen: you hear the ground, but your own senses are dulled",
+	"TRAIL": "Trail: the paths hiders walked recently glow",
+	"PURSUIT DIG": "Pursuit dig: you tear through rock, but you are rooted and very loud",
+}
+const NOTE_S := 2.6
+var _note := ""
+var _note_left := 0.0
+const USED_S := 0.45
+const READY_S := 0.7
+
+func _process(delta: float) -> void:
+	var any := false
+	for k in _used.keys():
+		_used[k] = float(_used[k]) - delta
+		any = true
+		if float(_used[k]) <= 0.0:
+			_used.erase(k)
+	for k in _ready_flash.keys():
+		_ready_flash[k] = float(_ready_flash[k]) - delta
+		any = true
+		if float(_ready_flash[k]) <= 0.0:
+			_ready_flash.erase(k)
+	if _note_left > 0.0:
+		_note_left -= delta
+		any = true
+	if any:
+		queue_redraw()
 
 func set_slots(s: Array, p_dim: bool = false) -> void:
 	slots = s
 	dim = p_dim
+	for sl in s:
+		var key := String(sl["key"])
+		var cd_now: float = float(sl["cd"])
+		if _prev.has(key):
+			var before: float = float(_prev[key])
+			if before <= 0.0 and cd_now > 0.0 and float(sl["max"]) > 1.5:
+				_used[key] = USED_S                       # activation: it has just gone on cooldown
+				_note = String(CONSEQUENCE.get(String(sl["name"]), ""))
+				_note_left = NOTE_S
+			elif before > 0.0 and cd_now <= 0.0 and float(sl["max"]) > 1.5:
+				_ready_flash[key] = READY_S               # ready again
+		_prev[key] = cd_now
 	custom_minimum_size = Vector2(maxf(float(s.size()) * (CARD.x + GAP) - GAP, 0.0), CARD.y)
 	size = custom_minimum_size
 	var vp := get_viewport_rect().size
@@ -19,6 +70,9 @@ func set_slots(s: Array, p_dim: bool = false) -> void:
 
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
+	if _note_left > 0.0 and _note != "":
+		var a := clampf(_note_left / 0.6, 0.0, 1.0)
+		draw_string(font, Vector2(size.x - 560.0, -10.0), _note, HORIZONTAL_ALIGNMENT_RIGHT, 560.0, 14, Color(UiTheme.TEXT.r, UiTheme.TEXT.g, UiTheme.TEXT.b, a))
 	for i in slots.size():
 		var s: Dictionary = slots[i]
 		var o := Vector2(float(i) * (CARD.x + GAP), 0.0)
@@ -31,6 +85,15 @@ func _draw() -> void:
 			var h := CARD.y * clampf(cd / mx, 0.0, 1.0)
 			draw_rect(Rect2(o + Vector2(0, CARD.y - h), Vector2(CARD.x, h)), Color(0.0, 0.0, 0.0, 0.55))
 		draw_rect(Rect2(o, CARD), edge, false, 1.5)
+		var key_s := String(s["key"])
+		if _ready_flash.has(key_s):
+			var k := float(_ready_flash[key_s]) / READY_S
+			draw_rect(Rect2(o, CARD), Color(UiTheme.ACCENT.r, UiTheme.ACCENT.g, UiTheme.ACCENT.b, 0.35 * k))
+			draw_rect(Rect2(o - Vector2.ONE * 2.0, CARD + Vector2.ONE * 4.0), Color(UiTheme.ACCENT.r, UiTheme.ACCENT.g, UiTheme.ACCENT.b, k), false, 3.0)
+		if _used.has(key_s):
+			var u := 1.0 - float(_used[key_s]) / USED_S
+			var grow := 4.0 + 18.0 * u
+			draw_rect(Rect2(o - Vector2.ONE * grow, CARD + Vector2.ONE * grow * 2.0), Color(1, 1, 1, 0.8 * (1.0 - u)), false, 2.0)
 		draw_string(font, o + Vector2(6, 15), str(s["key"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UiTheme.ACCENT)
 		_icon(String(s["icon"]), o + Vector2(CARD.x * 0.5, 38), 17.0, edge if ready else Color(0.55, 0.5, 0.45))
 		draw_string(font, o + Vector2(0, 72), String(s["name"]), HORIZONTAL_ALIGNMENT_CENTER, CARD.x, 11, UiTheme.TEXT if ready else Color(0.6, 0.6, 0.62))

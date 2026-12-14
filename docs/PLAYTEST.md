@@ -65,10 +65,21 @@ Note answers, rough timings and anything confusing. Most wanted:
 1. **Hunter:** could you find anyone? What gave them away? Did the round ever stall because nobody made a sound?
 2. **Hider:** did you feel hunted? What worked: staying still, digging away, a thrown stone, water?
 3. **Could you tell who made a sound** (a teammate, the hunter, water, a stone) by ear?
-4. Was the hiding period long enough? The 3-minute hunt?
+4. Was the hiding period long enough? The 4-minute hunt?
 5. Did anything snap you backwards, freeze, disconnect or look wrong? (Note what you were doing.)
 6. Was the lobby, ready and next-round flow clear?
 7. **Moves (1 to 6):** which did you use most, which never? Did any feel useless or unfair? Landing from a high drop is now audible too.
 8. **Screech and stomp:** did the white-out and the ringing feel fair, or like a free escape? Did you dodge a stomp in its wind-up? Was it clear when the move was ready?
+
+## GAMEPLAY VALIDATION REQUIRED: the actual chase experience (human testing only, pending)
+
+The digging/pursuit system (narrow hider tunnels, hunter pursuit dig, stomp collapse, disturbance trails, screech interruption) is approved as it stands; numbers are NOT changed without evidence. What no automated test can judge, and a human session must:
+
+- **Can the hunter catch up?** Does a chase end, or can a good hider run forever?
+- **Is a branching tunnel network unbeatable?** Did a hider ever feel completely safe once inside?
+- **Intercepts:** can the hunter cut off a tunnel exit by thinking, or only by luck?
+- **Pursuit dig:** exciting (a loud, committed gamble the hider can answer with a screech or by moving) or simply unavoidable?
+
+The AI hunter now uses the same moves (stomp collapse, pursuit dig, exit interception) from what it hears only, so a solo run is a first impression, not a replacement for humans. Status: PENDING, recorded as an open requirement.
 
 Thank you. Please send your notes to the developer after the session.
