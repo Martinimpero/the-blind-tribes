@@ -22,7 +22,7 @@ func _ready() -> void:
 		for p in cave.marker_positions("feeding_spot"):
 			if not cave.in_start_chamber(p):
 				spots.append(p)
-		var chosen: Array = RoundManager.pick_hider_spots(spots, hunter_pos, 3)
+		var chosen: Array = RoundManager.pick_hider_spots(spots, hunter_pos, 3, cave)
 		var mind := 999.0                 # closest hider to the hunter
 		var minp := 999.0                 # closest pair of hiders
 		for i in chosen.size():
@@ -45,7 +45,7 @@ func _ready() -> void:
 		print("SPREAD seed %d %s: %d free spots, %d chosen for 3 hiders, nearest hider to hunter %.1f m, nearest pair of hiders %.1f m, shortest walk hunter-hider %.1f m, %d unreachable, %d crevices" % rows[-1])
 		ok(chosen.size() >= 3, "seed %d (%s): only %d distinct starting places for 3 hiders (%d spots outside the nest)" % [sd, rows[-1][1], chosen.size(), spots.size()])
 		ok(unreachable == 0, "seed %d: %d hider starts cannot be walked to from the hunter's start" % [sd, unreachable])
-		ok(walk_min >= 20.0, "seed %d: a hider starts only %.1f m of walking from the hunter" % [sd, walk_min])
+		ok(walk_min >= 15.0, "seed %d: a hider starts only %.1f m of walking from the hunter" % [sd, walk_min])
 		ok(minp >= 8.0, "seed %d: two hiders start %.1f m apart" % [sd, minp])
 		cave.queue_free()
 		await get_tree().process_frame

@@ -255,7 +255,7 @@ func _begin(players: Array) -> void:
 				spots.append(p)
 	if spots.is_empty():
 		return
-	var chosen: Array = pick_hider_spots(spots, hunter_pos, hiders.size())
+	var chosen: Array = pick_hider_spots(spots, hunter_pos, hiders.size(), cave)
 	hiders.sort_custom(func(a: Node, b: Node) -> bool: return a.entity_id < b.entity_id)
 	for i in hiders.size():
 		var pos: Vector3 = chosen[i % chosen.size()]
@@ -267,9 +267,21 @@ func _begin(players: Array) -> void:
 			_rm_place.rpc_id(peer, pos + Vector3.UP * 0.05)
 
 ## Starting places for the hiders: far from the hunter first, never closer than 8 m to each other.
-static func pick_hider_spots(spots: Array, from: Vector3, n: int) -> Array:
+## With a cave, "far" means far to WALK (through the real tunnels), not far as the crow flies: in a cave a spot behind a wall can be
+## close by air and still a long way round, or the reverse.
+static func pick_hider_spots(spots: Array, from: Vector3, n: int, cave: Node = null) -> Array:
 	var sorted := spots.duplicate()
-	sorted.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(from) > b.distance_to(from))
+	var dist := {}
+	for s in sorted:
+		var d: float = (s as Vector3).distance_to(from)
+		if cave != null and cave.has_method("path_points"):
+			var pts: Array = cave.path_points(from, s, false)
+			if pts.size() >= 2:
+				d = 0.0
+				for k in range(1, pts.size()):
+					d += (pts[k] as Vector3).distance_to(pts[k - 1])
+		dist[s] = d
+	sorted.sort_custom(func(a: Vector3, b: Vector3) -> bool: return dist[a] > dist[b])
 	var chosen: Array = []
 	for s in sorted:
 		var apart := true

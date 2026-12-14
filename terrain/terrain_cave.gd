@@ -604,5 +604,8 @@ func _build_markers() -> void:
 			spot += 1
 	var h := 1
 	for nich in generator.niches:
+		var nc := world_to_cell(nich)
+		if not is_open(nc.x, nc.y):
+			continue                  # a pocket with no standing room is not a hiding place
 		_mark("hide_crevice", "hide_%d" % h, nich)
 		h += 1
