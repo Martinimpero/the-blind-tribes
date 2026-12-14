@@ -133,6 +133,32 @@ func _ready() -> void:
 			n += 1
 		get_tree().quit()
 		return
+	if OS.get_environment("MODE") == "hunter":
+		NetSession.round_flag = true
+		NetSession.terrain_seed = 1
+		world = load("res://scenes/main.tscn").instantiate()
+		add_child(world)
+		await frames(30)
+		rm = get_tree().get_first_node_in_group("round")
+		rm.hide_s = 1.0
+		rm.hunt_s = 60.0
+		pl = get_tree().get_first_node_in_group("players")
+		pl.set_role("hunter")
+		await frames(20)
+		pl.set_role("hunter")
+		rm.set_physics_process(false)          # a solo shot has no hiders: keep the round from ending at once
+		rm.state = rm.S.HUNT
+		rm.t_left = 120.0
+		SensoryBus.request_action(pl.entity_id, "call")
+		SensoryBus.request_action(pl.entity_id, "stomp")
+		pl.test_melee = true
+		await frames(40)
+		await snap("h1_hunter_1280.png")
+		get_window().size = Vector2i(960, 540)
+		await frames(20)
+		await snap("h2_hunter_960.png")
+		get_tree().quit()
+		return
 	# 2. a round: hiding, hunt, hunter's view, caught, result
 	NetSession.round_flag = true
 	NetSession.terrain_seed = 1
