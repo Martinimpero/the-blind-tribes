@@ -246,6 +246,8 @@ static func get_default() -> Resource:
 	"predator_sniff": Vector2(3.5, 0),
 	"predator_growl": Vector2(15, 0),
 	"predator_plant": Vector2(6, 10),
+	"hider_screech": Vector2(55, 0),         # PROVISIONAL: far louder than a call (40 m), air only
+	"hunter_stomp": Vector2(28, 50),         # PROVISIONAL: the ground carries it further than the air
 	"ambient_drip": Vector2(5, 0),
 	"ambient_stream": Vector2(8, 0),
 	"ambient_beacon": Vector2(10, 0),

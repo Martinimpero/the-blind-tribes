@@ -108,6 +108,11 @@ const HUNTER_WINDUP := 0.35
 const HUNTER_WINDUP_SLOW := 0.5
 const HUNTER_STRIKE_COOLDOWN := 1.4
 var role: String = "hider"
+var ability_cd: float = 0.0       # round countermeasure (hider: screech, hunter: stomp): seconds until it can be used again
+var overload_left: float = 0.0    # a hunter overwhelmed by a screech: hears nothing and sees white
+var _stagger_left: float = 0.0    # shaken by a stomp: slow
+var _stomp_slow: float = 0.0      # the hunter's own stomp wind-up: slow, like a strike
+var test_ability := false
 var held: bool = false           # the hunter is held back during the hiding period: cannot move, act or hear
 
 func is_hunter() -> bool:
@@ -157,7 +162,7 @@ static func ensure_input_actions() -> void:
 		"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
 		"sprint": KEY_SHIFT, "creep": KEY_CTRL, "crawl_toggle": KEY_C,
 		"click": KEY_Q, "call": KEY_E, "jump": KEY_SPACE, "dodge": KEY_ALT, "interact": KEY_F,
-		"tribe_here": KEY_Z, "tribe_danger": KEY_X, "throw_stone": KEY_G,
+		"tribe_here": KEY_Z, "tribe_danger": KEY_X, "throw_stone": KEY_G, "ability": KEY_R,
 	}
 	for action in binds:
 		if InputMap.has_action(action):
@@ -358,6 +363,10 @@ func _physics_process(delta: float) -> void:
 	_pounce_cd = maxf(_pounce_cd - delta, 0.0)
 	_melee_cd = maxf(_melee_cd - delta, 0.0)
 	_tick_windup(delta)
+	ability_cd = maxf(ability_cd - delta, 0.0)
+	overload_left = maxf(overload_left - delta, 0.0)
+	_stagger_left = maxf(_stagger_left - delta, 0.0)
+	_stomp_slow = maxf(_stomp_slow - delta, 0.0)
 	_dodge_cd = maxf(_dodge_cd - delta, 0.0)
 	if not is_local:
 		if multiplayer.is_server():
@@ -737,6 +746,35 @@ func throw_stone() -> void:
 	dir = (dir + Vector3.UP * 0.18).normalized()      # a little loft, as when throwing at a far wall
 	SensoryBus.request_throw(entity_id, get_ear_position(), dir)
 
+## The round's countermeasure: the hunter stomps, a hider screeches. The host validates and applies it; the cooldown here is only
+## for the display and to keep the key from spamming requests.
+func use_ability() -> void:
+	if ability_cd > 0.0 or incapacitated or dead or held or carrying:
+		return
+	if role == "hunter":
+		ability_cd = SensoryBus.STOMP_COOLDOWN
+		_stomp_slow = SensoryBus.STOMP_WINDUP
+		SensoryBus.request_action(entity_id, "stomp")
+	else:
+		ability_cd = SensoryBus.SCREECH_COOLDOWN
+		SensoryBus.request_action(entity_id, "screech")
+
+func ability_name() -> String:
+	return "STOMP" if role == "hunter" else "SCREECH"
+
+## A countermeasure from the host lands on this player ("overload": a screech; "drop" / "stagger": a stomp).
+func apply_effect(kind: String, secs: float) -> void:
+	match kind:
+		"overload":
+			overload_left = secs
+		"drop":
+			_stagger_left = secs
+			_cling_on = false
+			if clinging:
+				_cling_release()
+		"stagger":
+			_stagger_left = secs
+
 func cancel_lunge() -> void:
 	_lunge_time = 0.0
 	_dash_time = 0.0
@@ -752,6 +790,9 @@ func _handle_actions(input_dir: Vector2, wish: Vector3, forward: Vector3) -> voi
 		SensoryBus.request_action(entity_id, "tribe_danger")
 	if Input.is_action_just_pressed("throw_stone") and not carrying and not clinging:
 		throw_stone()
+	if (Input.is_action_just_pressed("ability") or test_ability) and NetSession.is_round():
+		test_ability = false
+		use_ability()
 	# Left mouse: a short claw strike on whatever is right in front; while running (Shift + moving) it is a lunge
 	# instead. Digging is the right mouse button, so defending yourself can never start an excavation.
 	var lmb := Input.is_action_just_pressed("melee")
@@ -1004,6 +1045,10 @@ func _mode_speed() -> float:
 			s *= HUNTER_WINDUP_SLOW      # committed: it cannot chase while it strikes
 	if injured:
 		s *= T.injured_speed_mult
+	if _stagger_left > 0.0:
+		s *= 0.35                    # shaken by a stomp
+	if _stomp_slow > 0.0:
+		s *= HUNTER_WINDUP_SLOW      # committed to the stomp
 	if pushing:
 		s = minf(s, T.push_speed)
 	if water_depth > T.swim_depth:

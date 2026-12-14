@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>THE BLIND TRIBES - Prototype Status Gameplay Expansion Proposal</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 9.3pt; line-height: 1.35; color: #1b1f24; }
+h1 { font-size: 22pt; margin: 0 0 2mm 0; }
+h2 { font-size: 14pt; margin: 8mm 0 2mm 0; border-bottom: 1.5px solid #1b1f24; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1mm 0; page-break-after: avoid; }
+.sub { color: #555; margin-bottom: 4mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm 0; font-size: 9pt; page-break-inside: auto; }
+th, td { border: 1px solid #c9ced6; padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+tr { page-break-inside: avoid; }
+.ok { color: #14793a; font-weight: 600; }
+.warn { color: #a65b00; font-weight: 600; }
+.bad { color: #b3261e; font-weight: 600; }
+.box { border: 1px solid #c9ced6; background: #f7f8fa; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+figure { margin: 0 0 3mm 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #333; display: block; background: #000; }
+figcaption { font-size: 8.5pt; color: #333; margin-top: 1mm; }
+code { font-family: Consolas, monospace; font-size: 8.8pt; background: #eef1f5; padding: 0 1px; }
+ol li, ul li { margin-bottom: 1.2mm; }
+.pb { page-break-before: always; }
+.small { font-size: 8.5pt; color: #555; }
+</style>
+<style>
+.tag { display:inline-block; font-size:8pt; font-weight:700; padding:0 1.6mm; border-radius:1mm; color:#fff; }
+.t-new { background:#a65b00; } .t-ok { background:#14793a; } .t-chg { background:#1f5fa8; } .t-rev { background:#b3261e; }
+td.c { text-align:center; white-space:nowrap; }
+</style>
+<body>
+<h1>THE BLIND TRIBES</h1>
+<div class="sub">Gameplay Expansion &amp; Presentation Foundation &middot; proposal and milestone 1 &middot; 2026-12-14. Core concept unchanged: an asymmetric underground hunt in which neither side can see.</div>
+
+<div class="box"><b>In one paragraph.</b> Milestone 1 is built and tested: the hider's <b>screech</b> and the hunter's <b>stomp</b> (human and AI hunter, host validated, working across the network). The rest of this document is the proposal the brief asks for before more implementation: the other abilities, the sensory-map material language, a small visual prototype plan, the audio and UI requirements, and the order and risks. All numbers are <b>provisional</b>. Nothing here has been judged by a human player yet; the automated tests prove the rules work, not that they are fun or readable.</div>
+
+<h2>1. Abilities: specification and counterplay</h2>
+<p>Rule applied to every ability: it has a <b>cost</b> (it gives the user away), a <b>tell</b>, a <b>cooldown</b>, and it never guarantees an encounter or an escape. One key, <code>R</code>, is the role's countermeasure (hunter stomp, hider screech), so a player learns one binding.</p>
+<table><tr><th>Ability</th><th>Role</th><th>What it does</th><th>Cost / tell / cooldown</th><th>Counterplay</th><th>State</th></tr>
+<tr><td><b>Screech</b></td><td>Hider</td><td>A shriek (55 m in the air). Every hunter who can hear it is <b>overwhelmed for 3.5 s</b>: the screen goes white, a ringing replaces all sound, and no event, ring, ripple or pulse reaches it. The AI hunter is deafened for the same time.</td><td>The shriek itself is a normal event: it is heard first, so the hunter gets a rough direction ring before the white-out. Cooldown <b>25 s</b>. Hunters out of earshot (walls, distance) are unaffected.</td><td>The hunter knows roughly where the hider was and in which direction it will run; ground vibration of the hider fleeing is not blocked for the AI. It buys a few seconds, not an escape.</td><td><span class="tag t-ok">BUILT</span></td></tr>
+<tr><td><b>Stomp</b></td><td>Hunter</td><td>Wind-up <b>0.8 s</b> (the planting thud everyone in range hears; the hunter moves at half speed), then a blow into the ground heard 28 m in the air and 50 m through rock. Hiders within <b>14 m</b>: a clinging hider loses its grip, every hider staggers for 1.2 s (35 % speed) and makes an involuntary noise.</td><td>Reveals the hunter twice (thud, impact). Cooldown <b>14 s</b>. The AI hunter stomps when it is hunting a sound within 9 m.</td><td>The wind-up is the dodge window: a hider who is more than 14 m away, or who is already running, is unaffected. It does not damage anyone.</td><td><span class="tag t-ok">BUILT</span></td></tr>
+<tr><td>Drop and flee</td><td>Hider</td><td>Let go of a wall or ceiling on purpose and change position fast (Space while clinging already lets go; this adds the escape use).</td><td>Landing makes an impact noise and a ground tremor (new event).</td><td>The landing is heard.</td><td><span class="tag t-new">NEXT</span> small</td></tr>
+<tr><td>False signal</td><td>Hider</td><td>Stone throwing exists. Add a decoy <i>call</i> that sounds like a hider from a chosen distance.</td><td>Costs the same cooldown as the screech; the call has its own signature variant.</td><td>A decoy can be told from a real call by its repeat pattern and by never moving; the stone already carries a WORLD signature.</td><td><span class="tag t-new">LATER</span></td></tr>
+<tr><td>Emergency burrow</td><td>Hider</td><td>Fast dig through soft ground only.</td><td>Very loud, leaves a visible trail, cannot enter hard rock or masonry.</td><td>Trail investigation (below).</td><td><span class="tag t-new">LATER</span> (digging exists; this is tuning plus a speed boost)</td></tr>
+<tr><td>Ground listening</td><td>Hunter</td><td>Stand still for a few seconds: a larger ground-sense radius and a cleaner reading of faint movement.</td><td>Cannot move normally while listening; does not detect a hider who does not move.</td><td>Stand still.</td><td><span class="tag t-new">LATER</span></td></tr>
+<tr><td>Roar</td><td>Hunter</td><td>Short-range intimidation: nearby hiders get an involuntary call.</td><td>Reveals the hunter; no exact positions.</td><td>Stay out of range.</td><td><span class="tag t-new">LATER</span></td></tr>
+<tr><td>Trail investigation</td><td>Hunter</td><td>Read disturbed soil and recent digging: shows <i>where a tunnel was dug</i>, fading with time, never a live position.</td><td>The hunter has to stand at the spot.</td><td>Dig far from where you are going.</td><td><span class="tag t-new">LATER</span> (needs a terrain edit history)</td></tr>
+</table>
+<p><b>Implementation notes for milestone 1</b> (for the lead's technical questions): the ability request goes to the host like every other action (a guest cannot use somebody else's); the host applies the effect to the owner's machine by a reliable message, because each player moves on its own machine. The AI hunter uses the same event bus and the same "hear it or not" test as a player; it is never given a position. The existing 47 suites still pass with the new ones added (see section 7).</p>
+
+<h2>2. Sensory map and material responses</h2>
+<p><b>What exists:</b> outlines are coloured by rock type (earth orange, sediment yellow, soft rock green, hard rock blue, masonry magenta); sound rings are white; sonar clash shows another creature briefly; the map never shows live positions.</p>
+<p><b>Proposed next (milestone 2, not started):</b></p>
+<ul>
+<li><b>Water</b> as a seventh material: cyan, drawn as ripples (concentric, animated) instead of contour lines. Needs the water mask from the existing pool data written into the same 3D colour texture the shader already reads.</li>
+<li><b>Material-specific pulse response</b> (decay and pattern): earth absorbs (short bright rim, fast fade), sediment is granular (dotted contour), soft rock rings longer, hard rock reflects (long thin bright line, longest persistence), masonry gives a regular grid-like echo, water shows ripples. The shader already receives the material per sample, so this is shader work and tuning, not new data.</li>
+<li><b>Readability clean-up:</b> overlapping contour rings from several pulses are the main noise. Plan: cap simultaneous rings, fade older ones faster when a newer one overlaps, thin the lines in distant parts. Judged by screenshots first, then by a player.</li>
+<li><b>Propagation by material</b> (sound through rock vs air vs water) already exists for the air/ground split and for occlusion; extending it to per-material decay is a tuning change in <code>Propagation</code>, with tests.</li>
+</ul>
+
+<h2>3. Visual art-direction prototype (plan)</h2>
+<p>Goal: show that the physical world can look distinctive <i>without</i> giving the player vision. Scope of the prototype, deliberately small:</p>
+<ol>
+<li><b>One creature</b> (a mole-like tribe member: heavy digging forelimbs, small sensory snout, vestigial wing membranes), blocked out in Blender, exported to glTF, with walk, climb and dig poses. One hunter variant (larger, different silhouette).</li>
+<li><b>One ruin piece</b> (a pillar and an arch) and one rock formation.</li>
+<li><b>A viewer scene with two panels:</b> the lit physical world (what the models look like), and the <i>same</i> scene through a creature's senses (no models drawn; only contour lines, sound rings, and the creature as a silhouette when a sonar clash or a pulse reveals it). This is the test of the "models exist but do not give vision" rule.</li>
+</ol>
+<p>I can build this with the Blender connection available in this environment. It is the biggest unknown in the plan (art quality and style), so I would do it before any mass asset work and show it to you for direction.</p>
+
+<h2>4. Audio identity: requirements and current state</h2>
+<table><tr><th>Group</th><th>Needed</th><th>Now</th></tr>
+<tr><td>Locomotion</td><td>Steps per surface, crawl, climb, land, lose grip</td><td>Steps use real recordings (leaves, gravel, mud); climbing and gliding are synthesised placeholders; landing and losing grip are new events still to add.</td></tr>
+<tr><td>Digging</td><td>One sound per material</td><td>Four synthesised variants (earth, sediment, soft rock, failed on hard rock).</td></tr>
+<tr><td>Voices</td><td>Calls, distress, screech, hunter roar</td><td>Synthesised: calls, distress; <b>screech and stomp added now</b> (also synthesised).</td></tr>
+<tr><td>Hunter</td><td>Heavy steps, stomp wind-up and impact, roar, strike</td><td>Heavy steps, plant thud, strike thud, <b>stomp</b>; roar missing.</td></tr>
+<tr><td>Environment</td><td>Drip, stream, echo, creaking ruins, falling stones, tunnel vs cavern reverb</td><td>Drip, stream, lap, cricket exist; reverb per space, creaking and falling stones are not built.</td></tr>
+<tr><td>Sensory feedback</td><td>Pulse out and return, material return, overload ringing</td><td>Click and call exist; <b>overload ringing</b> added now; material return is part of milestone 2.</td></tr>
+</table>
+<p>Principles: sounds are told apart by <b>texture, envelope and rhythm</b> as well as pitch and level; vertical and directional placement is already kept (a ceiling sound is drawn on the ceiling and played from the correct direction). <b>Real recordings</b> would need files, a licence and a download that you have to agree to; the current placeholders are generated in code.</p>
+
+<h2>5. UI plan</h2>
+<table><tr><th>Item</th><th>Now</th><th>Plan</th></tr>
+<tr><td>Main menu, lobby, connection</td><td>Simplified last week (host / join / solo, address helper)</td><td>Visual style pass (underground-creature palette, one font, spacing); no flow changes.</td></tr>
+<tr><td>Role and round timer</td><td>Role line with controls; timer on top</td><td>Role icon plus a one-line goal; ability and key in the corner (the ability readout is <b>new</b>: "R  STOMP  ready / 9 s").</td></tr>
+<tr><td>Wounded and capture</td><td>Text warning; spectator mode</td><td>Edge vignette when wounded, a short capture sting; no clutter in the sensory view.</td></tr>
+<tr><td>End-of-round summary</td><td>Table, ready votes, rematch</td><td>Style pass; add what abilities were used (a counter per player).</td></tr>
+<tr><td>Instructions</td><td>Handout text</td><td>In-game two-screen "how it works" (senses, roles, abilities) reachable from the menu.</td></tr>
+</table>
+
+<h2>6. Implementation order and risks</h2>
+<table><tr><th>#</th><th>Milestone</th><th>Contents</th><th>Main risk</th></tr>
+<tr><td>1</td><td><span class="ok">Done</span> Countermeasures</td><td>Screech, stomp, cooldown readout, AI behaviour, network delivery, tests.</td><td>Balance: stomp could be too strong against clingers (the hider's main hiding tool) or too weak if 14 m is short; screech could become a free escape every 25 s. Needs real play.</td></tr>
+<tr><td>2</td><td>Sensory presentation</td><td>Water response, material pulse patterns, ring clean-up, drop-and-flee landing event.</td><td>Visual noise: more colour and more patterns can hurt readability, the thing the feedback complained about. Do it in small steps with screenshots.</td></tr>
+<tr><td>3</td><td>Art prototype</td><td>Creature, hunter, ruin piece, two-panel viewer; art direction agreed with you before more assets.</td><td>Scope and style; models must not leak vision. Performance of models with the depth-edge shader is untested.</td></tr>
+<tr><td>4</td><td>Audio pass</td><td>Missing events (landing, grip loss, roar), per-space reverb, replace placeholders where recordings are agreed.</td><td>Licences and downloads need your approval; synthesised sounds may stay "toy-like".</td></tr>
+<tr><td>5</td><td>UI pass</td><td>Style pass, in-game instructions, summary additions.</td><td>Low.</td></tr>
+<tr><td>6</td><td>More abilities</td><td>False signal, emergency burrow, ground listening, roar, trail investigation, in that order.</td><td>Ability overload: each adds a rule to learn. Add one at a time and look at confusion first.</td></tr>
+</table>
+<p><b>Technical constraints kept:</b> the round architecture, networking and host validation are unchanged; the archived co-op game is untouched; no lineage, rescue or extra player counts.</p>
+
+<h2>7. Verification of milestone 1</h2>
+<table><tr><th>Check</th><th>Result</th></tr>
+<tr><td>New suites</td><td><code>ability_test</code> (15 checks: role restrictions, tells, cooldowns, range, effects), <code>ability_ai_test</code> (the AI hunter is deafened and stomps), plus extended two-peer round test: the host's stomp staggers the guest on the guest's own machine and the guest's screech overwhelms the host hunter.</td></tr>
+<tr><td>Full regression</td><td><span class="ok">49 / 49 PASS</span> (47 before plus the two new suites), no failure, no timeout. The sound-distinctness suite also passes with the two new sounds.</td></tr>
+<tr><td class="warn">Not verified</td><td>The white overload screen and the ringing have not been looked at or listened to by a person (headless tests only). Feel, balance and clarity of both abilities need play. The exported tester build has not been rebuilt for this milestone.</td></tr>
+</table>
+</body></html>

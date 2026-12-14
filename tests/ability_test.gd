@@ -1,0 +1,125 @@
+extends Node
+## Countermeasures: the hider's screech overwhelms a hunter who can hear it; the hunter's stomp drops clingers and staggers
+## hiders in range after a committed wind-up. Both have cooldowns, both give the user away, nobody uses the other role's ability.
+## Run: godot --headless --path . res://tests/ability_test.tscn
+const SE = preload("res://scripts/sensory_event.gd")
+var failed := 0
+var world: Node
+var h: Node3D
+var v: Node3D
+var step := 0
+var t := 0.0
+var screeches := 0
+var plants := 0
+var stomps := 0
+var v_noise := 0
+
+func ok(cond: bool, what: String) -> void:
+	if not cond:
+		failed += 1
+	print("ABILITYTEST %s: %s" % ["ok  " if cond else "FAIL", what])
+
+func _ready() -> void:
+	NetSession.round_flag = true
+	NetSession.terrain_seed = 1
+	world = load("res://scenes/main.tscn").instantiate()
+	add_child(world)
+	SensoryBus.event_received.connect(func(ev):
+		if ev.type == SE.Type.SCREECH:
+			screeches += 1
+		elif ev.type == SE.Type.PLANT and ev.source_id == 1:
+			plants += 1
+		elif ev.type == SE.Type.STOMP:
+			stomps += 1
+		elif ev.type == SE.Type.STEP and ev.source_id == 2:
+			v_noise += 1)
+
+func _next(s: int) -> void:
+	step = s
+	t = 0.0
+
+func _physics_process(delta: float) -> void:
+	t += delta
+	h = get_node_or_null("Player") if get_node_or_null("Player") != null else world.get_node_or_null("Player")
+	if h == null:
+		return
+	if not world.has_node("Player2"):
+		world.spawn_player_for_slot(2)
+		return
+	v = world.get_node("Player2")
+	match step:
+		0:
+			if t > 1.0:
+				h.set_role("hunter")
+				h.held = false
+				h.test_drive = true
+				v.set_role("hider")
+				v.global_position = h.global_position + Vector3(4, 0, 0)
+				_next(1)
+		1:
+			if t > 0.3:
+				SensoryBus.request_action(1, "screech")          # the hunter cannot screech
+				ok(screeches == 0, "a hunter cannot use the hider's screech")
+				SensoryBus.request_action(2, "screech")
+				_next(2)
+		2:
+			if t > 0.2:
+				ok(screeches == 1, "the hider's screech is a sensory event everybody can hear (gives it away)")
+				ok(h.overload_left > 3.0, "a hunter who hears it is overwhelmed (%.1f s)" % h.overload_left)
+				SensoryBus.request_action(2, "screech")          # inside the cooldown
+				_next(3)
+		3:
+			if t > 0.3:
+				ok(screeches == 1, "a second screech inside the cooldown is ignored")
+				_next(4)
+		4:
+			if t > 3.6:
+				ok(h.overload_left <= 0.0, "the overload wears off")
+				# a hunter too far to hear it is unaffected: a fresh cooldown key by waiting is slow, so use another hider id
+				SensoryBus._ready_at.clear()
+				v.global_position = h.global_position + Vector3(300, 0, 0)
+				SensoryBus.request_action(2, "screech")
+				_next(5)
+		5:
+			if t > 0.3:
+				ok(screeches == 2 and h.overload_left <= 0.0, "a hunter out of earshot is not affected")
+				SensoryBus._ready_at.clear()
+				v.global_position = h.global_position + Vector3(5, 0, 0)
+				v.set_role("hider")
+				_next(6)
+		6:
+			if t > 0.5:
+				SensoryBus.request_action(2, "stomp")            # a hider cannot stomp
+				ok(plants == 0, "a hider cannot use the hunter's stomp")
+				h.test_ability = true                            # the real key path
+				_next(7)
+		7:
+			if t > 0.2:
+				ok(plants == 1, "the stomp starts with an audible wind-up (the planting thud)")
+				ok(h._stomp_slow > 0.0, "the hunter is slowed while winding up")
+				ok(stomps == 0 and v._stagger_left <= 0.0, "nothing happens before the wind-up ends")
+				v.net_clinging = true                            # the hider is hanging on the wall
+				_next(8)
+		8:
+			if t > 0.9:
+				ok(stomps == 1, "the stomp lands after the wind-up and is a sensory event (the hunter gives itself away)")
+				ok(v._stagger_left > 0.0, "a hider in range is staggered")
+				ok(v_noise >= 1, "and makes an involuntary noise")
+				h.ability_cd = 0.0
+				h.test_ability = true                            # inside the host cooldown: no second stomp
+				_next(9)
+		9:
+			if t > 1.2:
+				ok(stomps == 1, "a second stomp inside the cooldown is ignored")
+				SensoryBus._ready_at.clear()
+				v.net_clinging = false
+				v._stagger_left = 0.0
+				v.global_position = h.global_position + Vector3(25, 0, 0)
+				h.ability_cd = 0.0
+				h.test_ability = true
+				_next(10)
+		10:
+			if t > 1.2:
+				ok(stomps == 2 and v._stagger_left <= 0.0, "a hider out of range is not affected")
+				print("ABILITYTEST DONE failed=%d" % failed)
+				get_tree().quit(1 if failed > 0 else 0)

@@ -104,10 +104,19 @@ func _host() -> void:
 			if rm.state == rm.S.HUNT:
 				var p := _players()
 				ok(not p["hunter"].held, "host: the hunter is released when the hunt starts")
+				# countermeasures first: the hunter stomps right next to the hider (the guest must be staggered on ITS machine)
+				var h0: Node3D = p["hunter"]
+				h0.test_drive = true
+				h0.global_position = p["hider"].global_position + Vector3(3, 0, 0)
+				h0.test_ability = true
+				next(50)
+		50:
+			if t > 1.8:
+				var p := _players()
+				ok(p["hunter"].overload_left > 0.0, "host: the guest's screech overwhelmed the host hunter (%.1f s left)" % p["hunter"].overload_left)
 				# put the hunter right behind the hider, facing it, and strike
 				var h: Node3D = p["hunter"]
 				var v: Node3D = p["hider"]
-				h.test_drive = true
 				h.global_position = v.global_position + Vector3(0.8, 0, 0)
 				h.look_at(Vector3(v.global_position.x, h.global_position.y, v.global_position.z), Vector3.UP)
 				h.test_melee = true
@@ -134,6 +143,9 @@ func _host() -> void:
 				ok(rm7.next_votes.has(2), "host: sees the guest is ready for the next round")
 				NetSession.leave_to_menu()
 				_finish()
+
+var _screeched := false
+var _saw_stagger := false
 
 func _client() -> void:
 	match step:
@@ -165,7 +177,13 @@ func _client() -> void:
 				next(5)
 		5:
 			var rm := get_tree().get_first_node_in_group("round")
+			if _players()["hider"]._stagger_left > 0.0:
+				_saw_stagger = true
+			if _saw_stagger and not _screeched:        # the hunter is right here now: screech
+				_screeched = true
+				SensoryBus.request_action(2, "screech")
 			if rm.state == rm.S.ENDED:
+				ok(_saw_stagger, "guest: the host hunter's stomp staggered this hider on this machine")
 				ok(rm.hunter_won and rm.won and rm.result_title == "THE HUNTER WINS", "guest: sees the hunter win (%s)" % rm.result_title)
 				next(6)
 		6:

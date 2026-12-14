@@ -50,6 +50,9 @@ var _attack_pause: float = 0.0
 var _lunge_ready_at: float = 0.0
 var _blocked_t: float = 0.0           # time stuck outside a chamber target it cannot enter
 var _chamber_ignore_until: float = -1.0
+var _deaf_left: float = 0.0           # a screech overwhelmed its hearing: it hears nothing for a while
+var _stomp_ready_at: float = 0.0
+var _stomp_pause_left: float = 0.0    # standing still for the stomp wind-up
 var frozen: bool = false              # round mode: held back during the hiding period (hears nothing, does not move)
 
 func _ready() -> void:
@@ -90,8 +93,12 @@ func _on_stone(ev) -> void:
 	else:
 		_enter(S.INVESTIGATE)
 
+## A hider's screech: it hears nothing for a while (the screech's own noise is what it heard last).
+func blind_for(secs: float) -> void:
+	_deaf_left = maxf(_deaf_left, secs)
+
 func _on_event(ev) -> void:
-	if frozen:
+	if frozen or _deaf_left > 0.0:
 		return
 	if multiplayer.is_server() and ev.type == SE.Type.STONE:
 		_on_stone(ev)
@@ -191,6 +198,10 @@ func _physics_process(delta: float) -> void:
 		return
 	_t += delta
 	_state_t += delta
+	_deaf_left = maxf(_deaf_left - delta, 0.0)
+	if _stomp_pause_left > 0.0:
+		_stomp_pause_left -= delta
+		return                                   # winding up the stomp: it cannot move
 	# Suspicion decays 1 per period, starting decay_delay after the last gain.
 	if suspicion > 0.0 and _t - _last_gain >= T.suspicion_decay_delay:
 		suspicion = maxf(0.0, suspicion - delta / T.suspicion_decay_period)
@@ -252,6 +263,12 @@ func _hunt(delta: float) -> void:
 		_attack_dir.y = 0.0
 		_attack_dir = _attack_dir.normalized() if _attack_dir.length() > 0.05 else Vector3.FORWARD
 		_enter(S.ATTACK)
+		return
+	# close to where it heard somebody and nobody is in reach: stomp, to shake whoever is clinging or crouching nearby
+	if _t >= _stomp_ready_at and has_target and global_position.distance_to(target) < 9.0 and NetSession.is_round():
+		_stomp_ready_at = _t + SensoryBus.STOMP_COOLDOWN
+		_stomp_pause_left = SensoryBus.STOMP_WINDUP
+		SensoryBus.request_action(entity_id, "stomp")
 		return
 	_step_sound("predator_run", delta)
 	_move_to(target, T.predator_speed_hunt, delta)

@@ -19,9 +19,47 @@ var renderer: Node
 ## Newest first. For the debug overlay: {name, s_air, s_ground, occluded, band}
 var last_results: Array = []
 
+var _flash: ColorRect                # white sensory overload (a screech that reached this hunter)
+var _flash_total := 0.0
+var _flash_ring: AudioStreamPlayer
+
 func _ready() -> void:
 	_ensure_occluded_bus()
 	SensoryBus.event_received.connect(_on_event)
+	var layer := CanvasLayer.new()
+	layer.layer = 90
+	add_child(layer)
+	_flash = ColorRect.new()
+	_flash.color = Color(1, 1, 1, 0)
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(_flash)
+
+## Sensory overload: the screen goes white (it holds, then fades with the last part of the effect), a ringing shriek replaces
+## everything else, and nothing else is heard or shown until it passes.
+func _process(_delta: float) -> void:
+	if player == null:
+		return
+	var left: float = player.overload_left
+	if left > 0.0:
+		if _flash_total <= 0.0 or left > _flash_total:
+			_flash_total = left
+			_start_ring()
+		_flash.color.a = clampf(left / (_flash_total * 0.4), 0.0, 1.0)
+	elif _flash_total > 0.0:
+		_flash_total = 0.0
+		_flash.color.a = 0.0
+
+func _start_ring() -> void:
+	if _flash_ring != null and is_instance_valid(_flash_ring):
+		_flash_ring.queue_free()
+	_flash_ring = AudioStreamPlayer.new()
+	_flash_ring.stream = SoundBank.get_stream("screech")
+	_flash_ring.pitch_scale = 1.35
+	_flash_ring.volume_db = -3.0 + AudioPrefs.db_for("voices")
+	_flash_ring.finished.connect(_flash_ring.queue_free)
+	add_child(_flash_ring)
+	_flash_ring.play()
 
 func _ensure_occluded_bus() -> void:
 	if AudioServer.get_bus_index(OCCLUDED_BUS) >= 0:
@@ -73,6 +111,8 @@ func _note_pulse(ev) -> void:
 func _on_event(ev) -> void:
 	if player == null or player.held:
 		return      # a hunter held back during the hiding period hears nothing
+	if player.overload_left > 0.0:
+		return      # overwhelmed by a screech: nothing else gets through
 	if ev.is_pulse() and player.entity_id in ev.reveal_receivers and renderer != null:
 		renderer.add_pulse(ev)
 	if ev.is_pulse():

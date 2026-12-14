@@ -15,6 +15,15 @@ signal event_received(ev)
 ## Entities expose: faction, size_class, signature (and optionally get_ear_position()).
 var entities: Dictionary = {}
 
+## Countermeasures (PROVISIONAL numbers, host rules). The hider's screech overwhelms a hunter who can hear it; the hunter's
+## stomp (committed wind-up, then a blow into the ground) drops clingers and staggers hiders nearby. Both give the user away.
+const SCREECH_COOLDOWN := 25.0
+const SCREECH_OVERLOAD_S := 3.5       # how long a hunter who heard it is overwhelmed (white screen, hears nothing)
+const STOMP_COOLDOWN := 14.0
+const STOMP_WINDUP := 0.8             # the tell: everybody in range hears the plant, the hunter is slowed
+const STOMP_RANGE := 14.0
+const STAGGER_S := 1.2                # hiders hit by the stomp move at a fraction of their speed and make a noise
+
 var _next_event_id: int = 1
 var _next_entity_id: int = 10  # 1 and 2 are reserved for the two players (same on every peer)
 var _ready_at: Dictionary = {}
@@ -142,6 +151,8 @@ func request_action(entity_id: int, action: String) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _rpc_action(entity_id: int, action: String) -> void:
 	if multiplayer.is_server():
+		if (action == "screech" or action == "stomp") and NetSession.slot_of(multiplayer.get_remote_sender_id()) != entity_id:
+			return         # nobody uses somebody else's ability
 		_host_action(entity_id, action)
 
 func _host_action(entity_id: int, action: String) -> void:
@@ -175,9 +186,80 @@ func _host_action(entity_id: int, action: String) -> void:
 		"dodge":
 			_ready_at[key] = t + T.dodge_cooldown
 			emit_preset("dodge", ent.global_position, entity_id)
+		"screech":
+			if _is_hunter(ent) or ent.get("dead") == true:
+				return
+			_ready_at[key] = t + SCREECH_COOLDOWN
+			var sev = emit_preset("hider_screech", ent.global_position, entity_id)
+			_overwhelm_hunters(sev)
+		"stomp":
+			if not _is_hunter(ent):
+				return
+			_ready_at[key] = t + STOMP_COOLDOWN
+			emit_preset("predator_plant", ent.global_position, entity_id)
+			get_tree().create_timer(STOMP_WINDUP).timeout.connect(_stomp_impact.bind(entity_id))
 		"dig_earth", "dig_sediment", "dig_rock", "dig_fail":
 			_ready_at[key] = t + (0.7 if action == "dig_fail" else 0.25)
 			emit_preset("player_" + action, ent.global_position, entity_id)
+
+func _is_hunter(ent: Node) -> bool:
+	return ent.get("role") == "hunter" or ent.is_in_group("predator")
+
+## Host: every hunter who can hear the screech is overwhelmed for a while.
+func _overwhelm_hunters(ev) -> void:
+	if ev == null:
+		return
+	var T := Tuning.get_default() as Tuning
+	for eid in entities:
+		var h: Node3D = entities[eid]
+		if not is_instance_valid(h) or not _is_hunter(h) or h.get("held") == true:
+			continue
+		var r: Dictionary
+		if h.is_in_group("predator"):
+			r = Propagation.evaluate(ev, h.global_position + Vector3.UP * 0.6, h.global_position, T.predator_k_air, T.predator_k_ground)
+		else:
+			r = Propagation.evaluate(ev, h.get_ear_position(), h.listen_ground_position(), T.k_air_player, h.get_k_ground())
+		if float(r["s_air"]) > 0.05:
+			apply_effect_to(h, "overload", SCREECH_OVERLOAD_S)
+
+## Host: the stomp lands (the hunter must still be able to act): a blow into the ground heard far and wide, a shock to every hider
+## within range. Clingers lose their grip; everyone hit staggers and makes a noise. It shows where the hunter is.
+func _stomp_impact(hunter_id: int) -> void:
+	var hunter: Node3D = entities.get(hunter_id)
+	if hunter == null or not is_instance_valid(hunter) or hunter.get("dead") == true or hunter.get("incapacitated") == true:
+		return
+	emit_preset("hunter_stomp", hunter.global_position, hunter_id)
+	for eid in entities.keys():
+		var p: Node3D = entities[eid]
+		if not is_instance_valid(p) or not p.is_in_group("players") or _is_hunter(p) or p.get("dead") == true:
+			continue
+		if p.global_position.distance_to(hunter.global_position) > STOMP_RANGE:
+			continue
+		if p.get("clinging") == true or p.get("net_clinging") == true:
+			apply_effect_to(p, "drop", STAGGER_S)
+		else:
+			apply_effect_to(p, "stagger", STAGGER_S)
+		emit_preset("player_run", p.global_position, eid)       # the involuntary scramble
+
+## Host: apply a countermeasure effect to whoever controls this entity (directly, or by message to its owner's machine).
+func apply_effect_to(ent: Node3D, kind: String, secs: float) -> void:
+	if ent.is_in_group("predator"):
+		if ent.has_method("blind_for"):
+			ent.blind_for(secs)
+		return
+	var eid: int = int(ent.get("entity_id"))
+	var peer := NetSession.peer_of_slot(eid)
+	if ent.get("is_local") == true or peer <= 1 or not NetSession.has_remote_peer():
+		if ent.has_method("apply_effect"):
+			ent.apply_effect(kind, secs)
+	else:
+		_rpc_effect.rpc_id(peer, eid, kind, secs)
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_effect(eid: int, kind: String, secs: float) -> void:
+	var ent: Node3D = entities.get(eid)
+	if ent != null and is_instance_valid(ent) and ent.has_method("apply_effect"):
+		ent.apply_effect(kind, secs)
 
 ## Client: show the player's own click or call at once instead of waiting a round trip. The
 ## host stays authoritative; its echo of this pulse is dropped in _rx_event (reconciled).

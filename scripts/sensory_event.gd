@@ -1,7 +1,7 @@
 extends RefCounted
 ## One sensory event (Spec B). Created on the host, broadcast to peers as a Dictionary.
 
-enum Type { STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, CLICK, CALL, TRIBE_CALL, POUNCE, DODGE, SNIFF, PLANT, GROWL, DISTRESS, REVIVE, AMBIENT, DIG, CLING, GLIDE, STONE, BURROW }
+enum Type { STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, CLICK, CALL, TRIBE_CALL, POUNCE, DODGE, SNIFF, PLANT, GROWL, DISTRESS, REVIVE, AMBIENT, DIG, CLING, GLIDE, STONE, BURROW, SCREECH, STOMP }
 enum Faction { TRIBE, PREY, PREDATOR, WORLD }
 enum Signature { TRIBE_RHYTHM, SMALL_QUICK, LARGE_HEAVY, WATER, DRIP, CRICKET }
 enum Size { S, M, L }
@@ -64,6 +64,9 @@ const PRESETS := {
 	"stone_impact": [Type.STONE, Faction.WORLD, Signature.SMALL_QUICK, Size.S, 0],
 	"stone_splash": [Type.STONE, Faction.WORLD, Signature.WATER, Size.S, 1],
 	# The burrower (M9): a grind inside the rock (variant 0) and the crack of surging up at someone (variant 1).
+	# Countermeasures (Gameplay Expansion): the hider's screech (very loud in the air, a high shriek) and the hunter's stomp (a blow into the ground).
+	"hider_screech": [Type.SCREECH, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
+	"hunter_stomp": [Type.STOMP, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 0],
 	"burrower_dig": [Type.BURROW, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 0],
 	"burrower_surge": [Type.BURROW, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 1],
 }

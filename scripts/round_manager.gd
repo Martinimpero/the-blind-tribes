@@ -46,6 +46,7 @@ var _sync_acc := 0.0
 var _top := Label.new()
 var _role := Label.new()
 var _warn := Label.new()
+var _ability := Label.new()
 
 func _ready() -> void:
 	add_to_group("round")
@@ -53,7 +54,7 @@ func _ready() -> void:
 		hide_s = 3.0                    # unattended smoke run: a very short round
 		hunt_s = 8.0
 		_smoke_watch()
-	for l in [_top, _role, _warn]:
+	for l in [_top, _role, _warn, _ability]:
 		l.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
 		l.add_theme_color_override("font_outline_color", Color.BLACK)
 		l.add_theme_constant_override("outline_size", 5)
@@ -66,6 +67,11 @@ func _ready() -> void:
 	_role.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_role.offset_left = 16
 	_role.offset_top = -40
+	_ability.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_ability.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_ability.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_ability.offset_right = -16
+	_ability.offset_top = -40
 	_warn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_warn.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_warn.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -372,11 +378,16 @@ func _process(_delta: float) -> void:
 		_warn.text = "Leave the nest: hiding here counts as caught"
 	if me != null and me.dead and state != S.ENDED:
 		_warn.text = "You were caught. You listen through the hunter's ears while the round goes on."
+	_ability.text = ""
+	if me != null and not me.dead and state != S.ENDED and not me.held:
+		_ability.text = "R   %s   %s" % [me.ability_name(), "ready" if me.ability_cd <= 0.0 else "%d s" % int(ceil(me.ability_cd))]
+		if me.overload_left > 0.0:
+			_ability.text = "SENSES OVERWHELMED"
 	if me != null:
 		if me.role == "hunter":
-			_role.text = "You are the HUNTER      left mouse: strike (2 hits catch a hider)"
+			_role.text = "You are the HUNTER      left mouse: strike (2 hits catch a hider)      R: stomp"
 		else:
-			_role.text = "You are a HIDER      stay quiet, hide on walls and ceilings (Space twice)"
+			_role.text = "You are a HIDER      stay quiet, hide on walls and ceilings (Space twice)      R: screech"
 			if me.hits >= 1 and not me.dead:
 				_role.text += "      WOUNDED: one more hit catches you"
 		if me.role == "hunter" and state == S.HIDING:

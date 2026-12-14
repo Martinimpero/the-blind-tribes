@@ -43,6 +43,8 @@ static func stream_for(ev) -> AudioStreamWAV:
 		SE.Type.GLIDE: key = "glide"
 		SE.Type.STONE: key = "splash" if ev.variant == 1 else "stone_clack"
 		SE.Type.BURROW: key = "burrow_surge" if ev.variant == 1 else "burrow"
+		SE.Type.SCREECH: key = "screech"
+		SE.Type.STOMP: key = "stomp"
 		SE.Type.DIG: key = ["dig_earth", "dig_sediment", "dig_rock", "dig_fail"][clampi(ev.variant, 0, 3)]
 		SE.Type.AMBIENT:
 			match ev.signature:
@@ -95,7 +97,7 @@ static func playback_for(ev) -> Dictionary:
 const ALL_KEYS := ["tribe_step", "prey_step", "predator_step", "drag", "breath", "prey_breath", "predator_breath", "prey_feed",
 	"prey_scrabble", "prey_chirp", "click", "call", "here", "danger", "distress", "revive", "whoosh", "whoosh_short",
 	"dig_earth", "dig_sediment", "dig_rock", "dig_fail", "cling", "glide", "predator_sniff", "predator_plant",
-	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble", "stone_clack", "burrow", "burrow_surge"]
+	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble", "stone_clack", "burrow", "burrow_surge", "screech", "stomp"]
 const REAL_FILES := ["stone01.ogg", "mud02.ogg", "leaves01.ogg", "leaves02.ogg", "gravel.ogg", "crickets_1.mp3"]
 
 ## Builds every synthesised sound and loads every recording up front. Building one in GDScript takes tens of
@@ -393,6 +395,17 @@ static func _build(key: String) -> AudioStreamWAV:
 			var a := _voice(0.8, 78.0, 66.0, 24.0, 0.05, [1.0, 0.8, 0.5, 0.35, 0.2], 0.18)
 			_mul(a, func(t): return pow(sin(PI * t / 0.8), 1.2) * (0.75 + 0.25 * sin(TAU * 26.0 * t)))
 			return _out(a, 0.6, 1600.0)
+		"screech":
+			# a piercing shriek: a very high, shaky tone that sweeps up, with a hiss on top
+			var a := _voice(1.1, 2500.0, 3700.0, 38.0, 0.06, [1.0, 0.6, 0.35, 0.2], 0.12)
+			_mul(a, func(t): return minf(t / 0.03, 1.0) * pow(sin(PI * minf(t / 1.1, 1.0)), 0.6))
+			return _out(a, 0.9, 7800.0)
+		"stomp":
+			# a blow into the ground: a deep thud, a crack of stone, and a long low rumble underneath
+			var a := _thump(0.6, 62.0, 26.0, 6.0)
+			_add(a, _burst(0.15, 200.0, 2400.0, 26.0, 0.001), 0.7)
+			_add(a, _lp(_arr(0.8, func(t): return _noise() * exp(-t * 4.0)), 120.0), 0.9, 0.04)
+			return _out(a, 0.95, 1200.0)
 		# --- the world ---
 		"drip":
 			# a water drop: a quick rising bloop, then a faint wet echo
