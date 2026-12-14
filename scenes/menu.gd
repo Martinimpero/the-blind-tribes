@@ -90,15 +90,21 @@ func _build() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
+	move_child(_make_backdrop(), 1)
 	var box := VBoxContainer.new()
 	box.custom_minimum_size.x = 460
 	box.add_theme_constant_override("separation", 10)
 	center.add_child(box)
 	var title := Label.new()
 	title.text = "THE BLIND TRIBES"
-	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_font_size_override("font_size", 40)
 	title.add_theme_color_override("font_color", UiTheme.ACCENT)
 	box.add_child(title)
+	var tagline := Label.new()
+	tagline.text = "One hunts. The rest hide. Nobody can see.\nListen, dig, and do not make a sound."
+	tagline.add_theme_color_override("font_color", Color(0.62, 0.66, 0.74))
+	tagline.add_theme_font_size_override("font_size", 15)
+	box.add_child(tagline)
 
 	# --- main page ---
 	_main_box = VBoxContainer.new()
@@ -256,3 +262,26 @@ func _on_connect_failed() -> void:
 
 func _start() -> void:
 	get_tree().change_scene_to_file(MAIN)
+
+## A slow sonar backdrop: faint rings spreading from a point below the menu, like the game's own pulses.
+const BACKDROP_SHADER := """shader_type canvas_item;
+void fragment() {
+	vec2 uv = UV - vec2(0.5, 1.05);
+	uv.x *= 1.8;
+	float r = length(uv);
+	float ring = smoothstep(0.035, 0.0, abs(fract(r * 3.0 - TIME * 0.12) - 0.5) - 0.47);
+	float fade = smoothstep(1.2, 0.2, r);
+	COLOR = vec4(0.78, 0.46, 0.2, ring * fade * 0.16);
+}"""
+func _make_backdrop() -> ColorRect:
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = BACKDROP_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	rect.material = m
+	rect.color = Color(1, 1, 1, 1)
+	add_child(rect)
+	return rect

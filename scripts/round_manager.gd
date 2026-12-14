@@ -468,7 +468,7 @@ func summary_text() -> String:
 	var multi := NetSession.slots().size() > 1
 	for r in report:
 		var slot := int(r["slot"])
-		lines.append("Player %d   %s   %s   +%d   (total %d)   moves used %d" % [slot, "HUNTER" if r["hunter"] else "hider", r["fate"], int(r["pts"]), int(NetSession.scores.get(slot, 0)), int(r.get("moves", 0))])
+		lines.append("%s   %s   %s   +%d   (total %d)   moves used %d" % [NetSession.name_of(slot), "HUNTER" if r["hunter"] else "hider", r["fate"], int(r["pts"]), int(NetSession.scores.get(slot, 0)), int(r.get("moves", 0))])
 	if multi:
 		var best := -1
 		var leaders: Array[String] = []
@@ -476,13 +476,35 @@ func summary_text() -> String:
 			var v := int(NetSession.scores.get(slot, 0))
 			if v > best:
 				best = v
-				leaders = ["Player %d" % slot]
+				leaders = [NetSession.name_of(slot)]
 			elif v == best:
-				leaders.append("Player %d" % slot)
+				leaders.append(NetSession.name_of(slot))
 		if best > 0:
 			lines.append("")
 			lines.append("Match lead: %s with %d points" % [" and ".join(leaders), best])
 	return "\n".join(lines)
+
+## The result as a BBCode table for the end screen: aligned columns, the match leader gold and starred.
+func summary_bbcode() -> String:
+	var best := -1
+	for slot in NetSession.slots():
+		best = maxi(best, int(NetSession.scores.get(slot, 0)))
+	var multi := NetSession.slots().size() > 1
+	var s := "[table=6]"
+	for h in ["Player", "Role", "What happened", "Round", "Total", "Moves"]:
+		s += "[cell][color=#9aa7b8]%s[/color]   [/cell]" % h
+	for r in report:
+		var slot := int(r["slot"])
+		var total := int(NetSession.scores.get(slot, 0))
+		var lead: bool = multi and best > 0 and total == best
+		var c := "#f5d28a" if lead else "#e8e8ee"
+		var fate := String(r["fate"])
+		fate = fate.replace("(1 close calls", "(1 close call").replace(", 1 decoys", ", 1 decoy")
+		var nm := ("★ " if lead else "") + NetSession.name_of(slot)
+		for cell in [nm, "HUNTER" if r["hunter"] else "hider", fate, "+%d" % int(r["pts"]), "%d" % total, "%d" % int(r.get("moves", 0))]:
+			s += "[cell][color=%s]%s[/color]   [/cell]" % [c, cell]
+	s += "[/table]"
+	return s
 
 ## Any player: "I am ready for the next round" (the host sees who is).
 func vote_next() -> void:

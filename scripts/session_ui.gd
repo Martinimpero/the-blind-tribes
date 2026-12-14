@@ -12,6 +12,7 @@ var _pause_title: Label
 var _end_root: Control
 var _end_title: Label
 var _end_stats: Label
+var _end_table: RichTextLabel
 var _end_buttons: VBoxContainer
 var _next_btn: Button
 var _ready_btn: Button
@@ -97,6 +98,14 @@ func _build_end() -> void:
 	_end_title.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_end_stats.add_theme_stylebox_override("normal", UiTheme.hud_box())
 	_end_stats.add_theme_constant_override("line_spacing", 4)
+	_end_table = RichTextLabel.new()
+	_end_table.bbcode_enabled = true
+	_end_table.fit_content = true
+	_end_table.scroll_active = false
+	_end_table.custom_minimum_size = Vector2(760, 0)
+	_end_table.add_theme_font_size_override("normal_font_size", 16)
+	_end_table.add_theme_stylebox_override("normal", UiTheme.hud_box())
+	box.add_child(_end_table)
 	_end_buttons = VBoxContainer.new()
 	_end_buttons.add_theme_constant_override("separation", 10)
 	box.add_child(_end_buttons)
@@ -163,12 +172,15 @@ func _show_end() -> void:
 	get_tree().paused = false
 	if chamber.get("is_round") == true:
 		_end_title.text = chamber.result_title
-		_end_stats.text = chamber.result_stats + "\n\n" + chamber.scores_text
+		_end_stats.text = chamber.result_stats
+		_end_table.visible = true
+		_end_table.text = chamber.summary_bbcode()
 	else:
 		_end_title.text = "SESSION WON" if chamber.won else "SESSION LOST"
 		var m := int(_elapsed) / 60
 		var s := int(_elapsed) % 60
 		_end_stats.text = "Time %d:%02d      Food %d / %d" % [m, s, chamber.count, chamber.T.session_goal_food]
+		_end_table.visible = false
 	for c in _end_buttons.get_children():
 		c.queue_free()
 	if multiplayer.is_server():

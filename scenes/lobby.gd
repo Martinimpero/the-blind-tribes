@@ -8,6 +8,8 @@ var _ready_btn: Button
 var _start_btn: Button
 var _seed: SpinBox
 var _cave_label: Label
+var _name_edit: LineEdit
+var _theme_pick: OptionButton
 var _dev_cave: CheckBox
 var _addr: Label
 var _copy_btn: Button
@@ -77,6 +79,21 @@ func _build() -> void:
 				_copy_btn.text = "Copied: " + txt)
 		box.add_child(_copy_btn)
 	box.add_child(HSeparator.new())
+	var name_row := HBoxContainer.new()
+	var name_l := Label.new()
+	name_l.text = "Your name"
+	name_l.custom_minimum_size.x = 150
+	name_row.add_child(name_l)
+	_name_edit = LineEdit.new()
+	_name_edit.max_length = 14
+	_name_edit.placeholder_text = "type a name (kept for next time)"
+	_name_edit.text = NetSession.my_name
+	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_edit.text_changed.connect(func(t: String) -> void: NetSession.set_my_name(t))
+	name_row.add_child(_name_edit)
+	box.add_child(name_row)
+	if NetSession.my_name != "":
+		NetSession.set_my_name(NetSession.my_name)
 	for i in NetSession.MAX_PLAYERS:
 		var l := Label.new()
 		l.add_theme_font_size_override("font_size", 18)
@@ -90,6 +107,24 @@ func _build() -> void:
 	_cave_label = Label.new()
 	box.add_child(_cave_label)
 	if NetSession.is_host():
+		var theme_row := HBoxContainer.new()
+		var theme_l := Label.new()
+		theme_l.text = "Map"
+		theme_l.custom_minimum_size.x = 150
+		theme_row.add_child(theme_l)
+		_theme_pick = OptionButton.new()
+		_theme_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for k in TerrainGenerator.PROFILES.size():
+			_theme_pick.add_item(String(TerrainGenerator.THEMES[TerrainGenerator.PROFILES[k]]["theme"]), k)
+		_theme_pick.add_item("Surprise me", 99)
+		_theme_pick.item_selected.connect(func(i: int) -> void:
+			var n := TerrainGenerator.PROFILES.size()
+			var cur := maxi(NetSession.terrain_seed, 1)
+			var pick := _theme_pick.get_item_id(i)
+			var s := (randi() % 500) + 1 if pick == 99 else (cur - 1) / n * n + pick + 1
+			NetSession.host_set_cave(s))
+		theme_row.add_child(_theme_pick)
+		box.add_child(theme_row)
 		_seed = SpinBox.new()
 		_seed.min_value = 0
 		_seed.max_value = 9999
@@ -97,7 +132,7 @@ func _build() -> void:
 		_seed.value_changed.connect(func(v: float) -> void: NetSession.host_set_cave(int(v)))
 		var h := HBoxContainer.new()
 		var l := Label.new()
-		l.text = "Cave seed"
+		l.text = "Variant (seed number)"
 		l.custom_minimum_size.x = 150
 		h.add_child(l)
 		_seed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -172,7 +207,7 @@ func _refresh() -> void:
 	_ready_btn.text = "Not ready" if _am_ready else "I am ready"
 	for i in NetSession.MAX_PLAYERS:
 		var slot := i + 1
-		var who := "Player %d" % slot
+		var who := NetSession.name_of(slot)
 		if slot == 1:
 			who += " (host" + (", you)" if host else ")")
 		elif slot == mine:
@@ -205,6 +240,8 @@ func _refresh() -> void:
 		_cave_label.text = "Map: %s (seed %d)\n%s" % [th["theme"], NetSession.terrain_seed, th["gimmick"]]
 	else:
 		_cave_label.text = "Cave: handcrafted reference cave (developer map)"
+	if _theme_pick != null and NetSession.terrain_seed >= 0:
+		_theme_pick.select(posmod(NetSession.terrain_seed - 1, TerrainGenerator.PROFILES.size()))
 	if _start_btn != null:
 		_start_btn.disabled = not NetSession.can_start()
 		if _seed != null and int(_seed.value) != NetSession.terrain_seed and NetSession.terrain_seed >= 0:

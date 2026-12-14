@@ -47,6 +47,8 @@ var _hunter_bag: Array = []            # slots not yet drawn in this cycle: ever
 var _last_hunter := 0
 var _picked_round := 0
 var round_no: int = 1                  # which round of the match this is; the hunter rotates through the players
+var names := {}                        # player slot -> chosen name ("" or missing: "Player N")
+var my_name: String = ""               # this machine's chosen name, kept in user://profile.cfg
 var scores := {}                       # player slot -> points over the match (PROVISIONAL scoring, see round_manager.gd)
 var in_game: bool = false              # the world scene is running
 const MAIN_SCENE := "res://scenes/main.tscn"
@@ -54,8 +56,13 @@ const LOBBY_SCENE := "res://scenes/lobby.tscn"
 const MENU_SCENE := "res://scenes/menu.tscn"
 
 func _ready() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://profile.cfg") == OK:
+		my_name = String(cfg.get_value("player", "name", ""))
 	multiplayer.connected_to_server.connect(func() -> void:
 		connected = true
+		if my_name != "":
+			_s_name.rpc_id(1, my_name)
 		if peer_slot.size() < 2:
 			peer_slot = {1: 1, multiplayer.get_unique_id(): 2}     # joined without a lobby (scripted runs): the first guest
 		joined.emit())
@@ -175,6 +182,35 @@ func join_game(ip: String, port: int = DEFAULT_PORT) -> Error:
 func has_guest() -> bool:
 	return multiplayer.is_server() and has_remote_peer()
 
+## What to call a player: the chosen name, else "Player N".
+func name_of(slot: int) -> String:
+	var n := String(names.get(slot, ""))
+	return n if n != "" else "Player %d" % slot
+
+## Choose this machine's name (kept for next time; the host tells everybody).
+func set_my_name(n: String) -> void:
+	n = n.strip_edges().substr(0, 14)
+	my_name = n
+	var cfg := ConfigFile.new()
+	cfg.load("user://profile.cfg")
+	cfg.set_value("player", "name", n)
+	cfg.save("user://profile.cfg")
+	if multiplayer.is_server():
+		names[1] = n
+		lobby_changed.emit()
+		_broadcast_lobby()
+	elif connected:
+		_s_name.rpc_id(1, n)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _s_name(n: String) -> void:
+	if multiplayer.is_server():
+		var slot := slot_of(multiplayer.get_remote_sender_id())
+		if slot > 0:
+			names[slot] = n.strip_edges().substr(0, 14)
+		lobby_changed.emit()
+		_broadcast_lobby()
+
 func slot_of(peer_id: int) -> int:
 	return int(peer_slot.get(peer_id, 0))
 
@@ -276,10 +312,11 @@ func host_set_cave(seed_value: int) -> void:
 
 func _broadcast_lobby() -> void:
 	if multiplayer.is_server() and has_remote_peer():
-		_l_state.rpc(ready_flags, peer_slot, terrain_seed)
+		_l_state.rpc(ready_flags, peer_slot, terrain_seed, names)
 
 @rpc("authority", "call_remote", "reliable")
-func _l_state(flags: Dictionary, slots_map: Dictionary, seed_value: int) -> void:
+func _l_state(flags: Dictionary, slots_map: Dictionary, seed_value: int, names_map: Dictionary = {}) -> void:
+	names = names_map
 	ready_flags = flags
 	peer_slot = slots_map
 	terrain_seed = seed_value
