@@ -41,10 +41,10 @@ func _physics_process(delta: float) -> void:
 		0:
 			if t < 1.5:
 				return
-			ok(_key("click") == KEY_Q, "Q = short sonar click")
-			ok(_key("call") == KEY_E, "E = long sonar pulse")
-			ok(_mouse("melee") == MOUSE_BUTTON_LEFT, "left mouse = melee")
-			ok(_mouse("dig") == MOUSE_BUTTON_RIGHT, "right mouse (hold) = dig")
+			ok(_key("click") == KEY_Q and _mouse("click") == MOUSE_BUTTON_LEFT, "Q or left mouse = short silent click")
+			ok(_key("call") == KEY_E and _mouse("call") == MOUSE_BUTTON_RIGHT, "E or right mouse = long loud call")
+			ok(_key("melee") == KEY_2, "2 = hunter strike")
+			ok(_key("dig") == KEY_1, "1 (hold) = dig")
 			ok(not InputMap.has_action("pounce") and not InputMap.has_action("cling") and not InputMap.has_action("glide"), "no separate lunge, cling or glide keys")
 			ok(_key("jump") == KEY_SPACE, "Space = jump (also cling, let go, glide)")
 			ok(_key("interact") == KEY_F, "F = interact")

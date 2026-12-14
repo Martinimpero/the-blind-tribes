@@ -416,11 +416,14 @@ func _process(_delta: float) -> void:
 	_was_dead = me != null and me.dead
 	_ability.text = ""
 	if me != null and not me.dead and state != S.ENDED and not me.held:
-		var lines: Array[String] = []
+		var lines: Array[String] = ["1   DIG   hold"]
 		var list: Array = me.abilities()
+		var keys: Array = SensoryBus.ABILITY_KEYS["hunter" if me.role == "hunter" else "hider"]
+		if me.role == "hunter":
+			lines.append("2   STRIKE   click" if me._melee_cd <= 0.0 else "2   STRIKE   %d s" % int(ceil(me._melee_cd)))
 		for i in list.size():
 			var cd: float = me.cooldown_of(i)
-			lines.append("%s   %s   %s" % [SensoryBus.ABILITY_KEYS[i], SensoryBus.ABILITY_LABELS[list[i]], "ready" if cd <= 0.0 else "%d s" % int(ceil(cd))])
+			lines.append("%s   %s   %s" % [keys[i], SensoryBus.ABILITY_LABELS[list[i]], "ready" if cd <= 0.0 else "%d s" % int(ceil(cd))])
 		_ability.text = "\n".join(lines)
 		if me.overload_left > 0.0:
 			_ability.text = "SENSES OVERWHELMED"
@@ -428,9 +431,9 @@ func _process(_delta: float) -> void:
 			_ability.text = "LISTENING TO THE GROUND"
 	if me != null:
 		if me.role == "hunter":
-			_role.text = "You are the HUNTER      left mouse: strike (2 hits catch a hider)      R V B T: stomp, roar, listen, trail"
+			_role.text = "You are the HUNTER      2: strike (2 hits catch a hider)      3 4 5 6: stomp, roar, listen, trail      1: dig"
 		else:
-			_role.text = "You are a HIDER      stay quiet, hide on walls and ceilings (Space twice)      R V B: screech, false call, burrow"
+			_role.text = "You are a HIDER      stay quiet, hide on walls and ceilings (Space twice)      2 3 4: screech, false call, burrow      1: dig"
 			if me.hits >= 1 and not me.dead:
 				_role.text += "      WOUNDED: one more hit catches you"
 		if me.role == "hunter" and state == S.HIDING:

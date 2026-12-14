@@ -5,8 +5,8 @@ Nobody can see. One player is the **hunter**, the others are **hiders**. You fin
 ## How a round works
 
 1. **Hiding period (20 s).** The hiders run off and hide. The hunter is held in place and cannot hear anything.
-2. **The hunt (3 min).** The hunter is released and tries to catch every hider with a strike (left mouse). The strike is committed: a short wind-up (about 0.35 s, with an audible thud and half speed), then the hit lands where you aimed, so a hider who steps away in time is safe. After a strike the hunter needs about 1.4 s before the next one. **It takes two hits to catch a hider:** the first wounds (the hider cries out, moves slower and is louder for 20 s, and the next 1.5 s of hits do not count), the second catches.
-   Each side also has special moves on **R, V, B** (and **T** for the hunter): hiders screech (blinds a hunter who hears it), send a false call ahead of them, or burrow in an emergency; the hunter stomps (shakes hiders off walls), roars (nearby hiders cry out), listens to the ground, or investigates old digging. Each costs the user: it is loud or leaves you exposed, and it has a cooldown (see Controls). The menu has a **How to play** page.
+2. **The hunt (3 min).** The hunter is released and tries to catch every hider with a strike (key 2). The strike is committed: a short wind-up (about 0.35 s, with an audible thud and half speed), then the hit lands where you aimed, so a hider who steps away in time is safe. After a strike the hunter needs about 1.4 s before the next one. **It takes two hits to catch a hider:** the first wounds (the hider cries out, moves slower and is louder for 20 s, and the next 1.5 s of hits do not count), the second catches.
+   Each side also has special moves on the numbered keys (digging is 1): hiders screech (blinds a hunter who hears it), send a false call ahead of them, or burrow in an emergency; the hunter stomps (shakes hiders off walls), roars (nearby hiders cry out), listens to the ground, or investigates old digging. Each costs the user: it is loud or leaves you exposed, and it has a cooldown (see Controls). The menu has a **How to play** page.
 3. A hider that is caught is out for the round, but keeps listening: you hear the round through the hunter's ears until it ends. **The hunter wins if everybody is caught; the hiders win if one of them is still free when the timer ends.**
 4. The end screen shows a table: for every player the role, what happened (caught at 1:12 / survived / caught 2 of 3), the points earned and the running total, plus who leads the match. Guests press **I am ready for the next round** (the host sees how many are ready); the host starts the **next round**, or a **Rematch** (scores back to zero, the hunter draw starts over). The next round: the hunter is drawn at random each round (everybody hunts once before anyone hunts twice). Points: the hunter gets 1 per catch, every hider still free at the end gets 2. Hiding in the start chamber does not work (the nest is off limits: 8 s there counts as caught).
 
@@ -31,18 +31,18 @@ The host's PC must accept UDP port 24680 (allow it in the Windows firewall promp
 |---|---|
 | W A S D | Move |
 | Shift / Ctrl (hold) | Run (loud) / creep (quiet) |
-| Q | Short sonar click: shows the walls around you for a moment, **and other players can hear it** |
-| E | Long sonar pulse: longer, louder, heard further |
-| Left mouse | Hunter: strike (wind-up about 0.35 s, then catches a hider within reach; about 1.4 s recovery). While running: a 3 m lunge |
-| Right mouse (hold) | Dig into earth, sediment and soft rock. Hard rock cannot be dug. Digging is loud and shakes the ground |
+| Left mouse (or Q) | **Short click**: a silent sonar that shows the walls around you for a moment. Nobody hears it |
+| Right mouse (or E) | **Long call**: a sonar that shows much farther, but it is loud and everybody within earshot hears it |
+| 2 | Hunter: strike (wind-up about 0.35 s, then catches a hider within reach; about 1.4 s recovery). While running: a 3 m lunge. Hider: screech (below) |
+| 1 (hold) | **Dig** into earth, sediment and soft rock; no cooldown. Hard rock cannot be dug. Digging is loud and shakes the ground |
 | G | Throw a stone (3 in the pouch, one comes back every 25 s). It clacks where it lands: a false sound for the hunter |
 | Space | Jump. Space again next to a wall or ceiling: cling and walk along it. Hold Space while falling: glide (hiders; also the hunter) |
 | C | Crawl through narrow crevices (hiders only: the hunter is too big) |
 | Z / X | Tribe call "here" / "danger" (hiders) |
-| R | **Your role's special move.** Hider: **screech** (a shriek heard from far away; a hunter who hears it is overwhelmed for about 3.5 s: white screen, ringing, hears nothing; 25 s before you can screech again; it tells the hunter roughly where you were). Hunter: **stomp** (0.8 s wind-up with an audible thud and half speed, then a blow into the ground: every hider within 14 m staggers for a moment and makes a noise, and one clinging to a wall or ceiling falls; 14 s before the next; it shows where you are). The corner of the screen shows the move and its cooldown |
-| V | Hider: **false call**, a tribe call that sounds up to 14 m ahead of you (10 s). Hunter: **roar**, hiders within 10 m cry out and stumble for a moment (18 s) |
-| B | Hider: **emergency burrow**, dig about 2.4 times faster for 5 s, very loud (30 s). Hunter: **ground listening**, you cannot move for 4 s but feel footsteps and digging much farther (10 s) |
-| T | Hunter: **trail**, shows yellow marks where hiders dug 6 s to 2 min ago within 14 m, slightly off (20 s) |
+| 2 (hider) / 3 (hunter) | **First special move.** Hider: **screech** (a shriek heard from far away; a hunter who hears it is overwhelmed for about 3.5 s: white screen, ringing, hears nothing; 25 s before you can screech again; it tells the hunter roughly where you were). Hunter: **stomp** (0.8 s wind-up with an audible thud and half speed, then a blow into the ground: every hider within 14 m staggers for a moment and makes a noise, and one clinging to a wall or ceiling falls; 14 s before the next; it shows where you are). The corner of the screen shows the move and its cooldown |
+| 3 (hider) / 4 (hunter) | Hider: **false call**, a tribe call that sounds up to 14 m ahead of you (10 s). Hunter: **roar**, hiders within 10 m cry out and stumble for a moment (18 s) |
+| 4 (hider) / 5 (hunter) | Hider: **emergency burrow**, dig about 2.4 times faster for 5 s, very loud (30 s). Hunter: **ground listening**, you cannot move for 4 s but feel footsteps and digging much farther (10 s) |
+| 6 (hunter) | Hunter: **trail**, shows yellow marks where hiders dug 6 s to 2 min ago within 14 m, slightly off (20 s) |
 | Esc | Menu |
 | F4 | Audio sliders |
 
@@ -66,7 +66,7 @@ Note answers, rough timings and anything confusing. Most wanted:
 4. Was the hiding period long enough? The 3-minute hunt?
 5. Did anything snap you backwards, freeze, disconnect or look wrong? (Note what you were doing.)
 6. Was the lobby, ready and next-round flow clear?
-7. **Moves (R V B T):** which did you use most, which never? Did any feel useless or unfair? Landing from a high drop is now audible too.
+7. **Moves (1 to 6):** which did you use most, which never? Did any feel useless or unfair? Landing from a high drop is now audible too.
 8. **Screech and stomp:** did the white-out and the ringing feel fair, or like a free escape? Did you dodge a stomp in its wind-up? Was it clear when the move was ready?
 
 Thank you. Please send your notes to the developer after the session.

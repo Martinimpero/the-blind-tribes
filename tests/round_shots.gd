@@ -61,6 +61,20 @@ func _ready() -> void:
 		await snap("s2_click.png")
 		get_tree().quit()
 		return
+	if OS.get_environment("MODE") == "memory":
+		NetSession.round_flag = true
+		NetSession.terrain_seed = 1
+		world = load("res://scenes/main.tscn").instantiate()
+		add_child(world)
+		await frames(60)
+		pl = get_tree().get_first_node_in_group("players")
+		SensoryBus.request_action(pl.entity_id, "call")
+		await frames(40)
+		await snap("k1_call.png")
+		await frames(1000)      # the pulse is long gone: only the memory is left
+		await snap("k2_after_walk_and_wait.png")
+		get_tree().quit()
+		return
 	# 2. a round: hiding, hunt, hunter's view, caught, result
 	NetSession.round_flag = true
 	NetSession.terrain_seed = 1

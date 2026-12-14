@@ -129,7 +129,16 @@ void fragment() {
 			float seen_at = texture(mem_tex, gm).r;
 			if (seen_at > 0.0) {
 				float k = clamp((now - seen_at) / mem_fade, 0.0, 1.0);
-				lines = max(lines, mix(mem_opacity, mem_floor, k));
+				float m = mix(mem_opacity, mem_floor, k);
+				lines = max(lines, m);
+				// a remembered place keeps its outline and a thin 2 m grid with height contours, so the shape of the cave stays in the mind
+				float my = abs(fract((world.y + 0.25) / 0.5 + 0.5) - 0.5) * 0.5;
+				float mx = abs(fract(world.x / 2.0 + 0.5) - 0.5) * 2.0;
+				float mz = abs(fract(world.z / 2.0 + 0.5) - 0.5) * 2.0;
+				float msteep = 1.0 - smoothstep(0.6, 0.85, abs(n.y));
+				float mgy = px_line(my, fwidth(world.y), 0.5, 1.6) * msteep;
+				float mgxz = 0.6 * max(px_line(mx, fwidth(world.x), 2.0, 1.6), px_line(mz, fwidth(world.z), 2.0, 1.6));
+				cont = max(cont, max(mgy, mgxz) * m * 0.8);
 			}
 		}
 	}

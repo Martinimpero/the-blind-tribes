@@ -172,7 +172,9 @@ static func ensure_input_actions() -> void:
 		"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
 		"sprint": KEY_SHIFT, "creep": KEY_CTRL, "crawl_toggle": KEY_C,
 		"click": KEY_Q, "call": KEY_E, "jump": KEY_SPACE, "dodge": KEY_ALT, "interact": KEY_F,
-		"tribe_here": KEY_Z, "tribe_danger": KEY_X, "throw_stone": KEY_G, "ability": KEY_R, "ability2": KEY_V, "ability3": KEY_B, "ability4": KEY_T,
+		"tribe_here": KEY_Z, "tribe_danger": KEY_X, "throw_stone": KEY_G,
+		# the numbered bar: 1 dig (hold), 2 to 6 the role's moves (hunter: 2 strike, 3 to 6 stomp, roar, listen, trail)
+		"dig": KEY_1, "melee": KEY_2, "key2": KEY_2, "key3": KEY_3, "key4": KEY_4, "key5": KEY_5, "key6": KEY_6,
 	}
 	for action in binds:
 		if InputMap.has_action(action):
@@ -181,11 +183,15 @@ static func ensure_input_actions() -> void:
 		var k := InputEventKey.new()
 		k.physical_keycode = binds[action]
 		InputMap.action_add_event(action, k)
-	var mouse := {"melee": MOUSE_BUTTON_LEFT, "dig": MOUSE_BUTTON_RIGHT}
+	# Mouse: left = short silent click, right = long loud call (Q and E still work as well)
+	var mouse := {"click": MOUSE_BUTTON_LEFT, "call": MOUSE_BUTTON_RIGHT}
 	for action in mouse:
-		if InputMap.has_action(action):
+		var has := false
+		for ev in InputMap.action_get_events(action):
+			if ev is InputEventMouseButton:
+				has = true
+		if has:
 			continue
-		InputMap.add_action(action)
 		var m := InputEventMouseButton.new()
 		m.button_index = mouse[action]
 		InputMap.action_add_event(action, m)
@@ -841,16 +847,17 @@ func _handle_actions(input_dir: Vector2, wish: Vector3, forward: Vector3) -> voi
 	if Input.is_action_just_pressed("throw_stone") and not carrying and not clinging:
 		throw_stone()
 	if NetSession.is_round():
-		if Input.is_action_just_pressed("ability") or test_ability:
+		var first_key := 3 if role == "hunter" else 2      # the hunter's key 2 is the strike
+		if Input.is_action_just_pressed("key%d" % first_key) or test_ability:
 			test_ability = false
 			use_ability(0)
-		for i in 3:
-			if Input.is_action_just_pressed(["ability2", "ability3", "ability4"][i]) or test_slot == i + 1:
-				if test_slot == i + 1:
+		for i in range(1, abilities().size()):
+			if Input.is_action_just_pressed("key%d" % (first_key + i)) or test_slot == i:
+				if test_slot == i:
 					test_slot = -1
-				use_ability(i + 1)
-	# Left mouse: a short claw strike on whatever is right in front; while running (Shift + moving) it is a lunge
-	# instead. Digging is the right mouse button, so defending yourself can never start an excavation.
+				use_ability(i)
+	# Key 2 (hunter): a short claw strike on whatever is right in front; while running (Shift + moving) it is a lunge
+	# instead. Digging is key 1 (hold), so defending yourself can never start an excavation.
 	var lmb := Input.is_action_just_pressed("melee")
 	var running := Input.is_action_pressed("sprint") and input_dir.length() > 0.1
 	var want_melee := (lmb and not running) or test_melee

@@ -26,7 +26,7 @@ const STAGGER_S := 1.2                # hiders hit by the stomp move at a fracti
 
 ## The other countermeasures (PROVISIONAL): action -> {role, cooldown, label}. Slot order = key order (R, V, B, T).
 const ROLE_ABILITIES := {"hider": ["screech", "decoy", "burst"], "hunter": ["stomp", "roar", "listen", "trail"]}
-const ABILITY_KEYS := ["R", "V", "B", "T"]
+const ABILITY_KEYS := {"hider": ["2", "3", "4"], "hunter": ["3", "4", "5", "6"]}   # the numbered bar: 1 is digging, the hunter's 2 is the strike
 const COOLDOWNS := {"screech": 25.0, "stomp": 14.0, "decoy": 10.0, "burst": 30.0, "roar": 18.0, "listen": 10.0, "trail": 20.0}
 const ABILITY_LABELS := {"screech": "SCREECH", "stomp": "STOMP", "decoy": "FALSE CALL", "burst": "BURROW", "roar": "ROAR", "listen": "LISTEN", "trail": "TRAIL"}
 const DECOY_RANGE := 14.0             # a false call lands up to this far ahead of the hider, at the first wall

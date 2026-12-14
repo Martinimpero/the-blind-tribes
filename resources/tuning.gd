@@ -34,12 +34,12 @@ static func get_default() -> Resource:
 ## above the spec after solo hand-testing. Compare against the spec values (click 6 m / 3 s,
 ## call 15 m / 4 s, ghost 25% for 5 s, wave 30 m/s) with fresh players before accepting.
 @export_group("Pulses (Spec E)")
-@export var click_reveal_radius: float = 10.0
+@export var click_reveal_radius: float = 13.0
 @export var click_recovery: float = 2.5
-@export var click_fade: float = 8.0
-@export var call_reveal_radius: float = 26.0
+@export var click_fade: float = 10.0
+@export var call_reveal_radius: float = 34.0
 @export var call_recovery: float = 6.0
-@export var call_fade: float = 12.0
+@export var call_fade: float = 14.0
 @export var reveal_wave_speed: float = 20.0
 @export var suspicion_click: float = 1.0
 @export var suspicion_call: float = 2.0
@@ -159,8 +159,8 @@ static func get_default() -> Resource:
 @export var cricket_silence_s: float = 8.0       # quiet after a loud tribe sound within mid range
 @export var cricket_silence_predator_s: float = 15.0   # quiet for longer when the predator is near
 @export_group("Explored-area memory (M6, PROVISIONAL)")
-@export var memory_opacity: float = 0.32         # brightness of a just-seen remembered outline (a click is 1.0)
-@export var memory_floor: float = 0.07           # what a remembered outline fades down to, and stays at
+@export var memory_opacity: float = 0.5         # brightness of a just-seen remembered outline (a click is 1.0)
+@export var memory_floor: float = 0.2           # what a remembered outline fades down to, and stays at
 @export var memory_fade_s: float = 150.0         # seconds for the fade from full to the floor
 @export_group("Throwable stones (M9, PROVISIONAL)")
 @export var stone_pouch: int = 3                 # stones carried at the start, and the most you can hold
@@ -210,8 +210,8 @@ static func get_default() -> Resource:
 	"carry_drag": Vector2(8, 10),
 	"push_drag": Vector2(4, 5),
 	"player_breath": Vector2(1.5, 0),
-	"click": Vector2(15, 0),
-	"call": Vector2(40, 0),
+	"click": Vector2(0, 0),       # the short click is silent: nobody else hears it
+	"call": Vector2(48, 0),
 	"tribe_here": Vector2(20, 0),
 	"tribe_danger": Vector2(30, 0),
 	"distress": Vector2(20, 0),
