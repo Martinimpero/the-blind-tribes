@@ -18,6 +18,7 @@ signal lobby_changed         # lobby state (ready flags, cave settings, who is h
 var mode: String = "solo"     # solo | host | client
 var connected: bool = false
 var test_mode: bool = false
+var autoplay := ""                  # "host" or "join:IP": unattended smoke run of one short round (tools/smoke_exported.ps1)
 var bot_mode: bool = false   # a bot plays this peer's player, open-ended (play_coop.ps1 bot)
 var demo_level: bool = false   # the dev demo level (menu): every cave style, outlined, no creatures
 var terrain_seed: int = -1   # >= 0: play in a generated terrain cave (--terrain[=SEED]); both peers must match
@@ -112,6 +113,8 @@ func _ready() -> void:
 			round_flag = true
 		elif a == "--net-test":
 			test_mode = true
+		elif a.begins_with("--autoplay="):
+			autoplay = a.trim_prefix("--autoplay=")
 	if host:
 		print("NET: hosting on port %d, simulated latency %d ms" % [port, simulated_latency_ms])
 		host_game(port)

@@ -49,6 +49,10 @@ var _warn := Label.new()
 
 func _ready() -> void:
 	add_to_group("round")
+	if NetSession.autoplay != "":
+		hide_s = 3.0                    # unattended smoke run: a very short round
+		hunt_s = 8.0
+		_smoke_watch()
 	for l in [_top, _role, _warn]:
 		l.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
 		l.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -68,6 +72,21 @@ func _ready() -> void:
 	_warn.offset_top = -90
 	_warn.add_theme_color_override("font_color", Color(1.0, 0.8, 0.4))
 	_role.text = "You are a HIDER"
+
+## Unattended smoke run: log the round's progress, then leave when it has ended.
+func _smoke_watch() -> void:
+	var last := -1
+	while is_inside_tree():
+		if state != last:
+			last = state
+			print("SMOKE: %s round %d state %s (hunter slot %d, local role %s)" % ["host" if multiplayer.is_server() else "guest", NetSession.round_no, state_name(), hunter_slot, str(NetSync._local_player().role) if NetSync._local_player() != null else "?"])
+			if state == S.ENDED:
+				print("SMOKE: result %s, scores %s" % [result_title, str(NetSession.scores)])
+				await get_tree().create_timer(2.0).timeout
+				print("SMOKE: done")
+				get_tree().quit(0)
+				return
+		await get_tree().create_timer(0.2).timeout
 
 func state_name() -> String:
 	return S.keys()[state]

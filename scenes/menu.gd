@@ -19,6 +19,10 @@ var _join_btn: Button
 var _connecting := false
 
 func _ready() -> void:
+	if NetSession.autoplay != "" and not NetSession.from_menu:
+		_build()
+		_autoplay.call_deferred()
+		return
 	for a in ([] if NetSession.from_menu else OS.get_cmdline_user_args()):
 		for f in GAME_FLAGS:
 			if a == f or a.begins_with(f + "="):
@@ -28,6 +32,18 @@ func _ready() -> void:
 	_build()
 	_status.text = NetSession.last_message
 	NetSession.last_message = ""
+
+## Unattended smoke run (--autoplay=host or --autoplay=join:IP): do what the menu buttons do.
+func _autoplay() -> void:
+	print("SMOKE: menu autoplay %s" % NetSession.autoplay)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--port="):
+			_port.value = int(a.trim_prefix("--port="))
+	if NetSession.autoplay == "host":
+		_go("host")
+	elif NetSession.autoplay.begins_with("join:"):
+		_ip.text = NetSession.autoplay.trim_prefix("join:")
+		_go("join")
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if _terrain != null and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:

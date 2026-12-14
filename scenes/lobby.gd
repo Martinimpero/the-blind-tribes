@@ -23,6 +23,21 @@ func _ready() -> void:
 	NetSession.peer_left.connect(_on_peer_left)
 	_build()
 	_refresh()
+	if NetSession.autoplay != "":
+		_autoplay()
+
+## Unattended smoke run: everybody readies up, the host starts as soon as a second player is present.
+func _autoplay() -> void:
+	print("SMOKE: lobby autoplay, %d players" % NetSession.slots().size())
+	await get_tree().create_timer(0.8).timeout
+	NetSession.set_ready(true)
+	while is_inside_tree():
+		await get_tree().create_timer(0.5).timeout
+		NetSession.set_ready(true)             # somebody joining resets everyone's flag: say it again
+		if multiplayer.is_server() and NetSession.slots().size() >= 2 and NetSession.can_start():
+			print("SMOKE: host starts the match with %d players" % NetSession.slots().size())
+			NetSession.host_start()
+			return
 
 func _on_host_lost() -> void:
 	NetSession.leave_to_menu("The host left the lobby.")
