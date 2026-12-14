@@ -9,6 +9,10 @@ var chamber: CanvasLayer
 
 var _pause_root: Control
 var _pause_title: Label
+var _help_scroll: ScrollContainer
+var _help_text: RichTextLabel
+var _help_btn: Button
+var _audio_panel: Control
 var _end_root: Control
 var _end_title: Label
 var _end_stats: Label
@@ -59,7 +63,7 @@ func _modal(parent: Node) -> VBoxContainer:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
 	var box := VBoxContainer.new()
-	box.custom_minimum_size.x = 400
+	box.custom_minimum_size.x = 640
 	box.add_theme_constant_override("separation", 10)
 	center.add_child(box)
 	parent.add_child(root)
@@ -86,7 +90,26 @@ func _build_pause() -> void:
 	_pause_root = box.get_meta("root")
 	_pause_title = _title(box)
 	_button(box, "Resume", _resume)
+	var help_btn := _button(box, "Controls and abilities", func() -> void:
+		_help_scroll.visible = not _help_scroll.visible
+		_audio_panel.visible = not _help_scroll.visible          # the page and the sliders take turns: both do not fit on screen
+		(_help_btn.get_meta("self") as Button).text = "Back to audio settings" if _help_scroll.visible else "Controls and abilities")
+	help_btn.set_meta("self", help_btn)
+	_help_btn = help_btn
+	_help_scroll = ScrollContainer.new()
+	_help_scroll.custom_minimum_size = Vector2(0, 430)
+	_help_scroll.visible = false
+	_help_text = RichTextLabel.new()
+	_help_text.bbcode_enabled = true
+	_help_text.fit_content = true
+	_help_text.scroll_active = false
+	_help_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_help_text.add_theme_font_size_override("normal_font_size", 14)
+	_help_text.add_theme_stylebox_override("normal", UiTheme.hud_box())
+	_help_scroll.add_child(_help_text)
+	box.add_child(_help_scroll)
 	var panel := AudioPanel.new()
+	_audio_panel = panel
 	box.add_child(panel)
 	_button(box, "Leave the session (back to the menu)", func() -> void: NetSession.leave_to_menu())
 
@@ -132,6 +155,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _open_pause() -> void:
 	var online := NetSession.has_remote_peer() or NetSession.mode != "solo"
 	_pause_title.text = "Menu\nthe game keeps running for the other player" if online else "Paused"
+	var me := NetSync._local_player()
+	_help_text.text = UiText.pause_help(String(me.role) if me != null else "hider")
 	_pause_root.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if not online:

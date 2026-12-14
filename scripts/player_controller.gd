@@ -118,6 +118,8 @@ const HUNTER_WINDUP_SLOW := 0.5
 const HUNTER_STRIKE_COOLDOWN := 1.4
 var role: String = "hider"
 var ability_cd: float = 0.0       # round countermeasure (hider: screech, hunter: stomp): seconds until it can be used again
+var hit_fx_kind: String = ""      # the last strike result as this player felt it: hit_taken / hit_caught (hider), strike_hit / strike_caught / strike_miss (hunter)
+var hit_fx_left: float = 0.0
 var overload_left: float = 0.0    # a hunter overwhelmed by a screech: hears nothing and sees white
 var _stagger_left: float = 0.0    # shaken by a stomp: slow
 var _stomp_slow: float = 0.0      # the hunter's own stomp wind-up: slow, like a strike
@@ -403,6 +405,7 @@ func _physics_process(delta: float) -> void:
 	_tick_windup(delta)
 	ability_cd = maxf(ability_cd - delta, 0.0)
 	overload_left = maxf(overload_left - delta, 0.0)
+	hit_fx_left = maxf(hit_fx_left - delta, 0.0)
 	_stagger_left = maxf(_stagger_left - delta, 0.0)
 	_stomp_slow = maxf(_stomp_slow - delta, 0.0)
 	listening_left = maxf(listening_left - delta, 0.0)
@@ -839,6 +842,9 @@ func ability_name() -> String:
 ## A countermeasure from the host lands on this player ("overload": a screech; "drop" / "stagger": a stomp).
 func apply_effect(kind: String, secs: float) -> void:
 	match kind:
+		"hit_taken", "hit_caught", "strike_hit", "strike_caught", "strike_miss":
+			hit_fx_kind = kind
+			hit_fx_left = secs
 		"overload":
 			overload_left = secs
 			_rampage_left = 0.0               # a screech cuts a pursuit dig short: the counter to being dug out
@@ -937,7 +943,7 @@ func _check_melee_hit(forward: Vector3) -> void:
 			NetSync.send_melee(forward)      # the host decides whether the strike catches a hider
 		return
 	if role == "hunter":
-		_hunter_catch(global_position, global_position + forward.normalized() * HUNTER_CATCH_REACH)
+		_hunter_catch(global_position, global_position + forward.normalized() * HUNTER_CATCH_REACH, true)
 		return
 	var f := Vector2(forward.x, forward.z).normalized()
 	for p in get_tree().get_nodes_in_group("prey"):
@@ -951,7 +957,8 @@ func _check_melee_hit(forward: Vector3) -> void:
 			return
 
 ## The hunter's catch: any living hider within reach of the swept segment is caught (host decides).
-func _hunter_catch(from: Vector3, to: Vector3) -> void:
+func _hunter_catch(from: Vector3, to: Vector3, report: bool = false) -> void:
+	var result := "strike_miss"
 	var a := Vector2(from.x, from.z)
 	var b := Vector2(to.x, to.z)
 	var seg := b - a
@@ -962,7 +969,14 @@ func _hunter_catch(from: Vector3, to: Vector3) -> void:
 		var q := Vector2(p.global_position.x, p.global_position.z) - a
 		var t := clampf(q.dot(seg) / len2, 0.0, 1.0) if len2 > 0.0001 else 0.0
 		if (q - seg * t).length() <= HUNTER_CATCH_REACH * 0.6 and absf(p.global_position.y - global_position.y) < 2.0:
+			var was_dead: bool = p.dead
 			p.health.take_hit(self)          # round mode: the first hit wounds, the second catches (see Health)
+			if p.dead and not was_dead:
+				result = "strike_caught"
+			elif result != "strike_caught":
+				result = "strike_hit"
+	if report and NetSession.is_round():
+		SensoryBus.apply_effect_to(self, result, 1.3)      # the striker is told what the strike did: a hit, a catch or a miss
 
 func _check_pounce_hit(from: Vector3) -> void:
 	if not multiplayer.is_server():

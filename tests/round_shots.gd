@@ -220,6 +220,28 @@ func _ready() -> void:
 		await snap("e1_result.png")
 		get_tree().quit()
 		return
+	if OS.get_environment("MODE") == "pause":
+		NetSession.round_flag = true
+		world = load("res://scenes/main.tscn").instantiate()
+		add_child(world)
+		await frames(60)
+		var su: Node = world.find_child("SessionUI", true, false)
+		if su == null:
+			for c in world.get_children():
+				if c.has_method("_open_pause"):
+					su = c
+		su._open_pause()
+		su._help_btn.pressed.emit()
+		await frames(10)
+		await snap("p_pause.png")
+		var me5 = get_tree().get_first_node_in_group("players")
+		me5.apply_effect("hit_taken", 1.5)
+		su._pause_root.visible = false
+		get_tree().paused = false
+		await frames(5)
+		await snap("p_hit.png")
+		get_tree().quit()
+		return
 	if OS.get_environment("MODE") == "showcase":
 		# The integrated visual prototype, in the real game on the Ancient Ruins map: the Great Hall (arch, masonry pillars), rock,
 		# a hunter and a hider as sensory silhouettes side by side. Shot 1 shows the geometry (developer reveal-all), shot 2 is the

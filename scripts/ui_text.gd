@@ -61,3 +61,33 @@ static func coach_tip(role: String, rounds: int, t: float, hiding: bool) -> Stri
 	if i >= tier.size():
 		return ""                  # all of this round's tips have been shown
 	return tier[i]
+
+## The pause menu's page: every control of one role and what each move does, including what it costs (everything is heard).
+const PAUSE_COMMON := """[b]EVERYONE[/b]
+[b]W A S D[/b]  move.  [b]Shift[/b] run (loud).  [b]Ctrl[/b] creep (quiet).
+[b]Left mouse[/b]  LOUD SONAR: lights the walls far away for a moment; everyone in earshot hears it.
+[b]1[/b]  QUIET SONAR: a short-range sonar nobody hears.
+[b]Right mouse (hold)[/b]  DIG earth, sediment and soft rock. Loud and it shakes the ground. Hard rock and masonry cannot be dug.
+[b]Space[/b]  jump. Again next to a wall or ceiling: cling. Hold in the air: glide.
+[b]G[/b]  throw a stone: it clacks where it lands, a false sound.   [b]Esc[/b] this menu.   [b]F4[/b] audio sliders.
+"""
+const PAUSE_HIDER := """[b]YOU ARE A HIDER[/b]: stay free until the hunt ends. Two hits catch you: the first wounds you (slower, louder), the second is final.
+[b]2  SCREECH[/b]  a shriek that overwhelms any hunter who hears it for about 3.5 s: white screen, hears nothing, and any pursuit dig stops. Everyone hears it. 25 s.
+[b]3  FALSE CALL[/b]  plants a fake tribe call up to 14 m ahead of you, for the hunter to follow. 10 s.
+[b]4  BURROW[/b]  dig about 2.4 times faster for 5 s: an emergency escape, very loud. 30 s.
+[b]5  HUSH[/b]  stand perfectly still for up to 7 s and make a fifth of the noise. Moving or digging ends it. 20 s.
+[b]C[/b]  crawl through crevices the hunter is too big for.   [b]Z / X[/b]  tribe call "here" / "danger".
+[b]Hiders dig narrow tunnels[/b] the hunter's body does not fit. Its stomp makes fresh tunnels creak and then fill with soft rubble, so keep moving.
+"""
+const PAUSE_HUNTER := """[b]YOU ARE THE HUNTER[/b]: catch every hider before the time is up. Two hits catch a hider.
+[b]Left mouse / 2[/b]  STRIKE: a short wind-up with an audible thud, then a hit on whatever is in front of you; about 1.4 s to recover. The screen tells you HIT, CAUGHT or MISSED. Running + left mouse: a lunge.
+[b]3  STOMP[/b]  a blow into the ground: hiders within 14 m stagger and make noise, wall-clingers fall, and fresh narrow tunnels creak and collapse 1.4 s later. Everyone hears it. 14 s.
+[b]4  ROAR[/b]  hiders within 10 m cry out and stumble. 18 s.
+[b]5  LISTEN[/b]  you cannot move for 4 s but feel footsteps and digging far more. 10 s.
+[b]6  TRAIL[/b]  yellow marks where hiders dug in the last two minutes (a little off). 20 s.
+[b]7  PURSUIT DIG[/b]  for 5 s your claws tear through rock, wide enough for you, very loud, and you stay rooted. A screech stops it. 22 s.
+[b]Your own digging[/b] is slow: hider tunnels are narrow, so use the stomp, listen for the rhythm of digging, or wait at an exit.
+"""
+
+static func pause_help(role: String) -> String:
+	return (PAUSE_HUNTER if role == "hunter" else PAUSE_HIDER) + "\n" + PAUSE_COMMON
