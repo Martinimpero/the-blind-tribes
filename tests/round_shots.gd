@@ -133,6 +133,34 @@ func _ready() -> void:
 			n += 1
 		get_tree().quit()
 		return
+	if OS.get_environment("MODE") == "ruin":
+		NetSession.round_flag = true
+		NetSession.terrain_seed = int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 1
+		world = load("res://scenes/main.tscn").instantiate()
+		add_child(world)
+		await frames(60)
+		pl = get_tree().get_first_node_in_group("players")
+		var DevL2 = load("res://scripts/dev_labels.gd")
+		if DevL2.on:
+			DevL2.toggle(get_tree())
+		var rend2: Node
+		for c in world.get_children():
+			if c.get_script() == load("res://scripts/perception_renderer.gd"):
+				rend2 = c
+		rend2._mat.set_shader_parameter("reveal_all", 1.0)
+		var cv = rend2.cave
+		var y2: float = pl.global_position.y
+		var k := 0
+		for rn in cv.ruins:
+			var ang: float = rn["angle"]
+			var radial := Vector3(cos(ang), 0.0, sin(ang))
+			pl.global_position = Vector3(rn["pos"].x, y2, rn["pos"].z) - radial * 2.6
+			pl.rotation.y = atan2(-radial.x, -radial.z)
+			await frames(30)
+			await snap("r_ruin%d.png" % k)
+			k += 1
+		get_tree().quit()
+		return
 	if OS.get_environment("MODE") == "hunter":
 		NetSession.round_flag = true
 		NetSession.terrain_seed = 1

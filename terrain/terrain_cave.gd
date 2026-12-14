@@ -27,6 +27,7 @@ const STAND_Y := 5                  # sample index just above the floor plane (F
 var world_seed: int = 1
 var demo := false                    # the dev demo level: one example of every cave style side by side, joined by corridors
 var pools: Array = []                # water: [{pos (world, y 0), r (waterline basin radius), depth, surface (world y)}]
+var ruins: Array = []                # old walls: [{pos (world x, z; y 0), angle}] masonry that cannot be dug, with a creak now and then
 var demo_regions: Array = []         # [{name, start: Vector3 (world), centre: Vector3}] for the demo
 var volume: TerrainVolume
 var generator: TerrainGenerator
@@ -114,6 +115,58 @@ func _build_pools() -> void:
 			pools.append({"pos": Vector3(gc.x, 0.0, gc.z), "r": rc, "depth": T.pool_depth, "surface": T.pool_surface})
 			break
 	_build_pool_surfaces()
+
+## Ruins: a stretch of a room's wall is old masonry (the fifth material: magenta on the map, cannot be dug, a failed strike
+## when you try). Only the material of cells that are already rock changes, so the cave's shape, its paths and its digging
+## limits elsewhere stay exactly as they were. Built from the seed alone, after the generator, identically on both peers.
+func _build_ruins() -> void:
+	ruins.clear()
+	var rooms: Array[Dictionary] = generator.rooms
+	if rooms.size() < 4:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = world_seed * 6151 + 29
+	var start: Vector3 = rooms[0]["pos"]
+	var order: Array = range(1, rooms.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return (rooms[a]["pos"] as Vector3).distance_to(start) > (rooms[b]["pos"] as Vector3).distance_to(start))
+	var cand: Array = []
+	for i in order:
+		if String(rooms[i]["kind"]) in ["start", "refuge"]:
+			continue
+		cand.append(i)
+	for i in range(cand.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = cand[i]
+		cand[i] = cand[j]
+		cand[j] = tmp
+	var v := volume.voxel
+	for room_i in cand.slice(0, 3):
+		var rm: Dictionary = rooms[room_i]
+		var c: Vector3 = rm["pos"]
+		var ang := rng.randf() * TAU
+		var radial := Vector3(cos(ang), 0.0, sin(ang))
+		var tang := Vector3(-radial.z, 0.0, radial.x)
+		var fy: float = rm["floor"]
+		var marked := 0
+		var d := float(rm["r"]) - 0.4
+		while d <= float(rm["r"]) + 1.4:
+			var l := -2.4
+			while l <= 2.4:
+				var y := fy
+				while y <= fy + 3.4:
+					var p := c + radial * d + tang * l
+					var x := roundi(p.x / v)
+					var yy := roundi(y / v)
+					var z := roundi(p.z / v)
+					if x >= 0 and z >= 0 and yy >= 0 and x <= volume.nx and z <= volume.nz and yy <= volume.ny and volume.get_d(x, yy, z) > -0.7:      # rock and the skin of air next to it (the outline is read at the surface)
+						volume.material[volume.idx(x, yy, z)] = TerrainVolume.Mat.MASONRY
+						marked += 1
+					y += v
+				l += v
+			d += v
+		if marked > 0:
+			var mid := c + radial * (float(rm["r"]) + 0.2)
+			ruins.append({"pos": Vector3(mid.x, 0.0, mid.z), "angle": ang})
 
 static func _seg_dist_xz(p: Vector3, a: Vector3, b: Vector3) -> float:
 	var ab := Vector2(b.x - a.x, b.z - a.z)
@@ -266,6 +319,7 @@ func _ready() -> void:
 		generator = TerrainGenerator.new()
 		generator.generate(volume, world_seed, int(prof["rooms"]), true)
 	_build_pools()
+	_build_ruins()
 	_material.albedo_color = Color(0.12, 0.12, 0.12)
 	_material.roughness = 1.0
 	terrain = TerrainWorld.new()

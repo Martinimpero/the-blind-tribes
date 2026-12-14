@@ -54,6 +54,7 @@ const PRESETS := {
 	"ambient_drip": [Type.AMBIENT, Faction.WORLD, Signature.DRIP, Size.S, 0],
 	"ambient_stream": [Type.AMBIENT, Faction.WORLD, Signature.WATER, Size.M, 0],
 	"ambient_cricket": [Type.AMBIENT, Faction.WORLD, Signature.CRICKET, Size.S, 0],
+	"ambient_creak": [Type.AMBIENT, Faction.WORLD, Signature.DRIP, Size.S, 2],               # old masonry settling
 	"ambient_lap": [Type.AMBIENT, Faction.WORLD, Signature.WATER, Size.S, 2],
 	"player_wade_creep": [Type.STEP, Faction.TRIBE, Signature.WATER, Size.M, 0],
 	"player_wade_walk": [Type.STEP, Faction.TRIBE, Signature.WATER, Size.M, 0],

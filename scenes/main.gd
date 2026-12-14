@@ -339,6 +339,12 @@ func _spawn_ambient(cave: Node3D) -> void:
 			lap.preset = "ambient_lap"
 			add_child(lap)
 			lap.global_position = (p["pos"] as Vector3) + Vector3(0, 0.1, 0)
+	if cave.get("ruins") != null:
+		for rn in cave.ruins:
+			var creak: Node3D = AmbientEmitter.new()
+			creak.preset = "ambient_creak"
+			add_child(creak)
+			creak.global_position = (rn["pos"] as Vector3) + Vector3(0, 1.2, 0)
 
 ## Dev labels on the fixed landmarks (F3 toggles; hidden by walls like everything else).
 func _label_landmarks(cave: Node3D) -> void:

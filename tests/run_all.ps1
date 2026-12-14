@@ -39,6 +39,7 @@ Run-Scene "menu help page, theme, wounded vignette, summary moves" "res://tests/
 Run-Scene "silent click, loud call, map memory, numbered keys" "res://tests/map_memory_test.tscn" "MEMTEST DONE failed=0"
 Run-Scene "geology: coherent rock regions and layers" "res://tests/geology_test.tscn" "GEOTEST DONE failed=0"
 Run-Scene "room reverb follows how open the space is" "res://tests/space_reverb_test.tscn" "SPACETEST DONE failed=0"
+Run-Scene "ruins: undiggable masonry walls, same per seed" "res://tests/ruins_test.tscn" "RUINSTEST DONE failed=0"
 Run-Scene "optional stillness rule (lobby option)" "res://tests/round_still_test.tscn" "STILLTEST DONE failed=0"
 Run-Scene "sounds of different sources are distinct" "res://tests/sound_distinct_test.tscn" "SOUNDDISTINCT DONE failed=0"
 Run-Scene "digging cannot open the world edge" "res://tests/dig_bounds_test.tscn" "BOUNDSTEST DONE failed=0"

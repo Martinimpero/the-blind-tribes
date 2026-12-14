@@ -50,7 +50,7 @@ static func stream_for(ev) -> AudioStreamWAV:
 		SE.Type.DIG: key = ["dig_earth", "dig_sediment", "dig_rock", "dig_fail", "burst"][clampi(ev.variant, 0, 4)]
 		SE.Type.AMBIENT:
 			match ev.signature:
-				SE.Signature.DRIP: key = "drip"
+				SE.Signature.DRIP: key = "rumble" if ev.variant == 2 else "drip"
 				SE.Signature.WATER: key = "lap" if ev.variant == 2 else "stream"
 				SE.Signature.CRICKET: key = "cricket"
 	return get_stream(key)
@@ -89,6 +89,12 @@ static func playback_for(ev) -> Dictionary:
 	elif ev.type == SE.Type.STONE and ev.variant != 1:
 		r = real(STONE_LANDS[_prng.randi() % STONE_LANDS.size()])
 		pb["pitch"] = _prng.randf_range(0.9, 1.25)
+	elif ev.type == SE.Type.AMBIENT and ev.signature == SE.Signature.DRIP and ev.variant == 2:
+		r = real("creaky_door_hinge.wav")                  # old masonry settling: the hinge recording, slowed right down
+		if r != null:
+			pb["from"] = _prng.randf_range(0.0, maxf(r.get_length() - 2.0, 0.0))
+			pb["length"] = _prng.randf_range(1.2, 2.0)
+			pb["pitch"] = _prng.randf_range(0.45, 0.65)
 	elif ev.type == SE.Type.AMBIENT and ev.signature == SE.Signature.CRICKET:
 		r = real("crickets_1.mp3")
 		if r != null:
