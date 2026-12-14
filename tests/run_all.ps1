@@ -42,6 +42,7 @@ Run-Scene "room reverb follows how open the space is" "res://tests/space_reverb_
 Run-Scene "ruins: undiggable masonry walls, same per seed" "res://tests/ruins_test.tscn" "RUINSTEST DONE failed=0"
 Run-Scene "digging balance: narrow hider tunnels, slow hunter claws, pursuit dig" "res://tests/dig_balance_test.tscn" "DIGBAL DONE failed=0"
 Run-Scene "stomp collapses dug tunnels (warning, rubble, safety)" "res://tests/collapse_test.tscn" "COLLAPSE DONE failed=0"
+Run-Scene "bonus points: decoys and close calls, capped" "res://tests/bonus_score_test.tscn" "BONUSTEST DONE failed=0"
 Run-Scene "optional stillness rule (lobby option)" "res://tests/round_still_test.tscn" "STILLTEST DONE failed=0"
 Run-Scene "sounds of different sources are distinct" "res://tests/sound_distinct_test.tscn" "SOUNDDISTINCT DONE failed=0"
 Run-Scene "digging cannot open the world edge" "res://tests/dig_bounds_test.tscn" "BOUNDSTEST DONE failed=0"

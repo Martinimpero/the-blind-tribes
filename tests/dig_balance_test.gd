@@ -167,5 +167,8 @@ func _physics_process(delta: float) -> void:
 				ok(heard_loud > heard_plain, "and it is louder (%.0f m vs %.0f m)" % [heard_loud, heard_plain])
 				var cd: float = SensoryBus.cooldown_left(1, "charge")
 				ok(cd > 15.0, "and then it recharges for a long time (%.0f s)" % cd)
+				pl._rampage_left = 4.0
+				pl.apply_effect("overload", 2.0)
+				ok(pl._rampage_left == 0.0, "a screech cuts the pursuit dig short (the hiders' counter)")
 				print("DIGBAL DONE failed=%d" % failed)
 				get_tree().quit(1 if failed > 0 else 0)

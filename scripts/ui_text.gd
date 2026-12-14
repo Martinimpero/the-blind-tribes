@@ -6,7 +6,7 @@ const HELP := """HOW IT WORKS
 Nobody can see. You hear, you feel the ground, and you light up the walls for a moment with a sonar. Everything that tells you something tells the others something too.
 
 EACH ROUND
-A hunter is drawn at random. The hiders get 20 s to run and hide while the hunter is held back and hears nothing; then the hunter has 3 minutes to catch everybody. Two hits catch a hider. The hunter wins if all are caught, the hiders win if one is still free at the end.
+A hunter is drawn at random. The hiders get 20 s to run and hide while the hunter is held back and hears nothing; then the hunter has 4 minutes to catch everybody. Two hits catch a hider. Points: 1 for each catch, 2 for staying free, 1 for a close call survived and 1 for a decoy the hunter walks up to (at most 2 of each). The hunter wins if all are caught, the hiders win if one is still free at the end.
 
 SENSES
 Left mouse  loud sonar: shows far more, but everyone within earshot hears it. Seeing is a risk.

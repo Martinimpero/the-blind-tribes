@@ -843,6 +843,7 @@ func apply_effect(kind: String, secs: float) -> void:
 	match kind:
 		"overload":
 			overload_left = secs
+			_rampage_left = 0.0               # a screech cuts a pursuit dig short: the counter to being dug out
 		"drop":
 			_stagger_left = secs
 			_cling_on = false

@@ -14,13 +14,14 @@ class_name RoundManager
 
 const SoundBank = preload("res://scripts/sound_bank.gd")
 const Tuning = preload("res://resources/tuning.gd")
+const SE = preload("res://scripts/sensory_event.gd")
 
 enum S { HIDING, HUNT, ENDED }
 
 var is_round := true                # SessionUI reads the round instead of the food count
 var cave: Node3D
 var hide_s := 20.0                  # PROVISIONAL
-var hunt_s := 180.0                 # PROVISIONAL
+var hunt_s := 240.0                 # PROVISIONAL: 4 minutes (the lead asked for 3 to 5)
 var nest_grace_s := 8.0             # PROVISIONAL
 
 var state: int = S.HIDING
@@ -65,6 +66,7 @@ void fragment() {
 
 func _ready() -> void:
 	add_to_group("round")
+	SensoryBus.event_received.connect(_score_event)
 	if NetSession.autoplay != "":
 		hide_s = 3.0                    # unattended smoke run: a very short round
 		hunt_s = 8.0
@@ -187,6 +189,9 @@ func _begin(players: Array) -> void:
 	state = S.HIDING
 	t_left = hide_s
 	_human_round = players.size() >= 2
+	_bonus.clear()
+	_pending_calls.clear()
+	_decoys.clear()
 	if _human_round:
 		hunter_slot = NetSession.hunter_slot_for_round()
 		_apply_roles(hunter_slot)
@@ -292,6 +297,7 @@ func _physics_process(delta: float) -> void:
 		_end(true)
 	elif t_left <= 0.0:
 		_end(false)
+	_tick_bonus()
 	_sync_acc += delta
 	if _sync_acc >= 0.25 and NetSession.has_remote_peer():
 		_sync_acc = 0.0
@@ -312,6 +318,63 @@ func _stillness(hiders: Array, delta: float) -> void:
 			s["next"] = float(s["t"]) + still_period_s
 			SensoryBus.emit_preset("tribe_here", p.global_position, p.entity_id)
 
+## Bonus points (PROVISIONAL), host only, so a round rewards more than catching and surviving: a CLOSE CALL when a hider is within
+## 4 m of the hunter as it plants for a strike or stomp and is still unhurt 1.6 s later; a DECOY when the hunter walks up to a
+## false call within 8 s of it. Both are capped per hider per round, so spamming a move earns nothing.
+const CLOSE_CALL_M := 4.0
+const CLOSE_CALL_S := 1.6
+const DECOY_FOLLOW_M := 4.0
+const DECOY_FOLLOW_S := 8.0
+const BONUS_CAP := 2
+var _bonus: Dictionary = {}          # hider slot -> {"escape": n, "decoy": n}
+var _pending_calls: Array = []       # {id, hits, t_end}
+var _decoys: Array = []              # {pos, owner, t_end}
+
+func _bonus_of(slot: int) -> Dictionary:
+	if not _bonus.has(slot):
+		_bonus[slot] = {"escape": 0, "decoy": 0}
+	return _bonus[slot]
+
+func _score_event(ev) -> void:
+	if not multiplayer.is_server() or state != S.HUNT:
+		return
+	var now_t := Time.get_ticks_msec() / 1000.0
+	if ev.type == SE.Type.TRIBE_CALL and ev.variant == 2:
+		_decoys.append({"pos": ev.origin, "owner": ev.source_id, "t_end": now_t + DECOY_FOLLOW_S})
+	elif ev.type == SE.Type.PLANT:
+		var src: Node = SensoryBus.entities.get(ev.source_id)
+		if src == null or not is_instance_valid(src) or not (src.get("role") == "hunter" or src.is_in_group("predator")):
+			return
+		for p in _hiders(get_tree().get_nodes_in_group("players")):
+			if not p.dead and p.global_position.distance_to(src.global_position) <= CLOSE_CALL_M:
+				_pending_calls.append({"id": p.entity_id, "hits": int(p.hits), "t_end": now_t + CLOSE_CALL_S})
+
+func _tick_bonus() -> void:
+	var now_t := Time.get_ticks_msec() / 1000.0
+	var hpos: Variant = null
+	var hp := _hunter_player()
+	if hp != null:
+		hpos = hp.global_position
+	elif _hunter() != null:
+		hpos = _hunter().global_position
+	for i in range(_pending_calls.size() - 1, -1, -1):
+		var c: Dictionary = _pending_calls[i]
+		if now_t < float(c["t_end"]):
+			continue
+		_pending_calls.remove_at(i)
+		for p in _hiders(get_tree().get_nodes_in_group("players")):
+			if p.entity_id == int(c["id"]) and not p.dead and int(p.hits) <= int(c["hits"]):
+				var b := _bonus_of(p.entity_id)
+				b["escape"] = mini(int(b["escape"]) + 1, BONUS_CAP)
+	for i in range(_decoys.size() - 1, -1, -1):
+		var d: Dictionary = _decoys[i]
+		if hpos != null and (hpos as Vector3).distance_to(d["pos"]) <= DECOY_FOLLOW_M:
+			var b := _bonus_of(int(d["owner"]))
+			b["decoy"] = mini(int(b["decoy"]) + 1, BONUS_CAP)
+			_decoys.remove_at(i)
+		elif now_t > float(d["t_end"]):
+			_decoys.remove_at(i)
+
 func _end(hunter_wins: bool) -> void:
 	state = S.ENDED
 	hunter_won = hunter_wins
@@ -331,6 +394,12 @@ func _end(hunter_wins: bool) -> void:
 			pts = 2
 			fate = "survived"
 			sc[p.entity_id] = int(sc.get(p.entity_id, 0)) + 2
+		var bn: Dictionary = _bonus_of(p.entity_id)
+		var extra := int(bn["escape"]) + int(bn["decoy"])
+		if extra > 0:
+			pts += extra
+			sc[p.entity_id] = int(sc.get(p.entity_id, 0)) + extra
+			fate += "  (%d close calls, %d decoys)" % [int(bn["escape"]), int(bn["decoy"])]
 		rep_.append({"slot": p.entity_id, "hunter": false, "fate": fate, "pts": pts, "moves": int(SensoryBus.uses.get(p.entity_id, 0))})
 	rep_.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["slot"]) < int(b["slot"]))
 	NetSession.scores = sc
