@@ -85,6 +85,9 @@ static func playback_for(ev) -> Dictionary:
 				pb["pitch"] = _prng.randf_range(0.92, 1.1)
 	elif (ev.type == SE.Type.CLING or ev.type == SE.Type.GLIDE) and ev.faction == SE.Faction.PREDATOR:
 		pb["pitch"] = _prng.randf_range(0.5, 0.58) if ev.type == SE.Type.CLING else _prng.randf_range(0.62, 0.7)     # the hunter: much deeper
+	elif ev.type == SE.Type.STONE and ev.variant != 1:
+		r = real(STONE_LANDS[_prng.randi() % STONE_LANDS.size()])
+		pb["pitch"] = _prng.randf_range(0.9, 1.25)
 	elif ev.type == SE.Type.AMBIENT and ev.signature == SE.Signature.CRICKET:
 		r = real("crickets_1.mp3")
 		if r != null:
@@ -99,7 +102,13 @@ const ALL_KEYS := ["tribe_step", "prey_step", "predator_step", "drag", "breath",
 	"prey_scrabble", "prey_chirp", "click", "call", "here", "danger", "distress", "revive", "whoosh", "whoosh_short",
 	"dig_earth", "dig_sediment", "dig_rock", "dig_fail", "cling", "glide", "predator_sniff", "predator_plant",
 	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble", "stone_clack", "burrow", "burrow_surge", "screech", "stomp", "land", "decoy", "burst", "roar", "capture"]
-const REAL_FILES := ["stone01.ogg", "mud02.ogg", "leaves01.ogg", "leaves02.ogg", "gravel.ogg", "crickets_1.mp3"]
+const REAL_FILES := ["stone01.ogg", "mud02.ogg", "leaves01.ogg", "leaves02.ogg", "gravel.ogg", "crickets_1.mp3",
+	"bfh1_rock_falling_04.ogg", "bfh1_rock_falling_05.ogg", "bfh1_rock_falling_06.ogg", "bfh1_rock_falling_07.ogg",
+	"bfh1_rock_falling_08.ogg", "bfh1_rock_hit_01.ogg", "bfh1_rock_breaking_01.ogg", "bfh1_rock_breaking_03.ogg",
+	"cave_in.ogg", "creaky_door_hinge.wav"]
+## Small stones landing: real rock recordings, picked and pitched at random (a thrown stone's clack).
+const STONE_LANDS := ["bfh1_rock_falling_04.ogg", "bfh1_rock_falling_05.ogg", "bfh1_rock_falling_06.ogg", "bfh1_rock_falling_07.ogg",
+	"bfh1_rock_falling_08.ogg", "bfh1_rock_hit_01.ogg"]
 
 ## Builds every synthesised sound and loads every recording up front. Building one in GDScript takes tens of
 ## milliseconds, which used to land in the middle of a frame the first time that sound played (a hitch while moving).

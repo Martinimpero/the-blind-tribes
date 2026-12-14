@@ -10,7 +10,7 @@ func ok(cond: bool, what: String) -> void:
 	print("REALSOUND %s: %s" % ["ok  " if cond else "FAIL", what])
 
 func _ready() -> void:
-	for f in ["stone01.ogg", "gravel.ogg", "mud02.ogg", "leaves01.ogg", "leaves02.ogg", "dark_cavern_ambient_001.ogg", "dungeon_ambient_1.ogg", "crickets_1.mp3"]:
+	for f in ["stone01.ogg", "gravel.ogg", "mud02.ogg", "leaves01.ogg", "leaves02.ogg", "dark_cavern_ambient_001.ogg", "dungeon_ambient_1.ogg", "crickets_1.mp3", "cave_in.ogg", "creaky_door_hinge.wav", "bfh1_rock_falling_04.ogg", "bfh1_rock_hit_01.ogg", "bfh1_rock_breaking_01.ogg"]:
 		ok(SoundBank.real(f) != null and SoundBank.real(f).get_length() > 0.1, "%s loads and has a length" % f)
 	var step := SE.new()
 	step.type = SE.Type.STEP

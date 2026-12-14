@@ -15,3 +15,14 @@ dungeon_ambient_1.ogg
 crickets_1.mp3
   "crickets ambient noise loopable", OpenGameArt, CC0
   https://opengameart.org/content/crickets-ambient-noise-loopable
+
+Added 2026-12-14 (all CC0):
+bfh1_rock_falling_04..08.ogg, bfh1_rock_hit_01.ogg, bfh1_rock_breaking_01.ogg, bfh1_rock_breaking_03.ogg
+  "75 CC0 breaking / falling / hit sfx" (rubberduck), OpenGameArt, CC0
+  https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+cave_in.ogg
+  "cave in" (StarNinjas), OpenGameArt, CC0
+  https://opengameart.org/content/cave-in
+creaky_door_hinge.wav
+  "creaky door hinge spooky", OpenGameArt, CC0
+  https://opengameart.org/content/creaky-door-hinge-spooky
