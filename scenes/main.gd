@@ -345,6 +345,45 @@ func _spawn_ambient(cave: Node3D) -> void:
 			creak.preset = "ambient_creak"
 			add_child(creak)
 			creak.global_position = (rn["pos"] as Vector3) + Vector3(0, 1.2, 0)
+			_add_ruin_piece(rn)
+
+## A real model standing at a ruin: a broken arch and a boulder. They are solid (a trimesh collider; the arch's doorway can be
+## walked through) and drawn black and unshaded, so, like the rock itself, they exist only in the sensory pass: pulses outline
+## them, the near field traces them, and the mask colours nothing. No conventional vision.
+const RUIN_SCALE := 0.6
+func _add_ruin_piece(rn: Dictionary) -> void:
+	var ang: float = rn["angle"]
+	var radial := Vector3(cos(ang), 0.0, sin(ang))
+	var floor_y: float = (rn["pos"] as Vector3).y
+	var black := StandardMaterial3D.new()
+	black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	black.albedo_color = Color(0, 0, 0)
+	var yaw := atan2(-radial.x, -radial.z)
+	for piece in [["ruin_arch", Vector3.ZERO, RUIN_SCALE, 0.0], ["rock_a", Vector3(1.0, 0, 0), 0.45, 0.9]]:
+		var ps := load("res://assets/models/%s.glb" % piece[0]) as PackedScene
+		if ps == null:
+			continue
+		var holder := StaticBody3D.new()
+		holder.add_to_group("ruin_piece")
+		add_child(holder)
+		var inst: Node3D = ps.instantiate()
+		holder.add_child(inst)
+		var stack: Array = [inst]
+		while not stack.is_empty():
+			var n: Node = stack.pop_back()
+			stack.append_array(n.get_children())
+			if n is MeshInstance3D:
+				var mi := n as MeshInstance3D
+				mi.material_override = black
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var col := CollisionShape3D.new()
+				col.shape = mi.mesh.create_trimesh_shape()
+				col.transform = mi.transform
+				holder.add_child(col)
+		holder.scale = Vector3.ONE * float(piece[2])
+		holder.rotation.y = yaw + float(piece[3])
+		var side := Vector3(-radial.z, 0.0, radial.x)
+		holder.global_position = Vector3(rn["pos"].x, floor_y, rn["pos"].z) - radial * 0.5 + side * (piece[1] as Vector3).x * 1.4
 
 ## Dev labels on the fixed landmarks (F3 toggles; hidden by walls like everything else).
 func _label_landmarks(cave: Node3D) -> void:
