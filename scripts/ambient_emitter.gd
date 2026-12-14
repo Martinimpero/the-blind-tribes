@@ -1,5 +1,5 @@
 extends Node3D
-## Repeats an AMBIENT preset on a timer (drip, stream, test-exit beacon). Host only.
+## Repeats an AMBIENT preset on a timer (drip, stream, lapping water). Host only.
 
 const Tuning = preload("res://resources/tuning.gd")
 

@@ -20,6 +20,13 @@ static func _box(bg: Color, border: Color) -> StyleBoxFlat:
 	sb.content_margin_bottom = 6
 	return sb
 
+## A dark, warm-edged panel behind the in-round text (top status, role line, warnings), so it reads over the sonar picture.
+static func hud_box(border: Color = EARTH * 0.55) -> StyleBoxFlat:
+	var sb := _box(Color(0.045, 0.038, 0.04, 0.78), border)
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	return sb
+
 static func make() -> Theme:
 	var t := Theme.new()
 	for cls in ["Button", "CheckButton", "CheckBox", "OptionButton"]:

@@ -53,7 +53,6 @@ const PRESETS := {
 	"predator_plant": [Type.PLANT, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 0],
 	"ambient_drip": [Type.AMBIENT, Faction.WORLD, Signature.DRIP, Size.S, 0],
 	"ambient_stream": [Type.AMBIENT, Faction.WORLD, Signature.WATER, Size.M, 0],
-	"ambient_beacon": [Type.AMBIENT, Faction.WORLD, Signature.DRIP, Size.S, 1],
 	"ambient_cricket": [Type.AMBIENT, Faction.WORLD, Signature.CRICKET, Size.S, 0],
 	"ambient_lap": [Type.AMBIENT, Faction.WORLD, Signature.WATER, Size.S, 2],
 	"player_wade_creep": [Type.STEP, Faction.TRIBE, Signature.WATER, Size.M, 0],

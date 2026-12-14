@@ -29,7 +29,7 @@ Not started (Week 2+): PreyBrain, Food, StartChamber, Health, PredatorBrain, car
 multiplayer spawning, latency simulation, sound captions.
 
 ## Controls
-WASD move - Shift run - Ctrl creep (hold) - C crawl (toggle) - LMB click - RMB call -
+WASD move - Shift run - Ctrl creep (hold) - C crawl (toggle) - LMB loud sonar - 1 quiet sonar - RMB dig (hold) -
 Space pounce - Q dodge - Z/X tribe calls "here"/"danger" - Esc release mouse -
 F1 full-bright (debug builds) - F2 hide debug overlay.
 

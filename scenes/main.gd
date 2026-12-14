@@ -339,18 +339,12 @@ func _spawn_ambient(cave: Node3D) -> void:
 			lap.preset = "ambient_lap"
 			add_child(lap)
 			lap.global_position = (p["pos"] as Vector3) + Vector3(0, 0.1, 0)
-	# Test-only marked exit (C3): AMBIENT beacon hum, debug builds only.
-	if OS.is_debug_build():
-		var beacon: Node3D = AmbientEmitter.new()
-		beacon.preset = "ambient_beacon"
-		add_child(beacon)
-		beacon.global_position = (cave.get_node("test_exit") as Node3D).global_position + Vector3.UP * 0.3
 
 ## Dev labels on the fixed landmarks (F3 toggles; hidden by walls like everything else).
 func _label_landmarks(cave: Node3D) -> void:
 	var spots := {
 		"drip": "DRIP (ambient)", "stream_sound": "STREAM (ambient)",
-		"test_exit": "BEACON (test exit)", "deposit": "START CHAMBER / DEPOSIT",
+		"deposit": "START CHAMBER / DEPOSIT",
 		"hide_1": "HIDE CREVICE (crawl only)", "hide_2": "HIDE CREVICE (crawl only)",
 	}
 	for n in spots:

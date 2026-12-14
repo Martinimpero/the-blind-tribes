@@ -227,7 +227,7 @@ func test_pulse_clear_and_colours() -> void:
 	await frames(2)
 	tint = (first as MeshInstance3D).material_override.get_shader_parameter("tint")
 	check("outline takes the source colour in dev mode", tint.is_equal_approx(Color(1.0, 0.9, 0.1)), str(tint))
-	await get_tree().create_timer(2.7).timeout
+	SensoryBus._ready_at.erase("%d:click" % pl.entity_id)      # skip the quiet sonar's recharge
 	SensoryBus.request_action(pl.entity_id, "click")
 	await frames(3)
 	check("a new click removes the old marker", not is_instance_valid(first) or first.is_queued_for_deletion())

@@ -20,6 +20,13 @@ func _key(action: String) -> int:
 			return e.physical_keycode
 	return -1
 
+func _has_key(code: int) -> bool:
+	for a in InputMap.get_actions():
+		for e in InputMap.action_get_events(a):
+			if e is InputEventKey and e.physical_keycode == code and not String(a).begins_with("ui_"):
+				return true
+	return false
+
 func _mouse(action: String) -> int:
 	for e in InputMap.action_get_events(action):
 		if e is InputEventMouseButton:
@@ -41,10 +48,11 @@ func _physics_process(delta: float) -> void:
 		0:
 			if t < 1.5:
 				return
-			ok(_key("click") == KEY_Q and _mouse("click") == MOUSE_BUTTON_LEFT, "Q or left mouse = short silent click")
-			ok(_key("call") == KEY_E and _mouse("call") == MOUSE_BUTTON_RIGHT, "E or right mouse = long loud call")
+			ok(_key("click") == KEY_1 and _mouse("click") == -1, "1 = quiet sonar (no mouse button)")
+			ok(_mouse("call") == MOUSE_BUTTON_LEFT and _key("call") == -1, "left mouse = loud sonar, no key")
+			ok(_mouse("dig") == MOUSE_BUTTON_RIGHT and _key("dig") == -1, "right mouse (hold) = dig, no key")
+			ok(not _has_key(KEY_Q) and not _has_key(KEY_E), "Q and E are not bound to anything")
 			ok(_key("melee") == KEY_2, "2 = hunter strike")
-			ok(_key("dig") == KEY_1, "1 (hold) = dig")
 			ok(not InputMap.has_action("pounce") and not InputMap.has_action("cling") and not InputMap.has_action("glide"), "no separate lunge, cling or glide keys")
 			ok(_key("jump") == KEY_SPACE, "Space = jump (also cling, let go, glide)")
 			ok(_key("interact") == KEY_F, "F = interact")

@@ -43,6 +43,13 @@ func _icon(kind: String, c: Vector2, r: float, col: Color) -> void:
 			for k in 3:
 				var x := (k - 1) * r * 0.55
 				draw_line(c + Vector2(x - 3, -r), c + Vector2(x + 3, r), col, 2.5)
+		"loud":      # big sound arcs
+			draw_circle(c + Vector2(-r * 0.8, 0), 3.0, col)
+			for k in 4:
+				draw_arc(c + Vector2(-r * 0.8, 0), r * (0.5 + 0.45 * k), -1.0, 1.0, 12, col, 2.5)
+		"quiet":     # one small arc
+			draw_circle(c + Vector2(-r * 0.4, 0), 3.0, col)
+			draw_arc(c + Vector2(-r * 0.4, 0), r * 0.6, -0.9, 0.9, 10, col, 1.5)
 		"strike":    # a slash
 			draw_line(c + Vector2(-r, -r), c + Vector2(r, r), col, 3.0)
 			draw_line(c + Vector2(-r * 0.2, -r), c + Vector2(r, r * 0.55), col, 2.0)

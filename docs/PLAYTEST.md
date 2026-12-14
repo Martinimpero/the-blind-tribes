@@ -31,10 +31,10 @@ The host's PC must accept UDP port 24680 (allow it in the Windows firewall promp
 |---|---|
 | W A S D | Move |
 | Shift / Ctrl (hold) | Run (loud) / creep (quiet) |
-| Left mouse (or Q) | **Short click**: a silent sonar that shows the walls around you for a moment. Nobody hears it |
-| Right mouse (or E) | **Long call**: a sonar that shows much farther, but it is loud and everybody within earshot hears it |
+| 1 | **Quiet sonar**: a short-range sonar that shows the walls around you for a moment. Nobody hears it. About 8 s before you can use it again |
+| Left mouse | **Loud sonar**: shows much farther, but it is loud and everybody within earshot hears it (6 s recharge). Seeing is a risk |
 | 2 | Hunter: strike (wind-up about 0.35 s, then catches a hider within reach; about 1.4 s recovery). While running: a 3 m lunge. Hider: screech (below) |
-| 1 (hold) | **Dig** into earth, sediment and soft rock; no cooldown. Hard rock cannot be dug. Digging is loud and shakes the ground |
+| Right mouse (hold) | **Dig** into earth, sediment and soft rock; no cooldown. Hard rock cannot be dug. Digging is loud and shakes the ground |
 | G | Throw a stone (3 in the pouch, one comes back every 25 s). It clacks where it lands: a false sound for the hunter |
 | Space | Jump. Space again next to a wall or ceiling: cling and walk along it. Hold Space while falling: glide (hiders; also the hunter) |
 | C | Crawl through narrow crevices (hiders only: the hunter is too big) |

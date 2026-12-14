@@ -35,7 +35,7 @@ static func get_default() -> Resource:
 ## call 15 m / 4 s, ghost 25% for 5 s, wave 30 m/s) with fresh players before accepting.
 @export_group("Pulses (Spec E)")
 @export var click_reveal_radius: float = 13.0
-@export var click_recovery: float = 2.5
+@export var click_recovery: float = 8.0     # the quiet sonar (key 1): a medium cooldown
 @export var click_fade: float = 10.0
 @export var call_reveal_radius: float = 34.0
 @export var call_recovery: float = 6.0
@@ -255,7 +255,6 @@ static func get_default() -> Resource:
 	"hunter_land": Vector2(22, 36),         # PROVISIONAL: the ground carries it further than the air
 	"ambient_drip": Vector2(5, 0),
 	"ambient_stream": Vector2(8, 0),
-	"ambient_beacon": Vector2(10, 0),
 	"ambient_cricket": Vector2(16, 0),
 	"ambient_lap": Vector2(9, 0),
 	"prey_wade": Vector2(5, 1),
@@ -301,5 +300,4 @@ static func get_default() -> Resource:
 	"predator_breath": 0.5,
 	"ambient_drip": 1.7,
 	"ambient_stream": 0.5,
-	"ambient_beacon": 0.5,
 }

@@ -11,7 +11,7 @@ static var _cache: Dictionary = {}
 static var _rng := RandomNumberGenerator.new()   # its own stream: building a sound must not disturb the game's random numbers
 
 static func stream_for(ev) -> AudioStreamWAV:
-	var key := "beacon"
+	var key := "drip"
 	match ev.type:
 		SE.Type.STEP:
 			if ev.signature == SE.Signature.WATER:
@@ -49,7 +49,7 @@ static func stream_for(ev) -> AudioStreamWAV:
 		SE.Type.DIG: key = ["dig_earth", "dig_sediment", "dig_rock", "dig_fail", "burst"][clampi(ev.variant, 0, 4)]
 		SE.Type.AMBIENT:
 			match ev.signature:
-				SE.Signature.DRIP: key = "beacon" if ev.variant == 1 else "drip"
+				SE.Signature.DRIP: key = "drip"
 				SE.Signature.WATER: key = "lap" if ev.variant == 2 else "stream"
 				SE.Signature.CRICKET: key = "cricket"
 	return get_stream(key)
@@ -488,7 +488,5 @@ static func _build(key: String) -> AudioStreamWAV:
 			_add(a, _voice(0.4, 40.0, 36.0, 0.0, 0.0, [1.0], 0.0), 0.8)
 			_mul(a, func(t): return sin(PI * t / 0.4))
 			return _out(a, 0.7, 300.0)
-		_:  # beacon hum (test exit)
-			var a := _voice(0.5, 220.0, 220.0, 0.0, 0.0, [1.0, 0.4, 0.15], 0.0)
-			_mul(a, func(t): return pow(sin(PI * t / 0.5), 1.4))
-			return _out(a, 0.22, 1500.0)
+		_:
+			return get_stream("drip")

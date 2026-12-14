@@ -58,11 +58,11 @@ func _ready() -> void:
 	var bar := AbilityBar.new()
 	add_child(bar)
 	var cards: Array = [{"key": "1", "name": "DIG", "icon": "dig", "cd": 0.0, "max": 1.0}]
-	for k in ["strike", "screech", "decoy", "burst", "stomp", "roar", "listen", "trail"]:
+	for k in ["loud", "quiet", "strike", "screech", "decoy", "burst", "stomp", "roar", "listen", "trail"]:
 		cards.append({"key": "2", "name": k.to_upper(), "icon": k, "cd": 3.0, "max": 10.0})
 	bar.set_slots(cards)
 	await get_tree().process_frame
-	ok(bar.size.x >= 9 * AbilityBar.CARD.x and bar.slots.size() == 9, "the bar sizes itself to its cards")
+	ok(bar.size.x >= 11 * AbilityBar.CARD.x and bar.slots.size() == 11, "the bar sizes itself to its cards")
 	ok(bar.position.x + bar.size.x <= get_viewport().get_visible_rect().size.x, "and sits inside the window")
 	bar.set_slots([], false)
 	ok(bar.size.x == 0.0, "an empty bar takes no room")

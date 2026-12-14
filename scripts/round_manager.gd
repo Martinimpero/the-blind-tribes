@@ -13,6 +13,7 @@ class_name RoundManager
 ## Hiding in the start chamber (a room the hunter cannot enter) is not allowed: after nest_grace_s the hider counts as caught.
 
 const SoundBank = preload("res://scripts/sound_bank.gd")
+const Tuning = preload("res://resources/tuning.gd")
 
 enum S { HIDING, HUNT, ENDED }
 
@@ -69,14 +70,20 @@ func _ready() -> void:
 		hunt_s = 8.0
 		_smoke_watch()
 	for l in [_top, _role, _warn, _ability]:
-		l.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
+		l.add_theme_color_override("font_color", UiTheme.TEXT)
 		l.add_theme_color_override("font_outline_color", Color.BLACK)
-		l.add_theme_constant_override("outline_size", 5)
+		l.add_theme_constant_override("outline_size", 3)
+		l.add_theme_font_size_override("font_size", 15)
 		add_child(l)
+	_top.add_theme_stylebox_override("normal", UiTheme.hud_box())
+	_role.add_theme_stylebox_override("normal", UiTheme.hud_box())
+	_warn.add_theme_stylebox_override("normal", UiTheme.hud_box(UiTheme.ACCENT))
+	_ability.add_theme_stylebox_override("normal", UiTheme.hud_box(UiTheme.ACCENT))
 	_top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_top.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_top.offset_top = 14
-	_top.add_theme_font_size_override("font_size", 22)
+	_top.add_theme_font_size_override("font_size", 20)
+	_top.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_role.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_role.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_role.offset_left = 16
@@ -107,7 +114,7 @@ func _ready() -> void:
 	_warn.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_warn.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_warn.offset_top = -90
-	_warn.add_theme_color_override("font_color", Color(1.0, 0.8, 0.4))
+	_warn.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_role.text = "You are a HIDER"
 
 ## Unattended smoke run: log the round's progress, then leave when it has ended.
@@ -422,7 +429,10 @@ func _process(_delta: float) -> void:
 	_ability.text = ""
 	var cards: Array = []
 	if me != null and not me.dead and state != S.ENDED and not me.held:
-		cards.append({"key": "1", "name": "DIG", "icon": "dig", "cd": 0.0, "max": 1.0})
+		var T := Tuning.get_default() as Tuning
+		cards.append({"key": "LMB", "name": "LOUD SONAR", "icon": "loud", "cd": SensoryBus.cooldown_left(me.entity_id, "call"), "max": T.call_recovery})
+		cards.append({"key": "RMB", "name": "DIG", "icon": "dig", "cd": 0.0, "max": 1.0})
+		cards.append({"key": "1", "name": "QUIET SONAR", "icon": "quiet", "cd": SensoryBus.cooldown_left(me.entity_id, "click"), "max": T.click_recovery})
 		var klist: Array = SensoryBus.ABILITY_KEYS["hunter" if me.role == "hunter" else "hider"]
 		if me.role == "hunter":
 			cards.append({"key": "2", "name": "STRIKE", "icon": "strike", "cd": me._melee_cd, "max": 1.4})
@@ -446,10 +456,12 @@ func _process(_delta: float) -> void:
 			_ability.text = "LISTENING TO THE GROUND"
 	if me != null:
 		if me.role == "hunter":
-			_role.text = "You are the HUNTER      2: strike (2 hits catch a hider)      3 4 5 6: stomp, roar, listen, trail      1: dig"
+			_role.text = "You are the HUNTER      two hits catch a hider      left mouse: loud sonar      right mouse: dig"
 		else:
-			_role.text = "You are a HIDER      stay quiet, hide on walls and ceilings (Space twice)      2 3 4: screech, false call, burrow      1: dig"
+			_role.text = "You are a HIDER      stay quiet, cling to walls and ceilings (Space twice)      right mouse: dig"
 			if me.hits >= 1 and not me.dead:
 				_role.text += "      WOUNDED: one more hit catches you"
 		if me.role == "hunter" and state == S.HIDING:
 			_top.text = "HIDING PERIOD  %d s      you are held back and cannot hear: the hunt starts soon" % secs
+	for l in [_top, _role, _warn, _ability]:
+		l.visible = l.text != ""

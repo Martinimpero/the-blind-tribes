@@ -49,6 +49,9 @@ func _physics_process(delta: float) -> void:
 				var cave = renderer.cave
 				var cell: Vector2i = cave.world_to_cell(pl.global_position)
 				ok(renderer.memory_at(cell) > 0.0, "a scan is remembered")
+				var cdl: float = SensoryBus.cooldown_left(pl.entity_id, "click")
+				ok(cdl > 4.0 and cdl <= 8.0, "the quiet sonar is on a medium cooldown (%.1f s left)" % cdl)
+				ok(SensoryBus.cooldown_left(pl.entity_id, "call") == 0.0, "the loud sonar was not used")
 				renderer.clear_marks()                      # the pulse is gone completely
 				ok(renderer.memory_at(cell) > 0.0, "the memory outlives the pulse")
 				var far: Vector2i = cave.world_to_cell(pl.global_position + Vector3(60, 0, 60))
