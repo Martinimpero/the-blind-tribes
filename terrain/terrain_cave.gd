@@ -53,7 +53,7 @@ func is_terrain() -> bool:
 func _build_pools() -> void:
 	var T := Tuning.get_default() as Tuning
 	pools.clear()
-	var want: int = 4 if demo else T.pool_count
+	var want: int = 4 if demo else int(TerrainGenerator.theme_of(world_seed)["pools"])
 	if want <= 0:
 		return
 	var rng := RandomNumberGenerator.new()
@@ -140,7 +140,7 @@ func _build_ruins() -> void:
 		cand[i] = cand[j]
 		cand[j] = tmp
 	var v := volume.voxel
-	for room_i in cand.slice(0, 3):
+	for room_i in cand.slice(0, int(TerrainGenerator.theme_of(world_seed)["ruins"])):
 		var rm: Dictionary = rooms[room_i]
 		var c: Vector3 = rm["pos"]
 		var ang := rng.randf() * TAU

@@ -15,6 +15,16 @@ var flat_floor := false               # game mode: every floor at 2.0 m so the w
 ## classic style is the original algorithm (seed 1 and every seed = 1 mod 4); the others change the world
 ## size, room shapes, tunnel width and winding, pillars, refuge rooms and the rock mix.
 const PROFILES := ["classic", "warren", "caverns", "galleries"]
+## The maps are arenas with a name and a gimmick: "theme" (shown in the lobby), "gimmick" (one line of what is different), and the
+## number of grotto pools and ruined wall stretches.
+const THEMES := {
+	"classic": {"theme": "Crossroads", "gimmick": "balanced: loops, side rooms and a long escape run", "pools": 2, "ruins": 2},
+	"warren": {"theme": "Burrow warren", "gimmick": "soft earth everywhere: digging shortcuts and escape tunnels are cheap, and so are collapses", "pools": 1, "ruins": 1},
+	"caverns": {"theme": "Flooded caverns", "gimmick": "big open chambers with pillars and four pools: splashes and ripples mislead the ears", "pools": 4, "ruins": 2},
+	"galleries": {"theme": "Ancient ruins", "gimmick": "long galleries with five masonry walls that cannot be dug and creak: the hunter's choke points", "pools": 2, "ruins": 5},
+}
+static func theme_of(seed: int) -> Dictionary:
+	return THEMES[PROFILES[posmod(seed - 1, PROFILES.size())]]
 
 static func profile_for(seed: int) -> Dictionary:
 	var name: String = PROFILES[posmod(seed - 1, PROFILES.size())]

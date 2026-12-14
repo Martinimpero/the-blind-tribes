@@ -201,7 +201,8 @@ func _refresh() -> void:
 	else:
 		_addr.text = "Connected to the host"
 	if NetSession.terrain_seed >= 0:
-		_cave_label.text = "Cave: generated, seed %d" % NetSession.terrain_seed
+		var th: Dictionary = TerrainGenerator.theme_of(NetSession.terrain_seed)
+		_cave_label.text = "Map: %s (seed %d)\n%s" % [th["theme"], NetSession.terrain_seed, th["gimmick"]]
 	else:
 		_cave_label.text = "Cave: handcrafted reference cave (developer map)"
 	if _start_btn != null:
