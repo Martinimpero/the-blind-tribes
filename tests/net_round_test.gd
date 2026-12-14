@@ -194,7 +194,7 @@ func _client() -> void:
 				next(7)
 			if _players()["hider"].dead:
 				await get_tree().process_frame
-				ok(_players()["hider"].spectating, "guest: a caught hider listens through the hunter's ears")
+				ok(not _players()["hider"].spectating, "guest: a caught hider no longer follows the hunter's ears (nothing to relay)")
 		7:
 			if t > 1.0:
 				NetSession.leave_to_menu()

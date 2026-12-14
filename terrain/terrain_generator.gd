@@ -14,14 +14,15 @@ var flat_floor := false               # game mode: every floor at 2.0 m so the w
 ## Cave styles (M7). The style is a function of the seed, so every peer builds the same cave. The
 ## classic style is the original algorithm (seed 1 and every seed = 1 mod 4); the others change the world
 ## size, room shapes, tunnel width and winding, pillars, refuge rooms and the rock mix.
-const PROFILES := ["classic", "warren", "caverns", "galleries"]
+const PROFILES := ["classic", "warren", "caverns", "galleries", "deep"]
 ## The maps are arenas with a name and a gimmick: "theme" (shown in the lobby), "gimmick" (one line of what is different), and the
 ## number of grotto pools and ruined wall stretches.
 const THEMES := {
 	"classic": {"theme": "Crossroads", "gimmick": "balanced: loops, side rooms and a long escape run", "pools": 2, "ruins": 2},
 	"warren": {"theme": "Burrow warren", "gimmick": "soft earth everywhere: digging shortcuts and escape tunnels are cheap, and so are collapses", "pools": 1, "ruins": 1},
 	"caverns": {"theme": "Flooded caverns", "gimmick": "big open chambers with pillars and four pools: splashes and ripples mislead the ears", "pools": 4, "ruins": 2},
-	"galleries": {"theme": "Ancient ruins", "gimmick": "long galleries with five masonry walls that cannot be dug and creak: the hunter's choke points", "pools": 2, "ruins": 5},
+	"galleries": {"theme": "Ancient ruins", "gimmick": "a ruined Great Hall of masonry pillars and an arch, plus galleries with undiggable walls that creak: the hunter's choke points", "pools": 2, "ruins": 4},
+	"deep": {"theme": "The Deep", "gimmick": "tall shafts with perches high on the walls: cling and glide to reach them, but every hard landing is heard by everybody", "pools": 2, "ruins": 0},
 }
 static func theme_of(seed: int) -> Dictionary:
 	return THEMES[PROFILES[posmod(seed - 1, PROFILES.size())]]
@@ -41,6 +42,10 @@ static func profile_for(seed: int) -> Dictionary:
 			return {"name": name, "gw": 140, "gh": 100, "rooms": 8, "radius": Vector2(2.0, 2.8), "big_chance": 0.0,
 				"hall": Vector2(1.0, 1.4), "winding": 3, "loops": 2, "refuges": 1, "pillars": 0.2, "decor": 0.9,
 				"mat_bias": 0.12}
+		"deep":
+			return {"name": name, "gw": 120, "gh": 120, "rooms": 6, "radius": Vector2(4.6, 5.6), "big_chance": 1.0,
+				"big_radius": Vector2(5.4, 6.4), "hall": Vector2(1.3, 1.6), "winding": 2, "loops": 2, "refuges": 1,
+				"pillars": 0.0, "decor": 0.0, "mat_bias": 0.15}
 	return {"name": "classic", "gw": 100, "gh": 100, "rooms": 8, "mat_bias": 0.0}
 
 var profile: Dictionary = {}
@@ -280,7 +285,30 @@ func _generate_profile(vol: TerrainVolume, rng: RandomNumberGenerator, prof: Dic
 	# carve winding tunnels; none may pass through the start chamber
 	for t in tunnels:
 		_carve_tunnel(vol, rng, t, prof)
+	if prof["name"] == "deep":
+		_carve_shafts(vol, rng)
 	_carve_niches(vol, rng)
+
+## THE DEEP (designed set piece): every big room gets a tall shaft up its middle and two or three PERCHES, small pockets high on
+## the shaft wall (6.5 to 9.5 m up). A perch is out of the hunter's reach on foot: it takes a cling climb (slow) or a glide, and
+## every hard landing is heard by everybody, so reaching a perch is a bet. The floor stays level so navigation and spawns are unchanged.
+func _carve_shafts(vol: TerrainVolume, rng: RandomNumberGenerator) -> void:
+	for i in range(1, rooms.size()):
+		var rm: Dictionary = rooms[i]
+		if rm["kind"] == "refuge" or float(rm["r"]) < 4.4:
+			continue
+		var p: Vector3 = rm["pos"]
+		var rs := float(rm["r"]) * 0.55
+		vol.carve_capsule(Vector3(p.x, p.y, p.z), Vector3(p.x, 13.5, p.z), rs, 99)
+		rm["perches"] = []
+		var base := rng.randf() * TAU
+		var n := rng.randi_range(2, 3)
+		for k in n:
+			var ang := base + k * TAU / n + rng.randf_range(-0.3, 0.3)
+			var h := rng.randf_range(6.5, 9.5)
+			var c := Vector3(p.x + cos(ang) * (rs + 0.5), h, p.z + sin(ang) * (rs + 0.5))
+			vol.carve_sphere(c, 1.5, 99)
+			(rm["perches"] as Array).append(c)
 
 func _carve_room(vol: TerrainVolume, rng: RandomNumberGenerator, i: int, prof: Dictionary) -> void:
 	var rm: Dictionary = rooms[i]

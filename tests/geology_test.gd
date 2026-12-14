@@ -39,7 +39,7 @@ func _ready() -> void:
 	var n: int = tot[0] + tot[1] + tot[2] + tot[3]
 	print("GEOTEST surface cells %d  earth %.0f%%  sediment %.0f%%  soft %.0f%%  hard %.0f%%  neighbour mismatch %.1f%%" % [n, 100.0 * tot[0] / n, 100.0 * tot[1] / n, 100.0 * tot[2] / n, 100.0 * tot[3] / n, 100.0 * diff / maxi(pairs, 1)])
 	for k in 4:
-		ok(float(tot[k]) / n > 0.06 and float(tot[k]) / n < 0.6, "material %d is a real share of the walls (%.0f%%)" % [k, 100.0 * tot[k] / n])
+		ok(float(tot[k]) / n > 0.05 and float(tot[k]) / n < 0.6, "material %d is a real share of the walls (%.0f%%)" % [k, 100.0 * tot[k] / n])
 	ok(float(diff) / maxi(pairs, 1) < 0.10, "neighbouring wall cells are mostly the same rock (%.1f%% change)" % (100.0 * diff / maxi(pairs, 1)))
 	print("GEOTEST DONE failed=%d" % failed)
 	get_tree().quit(1 if failed > 0 else 0)

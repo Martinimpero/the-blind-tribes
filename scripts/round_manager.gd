@@ -520,7 +520,7 @@ func _process(_delta: float) -> void:
 	if me != null and cave != null and state != S.ENDED and cave.in_start_chamber(me.global_position):
 		_warn.text = "Leave the nest: hiding here counts as caught"
 	if me != null and me.dead and state != S.ENDED:
-		_warn.text = "You were caught. You listen through the hunter's ears while the round goes on."
+		_warn.text = "You were caught. You are out for this round: the cave goes quiet for you, so there is nothing to tell your friends. The result comes when the round ends."
 	_vignette.material.set_shader_parameter("amount", wounded_amount(me))
 	_listen_rect.material.set_shader_parameter("amount", 1.0 if (me != null and me.listening_left > 0.0) else 0.0)
 	if me != null and me.dead and not _was_dead and state != S.ENDED:

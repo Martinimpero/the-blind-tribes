@@ -167,6 +167,41 @@ func _build_ruins() -> void:
 		if marked > 0:
 			var mid := c + radial * (float(rm["r"]) + 0.2)
 			ruins.append({"pos": Vector3(mid.x, 0.0, mid.z), "angle": ang})
+	if String(TerrainGenerator.PROFILES[posmod(world_seed - 1, TerrainGenerator.PROFILES.size())]) == "galleries":
+		_build_great_hall(cand)
+
+## ANCIENT RUINS (designed set piece): the Great Hall. In the biggest candidate room four masonry pillars stand in a square
+## (full height, undiggable, purple on sonar) with an arch between the two nearer ones. They split the room into a ring and a
+## centre with four gaps about 1.8 m wide: a hider can slip between pillars, the hunter must commit to a gap, and a stomp cannot
+## fill masonry. The pillars are volume data (solid for everybody, replicated for free); only the arch is a model.
+func _build_great_hall(cand: Array) -> void:
+	var rooms: Array[Dictionary] = generator.rooms
+	var best := -1
+	for i in cand:
+		if best < 0 or float(rooms[i]["r"]) > float(rooms[best]["r"]):
+			best = i
+	if best < 0 or float(rooms[best]["r"]) < 2.4:
+		return
+	var rm: Dictionary = rooms[best]
+	var c: Vector3 = rm["pos"]
+	var off: float = minf(float(rm["r"]) * 0.45, 1.7)
+	var fy: float = rm["floor"]
+	var v := volume.voxel
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var cc := Vector2(c.x + sx * off, c.z + sz * off)
+			volume.fill_cylinder(cc, 0.55, fy - 0.5, fy + 2.2 * float(rm["r"]))
+			var y := fy - 0.5
+			while y <= fy + 2.2 * float(rm["r"]):
+				for ix in range(-2, 3):
+					for iz in range(-2, 3):
+						var x := roundi(cc.x / v) + ix
+						var z := roundi(cc.y / v) + iz
+						var yy := roundi(y / v)
+						if x >= 0 and z >= 0 and yy >= 0 and x <= volume.nx and z <= volume.nz and yy <= volume.ny and volume.get_d(x, yy, z) > -0.7 and Vector2(x * v, z * v).distance_to(cc) < 1.1:
+							volume.material[volume.idx(x, yy, z)] = TerrainVolume.Mat.MASONRY
+				y += v
+	ruins.append({"pos": Vector3(c.x, 0.0, c.z + off), "angle": PI * 0.5, "hall": true})
 
 static func _seg_dist_xz(p: Vector3, a: Vector3, b: Vector3) -> float:
 	var ab := Vector2(b.x - a.x, b.z - a.z)

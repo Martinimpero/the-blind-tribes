@@ -206,10 +206,8 @@ func _on_event(ev) -> void:
 		renderer.add_pulse(ev)
 	if ev.is_pulse():
 		_note_pulse(ev)
-	if player.spectating:
-		var h = player._spectate_target()
-		if h != null and ev.source_id == h.entity_id:
-			return      # the hunter does not hear itself: neither does the one listening through its ears
+	if player.dead and player.is_local and ev.faction != SE.Faction.WORLD:
+		return      # an eliminated player hears only the shared ambience of the cave: nothing it could relay to a teammate
 	if ev.source_id == player.entity_id:
 		_own_feedback(ev)
 		return

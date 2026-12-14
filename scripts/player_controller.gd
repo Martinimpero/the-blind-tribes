@@ -302,11 +302,6 @@ func _spawn_afterimage() -> void:
 ## Render-rate camera: lerps between the last two physics positions; yaw and pitch apply
 ## instantly so mouse look has no lag.
 func _process(delta: float) -> void:
-	if is_local and dead and _spectate_target() != null:
-		# A caught hider is out, but not left deaf and frozen: it keeps listening through the hunter's ears (sound only).
-		spectating = true
-		camera.global_transform = _spectate_target().camera.global_transform
-		return
 	spectating = false
 	if not is_local:
 		_eye_height = move_toward(_eye_height, T.eye_height_crawl if (crawling or downed) else T.eye_height_stand, 2.0 * delta)
@@ -350,14 +345,13 @@ func _process(delta: float) -> void:
 	camera.global_transform = Transform3D(
 		Basis.from_euler(Vector3(_pitch, rotation.y, 0.0)), pos + Vector3.UP * _eye_height)
 
-## A caught hider in a round follows the human hunter's ears. No hunter to follow (the AI hunter): it stays where it fell.
+## SPECTATING (changed after the lead's review): a caught hider used to listen through the hunter's ears, which let a player who is
+## out relay actionable information (where the hunter is, what it hears) to teammates over voice chat. Now an eliminated player
+## perceives NOTHING live that belongs to the hunt: it stays where it fell, hears only the shared ambience of the cave (the same for
+## everybody, so worthless to relay) and sees the countdown and the number caught (public on every HUD). The full story arrives
+## on the result screen. `spectating` is kept false; the follow-the-hunter code is gone.
 var spectating := false
 func _spectate_target() -> Node3D:
-	if not NetSession.is_round() or role == "hunter":
-		return null
-	for p in get_tree().get_nodes_in_group("players"):
-		if p != self and p.role == "hunter" and not p.dead and p.camera != null:
-			return p
 	return null
 
 ## Where the ground is felt from: the body, or the hunter's body while spectating.
