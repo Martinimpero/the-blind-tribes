@@ -6,6 +6,7 @@ Nobody can see. One player is the **hunter**, the others are **hiders**. You fin
 
 1. **Hiding period (20 s).** The hiders run off and hide. The hunter is held in place and cannot hear anything.
 2. **The hunt (3 min).** The hunter is released and tries to catch every hider with a strike (left mouse). The strike is committed: a short wind-up (about 0.35 s, with an audible thud and half speed), then the hit lands where you aimed, so a hider who steps away in time is safe. After a strike the hunter needs about 1.4 s before the next one. **It takes two hits to catch a hider:** the first wounds (the hider cries out, moves slower and is louder for 20 s, and the next 1.5 s of hits do not count), the second catches.
+   Both sides also have one special move on **R**: the hider's screech blinds a hunter who hears it for a few seconds, the hunter's stomp shakes hiders loose from walls and ceilings and makes them stumble. Each costs the user: it is loud, and it has a cooldown (see Controls).
 3. A hider that is caught is out for the round, but keeps listening: you hear the round through the hunter's ears until it ends. **The hunter wins if everybody is caught; the hiders win if one of them is still free when the timer ends.**
 4. The end screen shows a table: for every player the role, what happened (caught at 1:12 / survived / caught 2 of 3), the points earned and the running total, plus who leads the match. Guests press **I am ready for the next round** (the host sees how many are ready); the host starts the **next round**, or a **Rematch** (scores back to zero, the hunter draw starts over). The next round: the hunter is drawn at random each round (everybody hunts once before anyone hunts twice). Points: the hunter gets 1 per catch, every hider still free at the end gets 2. Hiding in the start chamber does not work (the nest is off limits: 8 s there counts as caught).
 
@@ -38,6 +39,7 @@ The host's PC must accept UDP port 24680 (allow it in the Windows firewall promp
 | Space | Jump. Space again next to a wall or ceiling: cling and walk along it. Hold Space while falling: glide (hiders; also the hunter) |
 | C | Crawl through narrow crevices (hiders only: the hunter is too big) |
 | Z / X | Tribe call "here" / "danger" (hiders) |
+| R | **Your role's special move.** Hider: **screech** (a shriek heard from far away; a hunter who hears it is overwhelmed for about 3.5 s: white screen, ringing, hears nothing; 25 s before you can screech again; it tells the hunter roughly where you were). Hunter: **stomp** (0.8 s wind-up with an audible thud and half speed, then a blow into the ground: every hider within 14 m staggers for a moment and makes a noise, and one clinging to a wall or ceiling falls; 14 s before the next; it shows where you are). The corner of the screen shows the move and its cooldown |
 | Esc | Menu |
 | F4 | Audio sliders |
 
@@ -61,5 +63,6 @@ Note answers, rough timings and anything confusing. Most wanted:
 4. Was the hiding period long enough? The 3-minute hunt?
 5. Did anything snap you backwards, freeze, disconnect or look wrong? (Note what you were doing.)
 6. Was the lobby, ready and next-round flow clear?
+7. **Screech and stomp:** did the white-out and the ringing feel fair, or like a free escape? Did you dodge a stomp in its wind-up? Was it clear when the move was ready?
 
 Thank you. Please send your notes to the developer after the session.
