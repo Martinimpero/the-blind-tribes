@@ -182,6 +182,14 @@ func _ready() -> void:
 		pl.test_melee = true
 		await frames(40)
 		await snap("h1_hunter_1280.png")
+		pl.listening_left = 3.0
+		await frames(20)
+		await snap("h3_listening.png")
+		pl.listening_left = 0.0
+		pl.overload_left = 3.0
+		await frames(20)
+		await snap("h4_overload.png")
+		pl.overload_left = 0.0
 		get_window().size = Vector2i(960, 540)
 		await frames(20)
 		await snap("h2_hunter_960.png")

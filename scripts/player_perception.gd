@@ -21,6 +21,7 @@ var last_results: Array = []
 
 var _flash: ColorRect                # white sensory overload (a screech that reached this hunter)
 var _flash_total := 0.0
+var _flash_label: Label
 var _flash_ring: AudioStreamPlayer
 
 func _ready() -> void:
@@ -36,6 +37,15 @@ func _ready() -> void:
 	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(_flash)
+	_flash_label = Label.new()
+	_flash_label.text = "SENSES OVERWHELMED"
+	_flash_label.add_theme_font_size_override("font_size", 28)
+	_flash_label.add_theme_color_override("font_color", Color(0.25, 0.22, 0.2))
+	_flash_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_flash_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_flash_label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_flash_label.visible = false
+	layer.add_child(_flash_label)
 
 ## Sensory overload: the screen goes white (it holds, then fades with the last part of the effect), a ringing shriek replaces
 ## everything else, and nothing else is heard or shown until it passes.
@@ -49,9 +59,12 @@ func _process(delta: float) -> void:
 			_flash_total = left
 			_start_ring()
 		_flash.color.a = clampf(left / (_flash_total * 0.4), 0.0, 1.0)
+		_flash_label.visible = true
+		_flash_label.modulate.a = _flash.color.a
 	elif _flash_total > 0.0:
 		_flash_total = 0.0
 		_flash.color.a = 0.0
+		_flash_label.visible = false
 
 ## Trail investigation: marks where hiders dug a while ago (old, slightly off, never a live position), warm and dim.
 func _on_trail(points: Array) -> void:

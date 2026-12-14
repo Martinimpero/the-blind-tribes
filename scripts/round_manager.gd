@@ -64,6 +64,19 @@ void fragment() {
 	COLOR = vec4(0.75, 0.08, 0.06, v * amount);
 }"""
 
+## Listening to the ground: cool blue edges and slow rings that spread from the middle of the screen (the ground carrying
+## vibration to the hunter). It only colours the edges; the sensory view is not touched.
+const LISTEN_SHADER := """shader_type canvas_item;
+uniform float amount = 0.0;
+void fragment() {
+	vec2 uv = UV * 2.0 - 1.0;
+	float r = length(uv);
+	float edge = smoothstep(0.45, 1.3, r);
+	float rings = 0.5 + 0.5 * sin(r * 16.0 - TIME * 2.5);
+	COLOR = vec4(0.35, 0.55, 1.0, amount * (edge * 0.28 + 0.07 * rings * smoothstep(1.15, 0.4, r)));
+}"""
+var _listen_rect := ColorRect.new()
+
 func _ready() -> void:
 	add_to_group("round")
 	SensoryBus.event_received.connect(_score_event)
@@ -100,6 +113,16 @@ func _ready() -> void:
 	_vignette.color = Color(1, 1, 1, 1)
 	add_child(_vignette)
 	move_child(_vignette, 0)
+	var lsh := Shader.new()
+	lsh.code = LISTEN_SHADER
+	var lm := ShaderMaterial.new()
+	lm.shader = lsh
+	_listen_rect.material = lm
+	_listen_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_listen_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_listen_rect.color = Color(1, 1, 1, 1)
+	add_child(_listen_rect)
+	move_child(_listen_rect, 1)
 	_sting = AudioStreamPlayer.new()
 	_sting.stream = SoundBank.get_stream("capture")
 	add_child(_sting)
@@ -492,6 +515,7 @@ func _process(_delta: float) -> void:
 	if me != null and me.dead and state != S.ENDED:
 		_warn.text = "You were caught. You listen through the hunter's ears while the round goes on."
 	_vignette.material.set_shader_parameter("amount", wounded_amount(me))
+	_listen_rect.material.set_shader_parameter("amount", 1.0 if (me != null and me.listening_left > 0.0) else 0.0)
 	if me != null and me.dead and not _was_dead and state != S.ENDED:
 		_sting.play()                              # caught: a heavy sting
 	_was_dead = me != null and me.dead
