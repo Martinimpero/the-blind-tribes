@@ -45,6 +45,7 @@ Run-Scene "stomp collapses dug tunnels (warning, rubble, safety)" "res://tests/c
 Run-Scene "bonus points: decoys and close calls, capped" "res://tests/bonus_score_test.tscn" "BONUSTEST DONE failed=0"
 Run-Scene "hush: a still hider is quiet, moving or digging ends it" "res://tests/hush_test.tscn" "HUSHTEST DONE failed=0"
 Run-Scene "AI hunter in narrow tunnels: stomp, pursuit dig, exits" "res://tests/ai_tunnel_test.tscn" "AITUNNEL DONE failed=0"
+Run-Scene "The Deep: shafts, perches, connectivity" "res://tests/deep_test.tscn" "DEEPTEST DONE failed=0"
 Run-Scene "optional stillness rule (lobby option)" "res://tests/round_still_test.tscn" "STILLTEST DONE failed=0"
 Run-Scene "sounds of different sources are distinct" "res://tests/sound_distinct_test.tscn" "SOUNDDISTINCT DONE failed=0"
 Run-Scene "digging cannot open the world edge" "res://tests/dig_bounds_test.tscn" "BOUNDSTEST DONE failed=0"
