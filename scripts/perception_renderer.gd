@@ -271,6 +271,10 @@ func _marker_color(faction: int, tint) -> Color:
 		return NEUTRAL
 	return tint if tint != null else _faction_color(faction)
 
+func _face(mi: MeshInstance3D, e: Node3D) -> void:
+	if float(mi.get_meta("lift")) == 0.0:
+		mi.rotation.y = e.global_rotation.y
+
 func _retint(mi: MeshInstance3D) -> void:
 	(mi.material_override as ShaderMaterial).set_shader_parameter("tint",
 		_marker_color(mi.get_meta("faction"), mi.get_meta("tint") if mi.has_meta("tint") else null))
@@ -281,13 +285,41 @@ func _faction_color(faction: int) -> Color:
 		SE.Faction.PREDATOR: return Color(1.0, 0.15, 0.1)
 		_: return Color(0.6, 0.85, 1.0)
 
+## The creature models (a tribe mole for hiders and critters, a larger ridged one for the hunter) are drawn through the same
+## outline shader as the old capsules: a rim and a faint body, depth tested, so they are a silhouette effect only and never give
+## conventional vision. Small prey (size 0) keep the plain capsule.
+static var _mesh_cache: Dictionary = {}
+static func _creature_mesh(size_class: int, faction: int) -> Mesh:
+	if size_class == 0:
+		return null
+	var key := "hunter_mole" if faction == SE.Faction.PREDATOR else "tribe_mole"
+	if not _mesh_cache.has(key):
+		var ps := load("res://assets/models/%s.glb" % key) as PackedScene
+		var found: Mesh = null
+		if ps != null:
+			var root := ps.instantiate()
+			var stack: Array = [root]
+			while not stack.is_empty() and found == null:
+				var n: Node = stack.pop_back()
+				if n is MeshInstance3D:
+					found = (n as MeshInstance3D).mesh
+				stack.append_array(n.get_children())
+			root.free()
+		_mesh_cache[key] = found
+	return _mesh_cache[key]
+
 ## Creature marker: glowing outline, tinted by faction (prey green, hostile red).
 func _make_silhouette(size_class: int, alpha: float, faction: int, tint = null) -> MeshInstance3D:
 	var col: Color = _marker_color(faction, tint)
-	var mesh := CapsuleMesh.new()
 	var scale_by: float = [0.2, 0.3, 0.6][size_class]
-	mesh.radius = scale_by
-	mesh.height = scale_by * 3.0
+	var mesh: Mesh = _creature_mesh(size_class, faction)
+	var lift := 0.0
+	if mesh == null:
+		var cap := CapsuleMesh.new()
+		cap.radius = scale_by
+		cap.height = scale_by * 3.0
+		mesh = cap
+		lift = scale_by * 1.5
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/outline.gdshader")
 	m.set_shader_parameter("tint", col)
@@ -297,18 +329,28 @@ func _make_silhouette(size_class: int, alpha: float, faction: int, tint = null) 
 	mi.material_override = m
 	mi.set_meta("faction", faction)
 	mi.set_meta("tint", tint)
+	mi.set_meta("lift", lift)
+	if lift == 0.0:
+		var k: float = [0.25, 0.45, 0.7][size_class]
+		mi.scale = Vector3.ONE * k
 	mi.top_level = true
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var tag := DevLabels.make("", col, scale_by * 2.2 + 0.3)
 	tag.name = "Tag"
+	if lift == 0.0:
+		tag.scale = Vector3.ONE / mi.scale.x           # the model is scaled; the label is not
+		tag.position.y = (scale_by * 2.2 + 0.3) / mi.scale.x
 	mi.add_child(tag)
 	add_child(mi)
 	return mi
 
 func _spawn_silhouette(entry: Dictionary, start: float, fade: float, origin: Vector3, radius: float, ghost_s: float = -1.0) -> void:
 	var mi := _make_silhouette(entry["size"], 1.0, entry.get("faction", SE.Faction.TRIBE), entry.get("color"))
-	mi.global_position = (entry["pos"] as Vector3) + Vector3.UP * (mi.mesh as CapsuleMesh).radius * 1.5
+	mi.global_position = (entry["pos"] as Vector3) + Vector3.UP * float(mi.get_meta("lift"))
+	var src_e = SensoryBus.entities.get(entry["id"])
+	if src_e is Node3D and is_instance_valid(src_e):
+		_face(mi, src_e)
 	(mi.get_node("Tag") as Label3D).text = _tag_text(SensoryBus.entities.get(entry["id"]), entry.get("faction", 0))
 	_silhouettes.append({"node": mi, "start": start, "fade": fade, "id": entry["id"], "origin": origin, "radius": radius, "ghost": ghost_s if ghost_s > 0.0 else T.ghost_fade})
 
@@ -368,7 +410,8 @@ func _follow(entry: Dictionary, mi: MeshInstance3D) -> void:
 	var pos: Vector3 = (e as Node3D).global_position
 	var origin: Vector3 = entry["origin"]
 	mi.visible = origin.distance_to(pos) <= float(entry["radius"]) 		and Propagation.has_los(origin, pos + Vector3.UP * 0.3)
-	mi.global_position = pos + Vector3.UP * (mi.mesh as CapsuleMesh).radius * 1.5
+	mi.global_position = pos + Vector3.UP * float(mi.get_meta("lift"))
+	_face(mi, e)
 	(mi.get_node("Tag") as Label3D).text = _tag_text(e, 0)
 
 ## Contact sense: a creature within 1.0 m is drawn live, body only.
@@ -384,7 +427,8 @@ func _update_contacts() -> void:
 		if not _contacts.has(id):
 			_contacts[id] = _make_silhouette(e.get("size_class"), 0.7, e.get("faction"), e.get("marker_color"))
 		var mi: MeshInstance3D = _contacts[id]
-		mi.global_position = e.global_position + Vector3.UP * (mi.mesh as CapsuleMesh).radius * 1.5
+		mi.global_position = e.global_position + Vector3.UP * float(mi.get_meta("lift"))
+		_face(mi, e)
 		_retint(mi)
 		(mi.get_node("Tag") as Label3D).text = "CONTACT: " + _tag_text(e, e.get("faction"))
 	for id in _contacts.keys():

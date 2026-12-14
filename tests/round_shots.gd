@@ -161,6 +161,28 @@ func _ready() -> void:
 			k += 1
 		get_tree().quit()
 		return
+	if OS.get_environment("MODE") == "creature":
+		NetSession.round_flag = true
+		NetSession.terrain_seed = 1
+		world = load("res://scenes/main.tscn").instantiate()
+		add_child(world)
+		await frames(60)
+		pl = get_tree().get_first_node_in_group("players")
+		var rend3: Node
+		for c in world.get_children():
+			if c.get_script() == load("res://scripts/perception_renderer.gd"):
+				rend3 = c
+		var fwd := -pl.global_transform.basis.z
+		var k3 := 0
+		for fac in [0, 1, 2]:
+			var sil: MeshInstance3D = rend3._make_silhouette(2 if fac == 2 else 1, 1.0, [0, 1, 2][fac])
+			sil.global_position = pl.global_position + fwd * 3.2 + pl.global_transform.basis.x * (k3 - 1) * 2.2 + Vector3.UP * float(sil.get_meta("lift"))
+			sil.rotation.y = pl.rotation.y + PI * 0.5
+			k3 += 1
+		await frames(10)
+		await snap("c_creatures.png")
+		get_tree().quit()
+		return
 	if OS.get_environment("MODE") == "hunter":
 		NetSession.round_flag = true
 		NetSession.terrain_seed = 1
