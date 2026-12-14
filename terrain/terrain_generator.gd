@@ -109,18 +109,29 @@ func generate(vol: TerrainVolume, seed: int, room_count: int = 7, game_mode: boo
 	if start_leaf:
 		_carve_niches(vol, rng)
 
+## Geology that reads as geology: big regions of one rock (a room's walls are mostly one material), stacked in layers with
+## sediment low, earth in the middle and harder rock high up, and only a little fine grain so the edges are not straight.
+## (It used to be plain 3D noise, which scattered four materials through every tunnel and looked random once coloured.)
 func _assign_materials(vol: TerrainVolume, seed: int, bias: float = 0.0) -> void:
-	var n := FastNoiseLite.new()
-	n.seed = seed
-	n.frequency = 0.06
+	var region := FastNoiseLite.new()
+	region.seed = seed
+	region.frequency = 0.018            # regions about 25 m across (a cell is 0.5 m)
+	var grain := FastNoiseLite.new()
+	grain.seed = seed + 7
+	grain.frequency = 0.05
+	var warp := FastNoiseLite.new()
+	warp.seed = seed + 13
+	warp.frequency = 0.03
 	for z in vol.nz + 1:
 		for y in vol.ny + 1:
 			for x in vol.nx + 1:
-				var v := n.get_noise_3dv(Vector3(x, y, z)) + bias
+				var h := float(y) * vol.voxel - TerrainCave.FLOOR + 1.6 * warp.get_noise_2d(x, z)    # height above the floor, layers slightly folded
+				var layer := clampf(h / 7.0, 0.0, 1.0)                     # 0 at floor level, 1 seven metres up
+				var v := 0.7 * region.get_noise_2d(x, z) + 0.12 * grain.get_noise_3d(x, y, z) + (layer - 0.25) * 0.5 + bias
 				var m := TerrainVolume.Mat.EARTH
-				if v > 0.25:
+				if v > 0.22:
 					m = TerrainVolume.Mat.HARD_ROCK
-				elif v > 0.0:
+				elif v > 0.08:
 					m = TerrainVolume.Mat.SOFT_ROCK
 				elif v < -0.3:
 					m = TerrainVolume.Mat.SEDIMENT

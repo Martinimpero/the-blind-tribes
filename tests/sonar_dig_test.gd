@@ -61,7 +61,7 @@ func _physics_process(delta: float) -> void:
 			# a raised tunnel: from inside the chamber, 1.0 m above the floor, straight into the rock
 			var a: Vector3 = cave._local(c + dir * (rr - 1.0) + Vector3(0, 1.4, 0))
 			var b: Vector3 = cave._local(c + dir * (rr + 6.0) + Vector3(0, 1.4, 0))
-			ts.request_dig("capsule", a, b, 0.7, 9)
+			ts.request_dig("capsule", a, b, 0.7, 100)      # enough power for any rock: the test is about sight points, not hardness
 			step = 1
 			t = 0.0
 		1:

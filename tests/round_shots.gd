@@ -75,6 +75,61 @@ func _ready() -> void:
 		await snap("k2_after_walk_and_wait.png")
 		get_tree().quit()
 		return
+	if OS.get_environment("MODE") == "geo":
+		NetSession.round_flag = true
+		NetSession.terrain_seed = int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 1
+		world = load("res://scenes/main.tscn").instantiate()
+		add_child(world)
+		await frames(60)
+		pl = get_tree().get_first_node_in_group("players")
+		var rend: Node
+		for c in world.get_children():
+			if c.get_script() == load("res://scripts/perception_renderer.gd"):
+				rend = c
+		rend._mat.set_shader_parameter("reveal_all", 1.0)
+		var cave = rend.cave
+		var y0: float = pl.global_position.y
+		var pools = cave.get("pools")
+		print("GEO pools ", 0 if pools == null else pools.size())
+		var n := 0
+		if pools != null and pools.size() > 0:
+			var pp: Vector3 = pools[0]["pos"]
+			var best := Vector3(pp.x, y0, pp.z)
+			var bd := 1000.0
+			for a in 16:                                  # an open spot about 2.5 m from the waterline, looking at the pool
+				var dir := Vector3(cos(a * TAU / 16.0), 0.0, sin(a * TAU / 16.0))
+				var cand: Vector3 = pp + dir * (float(pools[0]["r"]) + 2.5)
+				if cave.is_open(cave.world_to_cell(cand).x, cave.world_to_cell(cand).y):
+					var dd: float = absf(cand.x - pp.x)
+					if dd < bd:
+						bd = dd
+						best = Vector3(cand.x, y0, cand.z)
+			pl.global_position = best
+			pl.rotation.y = atan2(-(pp.x - best.x), -(pp.z - best.z))
+			pl._pitch = -0.45
+			rend._mat.set_shader_parameter("reveal_all", 0.0)       # the real view: only what a call shows
+			await frames(30)
+			SensoryBus.request_action(pl.entity_id, "call")
+			await frames(30)
+			await snap("g_pool.png")
+			pl._pitch = 0.0
+			rend._mat.set_shader_parameter("reveal_all", 1.0)
+		var cells: Array = []
+		for j in range(0, cave.GH, 14):
+			for i in range(0, cave.GW, 14):
+				if cave.is_open(i, j):
+					cells.append(cave.cell_center(Vector2i(i, j)))
+		var step: int = maxi(1, cells.size() / 5)
+		for k in range(0, cells.size(), step):
+			if n >= 5:
+				break
+			pl.global_position = Vector3(cells[k].x, y0, cells[k].z)
+			pl.rotation.y = float(k) * 0.9
+			await frames(30)
+			await snap("g_spot%d.png" % n)
+			n += 1
+		get_tree().quit()
+		return
 	# 2. a round: hiding, hunt, hunter's view, caught, result
 	NetSession.round_flag = true
 	NetSession.terrain_seed = 1
