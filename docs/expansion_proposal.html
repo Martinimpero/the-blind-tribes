@@ -74,7 +74,7 @@ td.c { text-align:center; white-space:nowrap; }
 <tr><td>Voices</td><td>Calls, distress, screech, hunter roar</td><td>Synthesised: calls, distress; <b>screech and stomp added now</b> (also synthesised).</td></tr>
 <tr><td>Hunter</td><td>Heavy steps, stomp wind-up and impact, roar, strike</td><td>Heavy steps, plant thud, strike thud, <b>stomp</b>; roar missing.</td></tr>
 <tr><td>Environment</td><td>Drip, stream, echo, creaking ruins, falling stones, tunnel vs cavern reverb</td><td>Drip, stream, lap, cricket exist; reverb per space, creaking and falling stones are not built.</td></tr>
-<tr><td>Sensory feedback</td><td>Pulse out and return, material return, overload ringing</td><td>Click and call exist; <b>overload ringing</b> added now; material return is part of milestone 2.</td></tr>
+<tr><td>Sensory feedback</td><td>Pulse out and return, material return, overload ringing</td><td>Quiet and loud sonar exist; <b>overload ringing</b> added now; material return is part of milestone 2.</td></tr>
 </table>
 <p>Principles: sounds are told apart by <b>texture, envelope and rhythm</b> as well as pitch and level; vertical and directional placement is already kept (a ceiling sound is drawn on the ceiling and played from the correct direction). <b>Real recordings</b> would need files, a licence and a download that you have to agree to; the current placeholders are generated in code.</p>
 
@@ -116,8 +116,8 @@ td.c { text-align:center; white-space:nowrap; }
 </table>
 <h2>9. Controls revision (after first feedback)</h2>
 <table><tr><th>Change</th><th>Detail</th></tr>
-<tr><td>Sonar on the mouse</td><td>Left click: short, <b>silent</b> sonar (nobody hears it). Right click: long, <b>loud</b> sonar (reveals 34 m, audible to 48 m). Q and E remain as alternates.</td></tr>
-<tr><td>Numbered bar</td><td>1 = dig (hold, no cooldown, both roles). Hider: 2 screech, 3 false call, 4 burrow. Hunter: 2 strike, 3 stomp, 4 roar, 5 listen, 6 trail. (Earlier sections of this document name the keys R, V, B, T; those are superseded by this table.)</td></tr>
+<tr><td>Sonar and digging</td><td>Left click: <b>loud</b> sonar (reveals 34 m, audible to 48 m, 6 s recharge), so seeing is a risk. Key 1: <b>quiet</b> sonar (reveals 13 m, nobody hears it, 8 s recharge). Right click (hold): dig, no cooldown. Q and E are no longer used.</td></tr>
+<tr><td>Numbered bar</td><td>1 = quiet sonar (both roles). Hider: 2 screech, 3 false call, 4 burrow. Hunter: 2 strike, 3 stomp, 4 roar, 5 listen, 6 trail. (Earlier sections of this document name the keys R, V, B, T; those are superseded by this table.)</td></tr>
 <tr><td>Map memory</td><td>Scanned places stay drawn faintly for good (floor raised from 7% to 20% brightness; starts at 50%) and keep a thin floor grid with height lines, so the cave's shape stays in the player's mind. A place is only redrawn when scanned again, so later changes stay unknown.</td></tr>
 <tr><td>Status</td><td>Regression 52 / 52 PASS. Not played by a human: feel of the new keys, and the 34 m / 48 m ranges, are untested guesses.</td></tr>
 </table>
