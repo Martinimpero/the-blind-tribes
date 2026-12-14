@@ -45,7 +45,7 @@ uniform vec3 mat_col[5];
 // Each material answers a pulse in its own way: earth absorbs (dimmer), sediment is granular (broken, dotted lines), soft rock is
 // plain, hard rock reflects (brighter, longer), masonry has courses (banded). Water is cyan with ripples.
 const float MAT_GAIN[5] = float[5](0.8, 0.9, 1.0, 1.3, 1.1);
-uniform vec3 water_col : source_color = vec3(0.25, 0.85, 1.0);
+uniform vec3 water_col : source_color = vec3(0.2, 0.5, 1.0);
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);

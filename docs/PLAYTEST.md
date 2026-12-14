@@ -55,7 +55,7 @@ The host's PC must accept UDP port 24680 (allow it in the Windows firewall promp
 - Hunter climbing and gliding have their own deep, heavy sounds, different from walking.
 - The host can switch on an optional lobby rule: a hider who stays completely still for 30 s calls out by itself (like a tribe call, repeating every 5 s while still). It is off by default.
 - A sonar pulse tells **you** about the walls. It does not show creatures, to anybody. But it makes noise. **Exception, the sonar clash:** if you and another player click within 2 seconds of each other, close enough and with a clear line between you, you each see the other for a moment.
-- Outline colours show what the rock is made of: orange earth, yellow sediment, green soft rock, blue hard rock (cannot be dug), magenta masonry. White rings are sounds.
+- Outline colours show what the rock is made of: brown earth, yellow sediment, grey rock (duller: soft, can be dug; brighter: hard, cannot be dug), purple ancient masonry (cannot be dug), blue water. White rings are sounds.
 
 ## What we want to learn
 

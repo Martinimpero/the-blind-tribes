@@ -52,7 +52,7 @@ var _role := Label.new()
 var _warn := Label.new()
 var _ability := Label.new()
 var _bar := AbilityBar.new()
-const ICONS := {"screech": "screech", "stomp": "stomp", "decoy": "decoy", "burst": "burst", "roar": "roar", "listen": "listen", "trail": "trail", "charge": "charge"}
+const ICONS := {"screech": "screech", "stomp": "stomp", "decoy": "decoy", "burst": "burst", "roar": "roar", "listen": "listen", "trail": "trail", "charge": "charge", "hush": "hush"}
 var _vignette := ColorRect.new()      # red edges while wounded
 var _was_dead := false
 var _sting: AudioStreamPlayer
@@ -523,6 +523,8 @@ func _process(_delta: float) -> void:
 			_ability.text = "SENSES OVERWHELMED"
 		elif me.listening_left > 0.0:
 			_ability.text = "LISTENING TO THE GROUND"
+		elif me._hush_left > 0.0:
+			_ability.text = "HUSHED: keep still"
 	if me != null:
 		if me.role == "hunter":
 			_role.text = "You are the HUNTER      two hits catch a hider      left mouse: loud sonar      right mouse: dig"

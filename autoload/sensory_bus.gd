@@ -25,10 +25,10 @@ const STOMP_RANGE := 14.0
 const STAGGER_S := 1.2                # hiders hit by the stomp move at a fraction of their speed and make a noise
 
 ## The other countermeasures (PROVISIONAL): action -> {role, cooldown, label}. Slot order = key order (R, V, B, T).
-const ROLE_ABILITIES := {"hider": ["screech", "decoy", "burst"], "hunter": ["stomp", "roar", "listen", "trail", "charge"]}
-const ABILITY_KEYS := {"hider": ["2", "3", "4"], "hunter": ["3", "4", "5", "6", "7"]}   # the numbered bar: 1 is the quiet sonar, the hunter's 2 is the strike
-const COOLDOWNS := {"screech": 25.0, "stomp": 14.0, "decoy": 10.0, "burst": 30.0, "roar": 18.0, "listen": 10.0, "trail": 20.0, "charge": 22.0}
-const ABILITY_LABELS := {"screech": "SCREECH", "stomp": "STOMP", "decoy": "FALSE CALL", "burst": "BURROW", "roar": "ROAR", "listen": "LISTEN", "trail": "TRAIL", "charge": "PURSUIT DIG"}
+const ROLE_ABILITIES := {"hider": ["screech", "decoy", "burst", "hush"], "hunter": ["stomp", "roar", "listen", "trail", "charge"]}
+const ABILITY_KEYS := {"hider": ["2", "3", "4", "5"], "hunter": ["3", "4", "5", "6", "7"]}   # the numbered bar: 1 is the quiet sonar, the hunter's 2 is the strike
+const COOLDOWNS := {"screech": 25.0, "stomp": 14.0, "decoy": 10.0, "burst": 30.0, "roar": 18.0, "listen": 10.0, "trail": 20.0, "charge": 22.0, "hush": 20.0}
+const ABILITY_LABELS := {"screech": "SCREECH", "stomp": "STOMP", "decoy": "FALSE CALL", "burst": "BURROW", "roar": "ROAR", "listen": "LISTEN", "trail": "TRAIL", "charge": "PURSUIT DIG", "hush": "HUSH"}
 ## Pursuit dig (PROVISIONAL): the hunter's way through a hider's narrow tunnel. For RAMPAGE_S its claws break through several
 ## times faster than a hider digs and the tunnel it opens is wide enough for its body; it stays rooted while it digs, plants with
 ## a tell when it starts, and every bite is much louder. 22 s before the next.
@@ -43,6 +43,12 @@ const COLLAPSE_MAX := 3
 const COLLAPSE_SPACING := 3.5
 const COLLAPSE_MAX_AGE := 90.0
 const COLLAPSE_RADIUS := 0.85
+## Hush (PROVISIONAL): a hider who keeps absolutely still makes a fifth of the noise for HUSH_S (steps, breath, scrabbling: the
+## hunter's ears and the ground sense both). It ends the moment the hider moves or digs, cannot be started while moving, and
+## does nothing about sonar, calls or the screech: it is a way to disappear while the hunter is passing, not to travel.
+const HUSH_S := 7.0
+const HUSH_MULT := 0.2
+const HUSH_MOVE_M := 0.5
 const DECOY_RANGE := 14.0             # a false call lands up to this far ahead of the hider, at the first wall
 const BURST_S := 5.0                  # emergency burrow: digs much faster for this long (and is loud)
 const ROAR_RANGE := 10.0              # hiders this close blurt out a call
@@ -54,6 +60,7 @@ const TRAIL_JITTER := 1.5             # traces are old: they are shown slightly 
 
 signal trail_shown(points)            # on the hunter's machine: [{pos, age}]
 
+var _hush := {}                       # host: hider id -> {until, anchor}
 var uses := {}                        # host: entity id -> number of countermeasures used this round
 var _trail: Array = []                # host: {pos, t} of every dig bite a hider made
 
@@ -69,6 +76,7 @@ func reset() -> void:
 	_next_entity_id = 10
 	_ready_at.clear()
 	_trail.clear()
+	_hush.clear()
 	uses.clear()
 	_predicted.clear()
 
@@ -109,6 +117,7 @@ func emit_preset(preset: String, origin: Vector3, source_id: int, radius_mult: f
 	var T := Tuning.get_default() as Tuning
 	var p: Array = SE.PRESETS[preset]
 	var r: Vector2 = T.radii[preset]
+	radius_mult *= _hush_factor(preset, origin, source_id)
 	var ev = SE.new()
 	ev.type = p[0]
 	ev.faction = p[1]
@@ -290,6 +299,15 @@ func _host_action(entity_id: int, action: String) -> void:
 			_ready_at[key] = t + (0.7 if action == "dig_fail" else 0.25)
 			var loud := RAMPAGE_LOUD if float(ent.get("_rampage_left")) > 0.0 else 1.0
 			emit_preset("player_" + action, ent.global_position, entity_id, loud)
+		"hush":
+			if _is_hunter(ent) or ent.get("dead") == true:
+				return
+			if _hush.has(entity_id) or float(ent.get("velocity").length() if ent.get("velocity") != null else 0.0) > 0.4 or float(ent.get("_dig_acc")) > 0.0:
+				return                # not while moving or digging
+			_ready_at[key] = t + float(COOLDOWNS["hush"])
+			_count_use(entity_id)
+			_hush[entity_id] = {"until": t + HUSH_S, "anchor": ent.global_position}
+			apply_effect_to(ent, "hush", HUSH_S)
 		"charge":
 			if not _is_hunter(ent):
 				return
@@ -299,6 +317,23 @@ func _host_action(entity_id: int, action: String) -> void:
 			apply_effect_to(ent, "rampage", RAMPAGE_S)
 
 ## Host: where a false call lands: along the hider's facing, up to DECOY_RANGE, stopping short of the first wall.
+## Host: 1.0, or HUSH_MULT for the quiet sounds of a hushed hider. Moving, digging or running out the clock ends the hush.
+func _hush_factor(preset: String, origin: Vector3, source_id: int) -> float:
+	if not _hush.has(source_id):
+		return 1.0
+	var h: Dictionary = _hush[source_id]
+	var ent: Node3D = entities.get(source_id)
+	var ended: bool = now() > float(h["until"]) or preset.begins_with("player_dig") or preset == "hider_burst" \
+		or origin.distance_to(h["anchor"]) > HUSH_MOVE_M or (ent != null and is_instance_valid(ent) and ent.global_position.distance_to(h["anchor"]) > HUSH_MOVE_M)
+	if ended:
+		_hush.erase(source_id)
+		if ent != null and is_instance_valid(ent):
+			apply_effect_to(ent, "hush", 0.0)
+		return 1.0
+	if preset.begins_with("player_") or preset == "carry_drag" or preset == "prey_scrabble":
+		return HUSH_MULT
+	return 1.0
+
 func _count_use(eid: int) -> void:
 	uses[eid] = int(uses.get(eid, 0)) + 1
 

@@ -12,7 +12,7 @@ SENSES
 Left mouse  loud sonar: shows far more, but everyone within earshot hears it. Seeing is a risk.
 Key 1  quiet sonar: a short-range sonar that nobody hears. It takes a while to recharge.
 What you have scanned stays drawn faintly, so you build a picture of the cave. It is not updated until you scan that place again, so a tunnel somebody dug or sealed after you left still looks as you remember it.
-White rings are sounds (a direction hint, not the source). Coloured outlines are rock: orange earth, yellow sediment, green soft rock, blue hard rock, magenta masonry, cyan water.
+White rings are sounds (a direction hint, not the source). Coloured outlines are rock: brown earth, yellow sediment, grey rock (a duller grey you can dig, a brighter grey you cannot), purple ancient masonry (cannot be dug), blue water.
 If two players click close together, each sees the other for a moment.
 
 MOVING
@@ -26,6 +26,7 @@ HIDER MOVES
 2  screech: a hunter who hears it is blinded and deafened for a few seconds. Loud, and it points to you.
 3  false call: a call that lands ahead of you, to lead the hunter away.
 4  emergency burrow: dig much faster for a few seconds. Very loud.
+5  hush: stay perfectly still and make a fifth of the noise for a few seconds. Moving or digging ends it.
 
 HUNTER MOVES
 2  strike (short wind-up; two hits catch a hider).   3  stomp: shakes hiders off walls and ceilings and makes them stumble.

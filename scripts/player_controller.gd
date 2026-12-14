@@ -64,6 +64,7 @@ const HUNTER_DIG_RADIUS := 0.95
 const HUNTER_BITE_SECONDS := 1.8    # per bite in earth, the hunter's own digging (a hider: DIG_SECONDS)
 const RAMPAGE_BITE_SECONDS := 0.25  # per bite in earth during the pursuit dig (loud)
 var _rampage_left: float = 0.0
+var _hush_left: float = 0.0       # a hider keeping still: makes far less noise (shown on the HUD; the host applies the rule)
 const DIG_POWER := 2            # claws: earth, sediment, soft rock. Hard rock needs a stronger tool.
 const DIG_SECONDS := 0.6        # per bite in earth; times the material hardness (about 0.8 m of tunnel per second in earth, half that in soft rock)
 var dig_hint: String = ""       # for the HUD: what F would do right now
@@ -413,6 +414,9 @@ func _physics_process(delta: float) -> void:
 	listening_left = maxf(listening_left - delta, 0.0)
 	_burst_left = maxf(_burst_left - delta, 0.0)
 	_rampage_left = maxf(_rampage_left - delta, 0.0)
+	_hush_left = maxf(_hush_left - delta, 0.0)
+	if _hush_left > 0.0 and (velocity.length() > 0.5 or _dig_acc > 0.0):
+		_hush_left = 0.0
 	for i in _cds.size():
 		_cds[i] = maxf(float(_cds[i]) - delta, 0.0)
 	_dodge_cd = maxf(_dodge_cd - delta, 0.0)
@@ -855,6 +859,8 @@ func apply_effect(kind: String, secs: float) -> void:
 			_burst_left = secs
 		"rampage":
 			_rampage_left = secs
+		"hush":
+			_hush_left = secs
 		"listen":
 			listening_left = secs
 			velocity.x = 0.0

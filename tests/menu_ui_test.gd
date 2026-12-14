@@ -29,7 +29,7 @@ func _ready() -> void:
 	how.pressed.emit()
 	await get_tree().process_frame
 	ok(menu._help_box.visible and not menu._main_box.visible, "it opens the help page")
-	ok(UiText.HELP.contains("screech") and UiText.HELP.contains("stomp") and UiText.HELP.contains("trail") and UiText.HELP.contains("cyan water"), "the help lists the moves and the colours")
+	ok(UiText.HELP.contains("screech") and UiText.HELP.contains("stomp") and UiText.HELP.contains("trail") and UiText.HELP.contains("blue water"), "the help lists the moves and the colours")
 	var back := _find_button(menu._help_box, "Back")
 	back.pressed.emit()
 	ok(menu._main_box.visible and not menu._help_box.visible, "Back returns to the main page")

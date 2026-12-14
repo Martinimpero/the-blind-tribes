@@ -43,6 +43,9 @@ func _icon(kind: String, c: Vector2, r: float, col: Color) -> void:
 			for k in 3:
 				var x := (k - 1) * r * 0.55
 				draw_line(c + Vector2(x - 3, -r), c + Vector2(x + 3, r), col, 2.5)
+		"hush":      # a closed ring with a crossed-out arc: silence
+			draw_arc(c, r * 0.8, 0.0, TAU, 20, col, 2.0)
+			draw_line(c + Vector2(-r * 0.6, -r * 0.6), c + Vector2(r * 0.6, r * 0.6), col, 2.5)
 		"charge":    # wide claws with motion lines behind: breaking through
 			for k in 3:
 				var x := (k - 1) * r * 0.7

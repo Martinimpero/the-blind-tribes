@@ -96,11 +96,11 @@ func setup(p_camera: Camera3D, p_cave: Node3D, p_player: Node3D) -> void:
 
 ## Colour of an outline by what the surface is made of. Sound rings stay white, so they cannot be mistaken for the map.
 const MAT_COLOURS := [
-	Color(1.0, 0.55, 0.2),    # earth: orange
-	Color(0.95, 0.88, 0.3),   # sediment: yellow
-	Color(0.35, 0.9, 0.45),   # soft rock: green
-	Color(0.35, 0.55, 1.0),   # hard rock: blue
-	Color(0.9, 0.35, 0.85),   # masonry: magenta
+	Color(0.78, 0.46, 0.2),   # earth: brown
+	Color(0.97, 0.86, 0.28),  # sediment: yellow
+	Color(0.58, 0.6, 0.62),   # soft rock: grey
+	Color(0.82, 0.86, 0.95),  # hard rock: a brighter, cooler grey
+	Color(0.62, 0.32, 0.95),  # masonry: purple
 ]
 
 func _setup_material_colours() -> void:
