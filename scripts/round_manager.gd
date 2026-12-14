@@ -50,6 +50,9 @@ var _sync_acc := 0.0
 var _top := Label.new()
 var _role := Label.new()
 var _warn := Label.new()
+var _coach := Label.new()             # first-rounds coaching: one short tip at a time, only until the abilities are known
+var _coach_t: float = 0.0
+var _round_counted: int = -1
 var _ability := Label.new()
 var _bar := AbilityBar.new()
 const ICONS := {"screech": "screech", "stomp": "stomp", "decoy": "decoy", "burst": "burst", "roar": "roar", "listen": "listen", "trail": "trail", "charge": "charge", "hush": "hush"}
@@ -141,6 +144,14 @@ func _ready() -> void:
 	_warn.offset_top = -90
 	_warn.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_role.text = "You are a HIDER"
+	_coach.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_coach.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_coach.offset_top = 52
+	_coach.add_theme_font_size_override("font_size", 17)
+	_coach.add_theme_color_override("font_color", Color(0.85, 0.95, 1.0))
+	_coach.add_theme_stylebox_override("normal", UiTheme.hud_box(Color(0.45, 0.7, 1.0)))
+	_coach.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_coach)
 
 ## Unattended smoke run: log the round's progress, then leave when it has ended.
 func _smoke_watch() -> void:
@@ -587,5 +598,15 @@ func _process(_delta: float) -> void:
 				_role.text += "      WOUNDED: one more hit catches you"
 		if me.role == "hunter" and state == S.HIDING:
 			_top.text = "HIDING PERIOD  %d s      you are held back and cannot hear: the hunt starts soon" % secs
-	for l in [_top, _role, _warn, _ability]:
+	# first rounds: one tip at a time, advancing with the round's own clock; the third round introduces the last abilities, then it stops
+	_coach.text = ""
+	if me != null and not me.dead and state != S.ENDED and not me.held:
+		_coach_t += _delta
+		_coach.text = UiText.coach_tip(me.role, NetSession.rounds_played, _coach_t if state != S.HIDING else 0.0, state == S.HIDING)
+	else:
+		_coach_t = 0.0
+	if state == S.ENDED and _round_counted != NetSession.round_no:
+		_round_counted = NetSession.round_no
+		NetSession.note_round_played()
+	for l in [_top, _role, _warn, _ability, _coach]:
 		l.visible = l.text != ""

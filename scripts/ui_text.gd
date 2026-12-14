@@ -34,3 +34,30 @@ HUNTER MOVES
 7  pursuit dig: for a few seconds the claws break through earth and soft rock quickly and open a tunnel wide enough for the hunter. Loud, and the hunter stays put while digging.
 
 Esc: menu.   F4: audio sliders."""
+
+## COACH TIPS: the first rounds introduce the controls a few at a time instead of all at once. `rounds` is how many rounds this
+## machine has finished; `t` the seconds into the hunt (0 while the hiding period runs); returns "" once everything has been
+## introduced (after COACH_ROUNDS rounds). Round 1 has the basics, round 2 the second tier of abilities, round 3 the last.
+const COACH_ROUNDS := 3
+const COACH_STEP_S := 22.0
+const COACH := {
+	"hider": [
+		["FIRST ROUND  Move quietly. Everything you do is heard.", "Left mouse: loud sonar lights the walls, and everyone nearby hears it.", "Right mouse digs a hole to hide in: it is loud while you dig.", "Cling to a wall or ceiling: press Space twice in the air.", "Press 2 if the hunter is close: a SCREECH deafens it for a while."],
+		["Press 3: a FALSE CALL plants a fake sound ahead of you, for the hunter to follow.", "Press 4: BURROW digs a quick escape, but loudly."],
+		["Press 5: HUSH when the hunter is passing. Stand still and you become almost silent."],
+	],
+	"hunter": [
+		["FIRST ROUND  You hear the cave. Follow footsteps, digging and calls.", "Left mouse: loud sonar. It shows a lot, and everyone hears it.", "Right mouse digs. Press 2 or click to strike: two hits catch a hider.", "Listen for the rhythm of digging: that is somebody burrowing."],
+		["Press 3: STOMP shakes the ground and collapses fresh hider tunnels nearby.", "Press 4: ROAR scares hiders into moving, and they make noise when they do."],
+		["Press 5: LISTEN to the ground. 6: TRAIL shows where hiders walked. 7: PURSUIT DIG tears through a hider's narrow tunnel."],
+	],
+}
+
+static func coach_tip(role: String, rounds: int, t: float, hiding: bool) -> String:
+	if rounds >= COACH_ROUNDS or not COACH.has(role):
+		return ""
+	var tier: Array = COACH[role][clampi(rounds, 0, COACH[role].size() - 1)]
+	var i := 0 if hiding else mini(int(t / COACH_STEP_S), tier.size())
+	if i >= tier.size():
+		return ""                  # all of this round's tips have been shown
+	return tier[i]

@@ -48,6 +48,7 @@ var _last_hunter := 0
 var _picked_round := 0
 var round_no: int = 1                  # which round of the match this is; the hunter rotates through the players
 var names := {}                        # player slot -> chosen name ("" or missing: "Player N")
+var rounds_played: int = 0            # rounds this machine has played to the end (kept in user://profile.cfg): drives the coach tips
 var my_name: String = ""               # this machine's chosen name, kept in user://profile.cfg
 var scores := {}                       # player slot -> points over the match (PROVISIONAL scoring, see round_manager.gd)
 var in_game: bool = false              # the world scene is running
@@ -59,6 +60,7 @@ func _ready() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://profile.cfg") == OK:
 		my_name = String(cfg.get_value("player", "name", ""))
+		rounds_played = int(cfg.get_value("player", "rounds", 0))
 	multiplayer.connected_to_server.connect(func() -> void:
 		connected = true
 		if my_name != "":
@@ -186,6 +188,14 @@ func has_guest() -> bool:
 func name_of(slot: int) -> String:
 	var n := String(names.get(slot, ""))
 	return n if n != "" else "Player %d" % slot
+
+## One more round finished on this machine.
+func note_round_played() -> void:
+	rounds_played += 1
+	var cfg := ConfigFile.new()
+	cfg.load("user://profile.cfg")
+	cfg.set_value("player", "rounds", rounds_played)
+	cfg.save("user://profile.cfg")
 
 ## Choose this machine's name (kept for next time; the host tells everybody).
 func set_my_name(n: String) -> void:
