@@ -46,6 +46,7 @@ static func stream_for(ev) -> AudioStreamWAV:
 		SE.Type.SCREECH: key = "screech"
 		SE.Type.STOMP: key = "stomp"
 		SE.Type.LAND: key = "land"
+		SE.Type.SLIP: key = "slip"
 		SE.Type.DIG: key = ["dig_earth", "dig_sediment", "dig_rock", "dig_fail", "burst"][clampi(ev.variant, 0, 4)]
 		SE.Type.AMBIENT:
 			match ev.signature:
@@ -101,7 +102,7 @@ static func playback_for(ev) -> Dictionary:
 const ALL_KEYS := ["tribe_step", "prey_step", "predator_step", "drag", "breath", "prey_breath", "predator_breath", "prey_feed",
 	"prey_scrabble", "prey_chirp", "click", "call", "here", "danger", "distress", "revive", "whoosh", "whoosh_short",
 	"dig_earth", "dig_sediment", "dig_rock", "dig_fail", "cling", "glide", "predator_sniff", "predator_plant",
-	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble", "stone_clack", "burrow", "burrow_surge", "screech", "stomp", "land", "decoy", "burst", "roar", "capture"]
+	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble", "stone_clack", "burrow", "burrow_surge", "screech", "stomp", "land", "slip", "decoy", "burst", "roar", "capture"]
 const REAL_FILES := ["stone01.ogg", "mud02.ogg", "leaves01.ogg", "leaves02.ogg", "gravel.ogg", "crickets_1.mp3",
 	"bfh1_rock_falling_04.ogg", "bfh1_rock_falling_05.ogg", "bfh1_rock_falling_06.ogg", "bfh1_rock_falling_07.ogg",
 	"bfh1_rock_falling_08.ogg", "bfh1_rock_hit_01.ogg", "bfh1_rock_breaking_01.ogg", "bfh1_rock_breaking_03.ogg",
@@ -421,6 +422,14 @@ static func _build(key: String) -> AudioStreamWAV:
 			var a := _thump(0.35, 95.0, 42.0, 11.0)
 			_add(a, _burst(0.25, 300.0, 2600.0, 14.0, 0.004), 0.55, 0.02)
 			return _out(a, 0.85, 2400.0)
+		"slip":
+			# losing grip: claws skittering down stone, three scrabbles that speed up and a last scrape
+			var a := _burst(0.5, 700.0, 4200.0, 12.0, 0.003)
+			_add(a, _burst(0.07, 1500.0, 6500.0, 60.0, 0.001), 0.8, 0.0)
+			_add(a, _burst(0.06, 1500.0, 6500.0, 60.0, 0.001), 0.7, 0.1)
+			_add(a, _burst(0.05, 1500.0, 6500.0, 60.0, 0.001), 0.6, 0.17)
+			_add(a, _burst(0.22, 400.0, 2400.0, 9.0, 0.01), 0.55, 0.22)
+			return _out(a, 0.6, 5000.0)
 		"capture":
 			# being caught: a heavy blow and a falling tone that hangs for a moment
 			var ph := [0.0]

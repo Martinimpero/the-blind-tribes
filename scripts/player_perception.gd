@@ -25,6 +25,7 @@ var _flash_ring: AudioStreamPlayer
 
 func _ready() -> void:
 	_ensure_occluded_bus()
+	_ensure_space_reverb()
 	SensoryBus.event_received.connect(_on_event)
 	SensoryBus.trail_shown.connect(_on_trail)
 	var layer := CanvasLayer.new()
@@ -38,9 +39,10 @@ func _ready() -> void:
 
 ## Sensory overload: the screen goes white (it holds, then fades with the last part of the effect), a ringing shriek replaces
 ## everything else, and nothing else is heard or shown until it passes.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if player == null:
 		return
+	_update_space(delta)
 	var left: float = player.overload_left
 	if left > 0.0:
 		if _flash_total <= 0.0 or left > _flash_total:
@@ -81,6 +83,70 @@ func _ensure_occluded_bus() -> void:
 	var lp := AudioEffectLowPassFilter.new()
 	lp.cutoff_hz = T.occluded_lowpass_hz
 	AudioServer.add_bus_effect(idx, lp)
+
+## The sound of the space you are in: one reverb on the master bus whose size follows how open the place around the local player
+## is (a tight tunnel gives a short, dry tail; a big chamber a long, wide one). It only colours what you hear; nothing in the
+## rules depends on it, and it is not part of the sensing maths.
+const SPACE_RAYS := 10
+const SPACE_MAX_M := 24.0
+var _space_idx := -1
+var _space_t := 0.0
+var _space_openness := 0.3          # 0 tight .. 1 huge, smoothed
+
+func _ensure_space_reverb() -> void:
+	var idx := 0                        # the master bus, so every sound (also the occluded ones) shares the room
+	for i in AudioServer.get_bus_effect_count(idx):
+		if AudioServer.get_bus_effect(idx, i) is AudioEffectReverb:
+			_space_idx = i
+			return
+	var rv := AudioEffectReverb.new()
+	rv.room_size = 0.3
+	rv.damping = 0.55
+	rv.wet = 0.1
+	rv.dry = 1.0
+	AudioServer.add_bus_effect(idx, rv)
+	_space_idx = AudioServer.get_bus_effect_count(idx) - 1
+
+## Mean free distance around the head (horizontal fan plus up), 0..1 of SPACE_MAX_M.
+func measure_openness() -> float:
+	if player == null or not player.is_inside_tree():
+		return _space_openness
+	var space := player.get_world_3d().direct_space_state
+	var o: Vector3 = player.get_ear_position()
+	var total := 0.0
+	var n := 0
+	for i in SPACE_RAYS:
+		var a := TAU * float(i) / float(SPACE_RAYS)
+		var d := Vector3(cos(a), 0.0, sin(a))
+		if i % 2 == 1:
+			d = (d + Vector3.UP * 0.5).normalized()
+		var q := PhysicsRayQueryParameters3D.create(o, o + d * SPACE_MAX_M, 1)
+		var hit := space.intersect_ray(q)
+		total += SPACE_MAX_M if hit.is_empty() else o.distance_to(hit["position"])
+		n += 1
+	var up := PhysicsRayQueryParameters3D.create(o, o + Vector3.UP * SPACE_MAX_M, 1)
+	var uh := space.intersect_ray(up)
+	total += SPACE_MAX_M if uh.is_empty() else o.distance_to(uh["position"])
+	n += 1
+	return clampf(total / float(n) / SPACE_MAX_M, 0.0, 1.0)
+
+func reverb_for(openness: float) -> Dictionary:
+	var o := clampf(openness, 0.0, 1.0)
+	return {"room_size": lerpf(0.2, 0.9, o), "wet": lerpf(0.06, 0.28, o), "damping": lerpf(0.65, 0.4, o)}
+
+func _update_space(delta: float) -> void:
+	if _space_idx < 0 or not player.is_local:
+		return
+	_space_t -= delta
+	if _space_t <= 0.0:
+		_space_t = 0.4
+		_space_openness = lerpf(_space_openness, measure_openness(), 0.45)
+		var fx := AudioServer.get_bus_effect(0, _space_idx) as AudioEffectReverb
+		if fx != null:
+			var r := reverb_for(_space_openness)
+			fx.room_size = r["room_size"]
+			fx.wet = r["wet"]
+			fx.damping = r["damping"]
 
 ## Sonar clash: if my pulse and somebody else's go off within CLASH_WINDOW_S of each other, each inside the other's reach and
 ## with a clear line between, we see each other for CLASH_SHOW_S (a marker that follows the other while the line stays clear).

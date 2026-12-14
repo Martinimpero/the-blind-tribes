@@ -355,6 +355,7 @@ func _stomp_impact(hunter_id: int) -> void:
 			continue
 		if p.get("clinging") == true or p.get("net_clinging") == true:
 			apply_effect_to(p, "drop", STAGGER_S)
+			emit_preset("player_slip", p.global_position, eid)      # the grip goes: claws scrabbling on the stone
 		else:
 			apply_effect_to(p, "stagger", STAGGER_S)
 		emit_preset("player_run", p.global_position, eid)       # the involuntary scramble
