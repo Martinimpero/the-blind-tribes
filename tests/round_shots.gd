@@ -83,6 +83,9 @@ func _ready() -> void:
 		await frames(60)
 		pl = get_tree().get_first_node_in_group("players")
 		var rend: Node
+		var DevL = load("res://scripts/dev_labels.gd")
+		if DevL.on:
+			DevL.toggle(get_tree())                   # the real view: no developer labels
 		for c in world.get_children():
 			if c.get_script() == load("res://scripts/perception_renderer.gd"):
 				rend = c

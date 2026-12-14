@@ -49,6 +49,8 @@ var _top := Label.new()
 var _role := Label.new()
 var _warn := Label.new()
 var _ability := Label.new()
+var _bar := AbilityBar.new()
+const ICONS := {"screech": "screech", "stomp": "stomp", "decoy": "decoy", "burst": "burst", "roar": "roar", "listen": "listen", "trail": "trail"}
 var _vignette := ColorRect.new()      # red edges while wounded
 var _was_dead := false
 var _sting: AudioStreamPlayer
@@ -92,11 +94,14 @@ func _ready() -> void:
 	_sting = AudioStreamPlayer.new()
 	_sting.stream = SoundBank.get_stream("capture")
 	add_child(_sting)
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bar)
 	_ability.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_ability.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_ability.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_ability.offset_right = -16
-	_ability.offset_top = -110
+	_ability.offset_bottom = -136
+	_ability.offset_top = -165
 	_ability.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_warn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_warn.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -415,6 +420,16 @@ func _process(_delta: float) -> void:
 		_sting.play()                              # caught: a heavy sting
 	_was_dead = me != null and me.dead
 	_ability.text = ""
+	var cards: Array = []
+	if me != null and not me.dead and state != S.ENDED and not me.held:
+		cards.append({"key": "1", "name": "DIG", "icon": "dig", "cd": 0.0, "max": 1.0})
+		var klist: Array = SensoryBus.ABILITY_KEYS["hunter" if me.role == "hunter" else "hider"]
+		if me.role == "hunter":
+			cards.append({"key": "2", "name": "STRIKE", "icon": "strike", "cd": me._melee_cd, "max": 1.4})
+		for i in me.abilities().size():
+			var act: String = me.abilities()[i]
+			cards.append({"key": klist[i], "name": SensoryBus.ABILITY_LABELS[act], "icon": ICONS[act], "cd": me.cooldown_of(i), "max": SensoryBus.COOLDOWNS[act]})
+	_bar.set_slots(cards, me != null and (me.overload_left > 0.0 or me.listening_left > 0.0))
 	if me != null and not me.dead and state != S.ENDED and not me.held:
 		var lines: Array[String] = ["1   DIG   hold"]
 		var list: Array = me.abilities()
@@ -424,7 +439,7 @@ func _process(_delta: float) -> void:
 		for i in list.size():
 			var cd: float = me.cooldown_of(i)
 			lines.append("%s   %s   %s" % [keys[i], SensoryBus.ABILITY_LABELS[list[i]], "ready" if cd <= 0.0 else "%d s" % int(ceil(cd))])
-		_ability.text = "\n".join(lines)
+		_ability.text = ""
 		if me.overload_left > 0.0:
 			_ability.text = "SENSES OVERWHELMED"
 		elif me.listening_left > 0.0:
