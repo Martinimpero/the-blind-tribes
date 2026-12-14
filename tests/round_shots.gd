@@ -36,6 +36,8 @@ func _ready() -> void:
 		NetSession.round_flag = true
 		NetSession.from_menu = true
 		NetSession.host_game()
+		if OS.get_environment("SEED") != "":
+			NetSession.terrain_seed = int(OS.get_environment("SEED"))
 		if OS.get_environment("PEERS") != "":
 			NetSession.peer_slot = {1: 1, 555: 2, 556: 3}
 			NetSession.ready_flags = {1: true, 2: false, 3: true}
@@ -159,6 +161,63 @@ func _ready() -> void:
 			await frames(30)
 			await snap("r_ruin%d.png" % k)
 			k += 1
+		get_tree().quit()
+		return
+	if OS.get_environment("MODE") == "tunnel":
+		NetSession.round_flag = true
+		NetSession.terrain_seed = int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 1
+		world = load("res://scenes/main.tscn").instantiate()
+		add_child(world)
+		await frames(60)
+		pl = get_tree().get_first_node_in_group("players")
+		var rend4: Node
+		for c in world.get_children():
+			if c.get_script() == load("res://scripts/perception_renderer.gd"):
+				rend4 = c
+		var ts = world.get_node("TerrainSync")
+		var cv4 = rend4.cave
+		var fw := -pl.global_transform.basis.z
+		var a4: Vector3 = pl.global_position + Vector3.UP * 0.4
+		ts.request_dig("capsule", cv4._local(a4), cv4._local(a4 + fw * 7.0), 0.55, 100)
+		ts.request_dig("capsule", cv4._local(a4 + fw * 4.0), cv4._local(a4 + fw * 4.0 + pl.global_transform.basis.x * 5.0), 0.55, 100)
+		await frames(40)
+		pl.global_position = a4 - Vector3.UP * 0.4 - fw * 1.0
+		await frames(20)
+		SensoryBus.request_action(pl.entity_id, "call")
+		await frames(25)
+		await snap("t1_tunnel_call.png")
+		pl.global_position = a4 + fw * 3.0 - Vector3.UP * 0.4
+		await frames(20)
+		SensoryBus.request_action(pl.entity_id, "click")
+		await frames(25)
+		await snap("t2_inside_tunnel.png")
+		rend4._mat.set_shader_parameter("reveal_all", 1.0)
+		pl.global_position = a4 - fw * 4.0 - Vector3.UP * 0.4
+		await frames(20)
+		await snap("t3_tunnel_overview.png")
+		get_tree().quit()
+		return
+	if OS.get_environment("MODE") == "result":
+		NetSession.round_flag = true
+		NetSession.terrain_seed = 2
+		world = load("res://scenes/main.tscn").instantiate()
+		add_child(world)
+		await frames(40)
+		rm = get_tree().get_first_node_in_group("round")
+		rm.set_physics_process(false)
+		NetSession.scores = {1: 6, 2: 4, 3: 9, 4: 3}
+		rm.report = [
+			{"slot": 1, "hunter": true, "fate": "caught 2 of 3", "pts": 2, "moves": 14},
+			{"slot": 2, "hunter": false, "fate": "caught at 1:52  (1 close calls, 1 decoys)", "pts": 2, "moves": 6},
+			{"slot": 3, "hunter": false, "fate": "survived  (2 close calls, 0 decoys)", "pts": 4, "moves": 8},
+			{"slot": 4, "hunter": false, "fate": "caught at 2:40", "pts": 0, "moves": 3}]
+		rm.result_title = "THE HUNTER WINS"
+		rm.result_stats = "Round 2      Hunt 2:51      Caught 2 / 3"
+		rm.scores_text = rm.summary_text()
+		rm.state = rm.S.ENDED
+		rm.won = true
+		await frames(40)
+		await snap("e1_result.png")
 		get_tree().quit()
 		return
 	if OS.get_environment("MODE") == "creature":
