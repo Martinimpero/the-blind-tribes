@@ -7,13 +7,21 @@ const BASE_DB := -24.0
 var _p: AudioStreamPlayer
 
 func _ready() -> void:
-	var s: AudioStream = SoundBank.real("dark_cavern_ambient_001.ogg")
+	# each theme has its own air: The Deep is hollow and low (the dungeon recording slowed), the ruins are that recording as it is,
+	# the warren is the cavern recording a little higher and tighter
+	var theme := String(TerrainGenerator.theme_of(NetSession.terrain_seed)["theme"])
+	var file := "dungeon_ambient_1.ogg" if theme == "The Deep" or theme == "Ancient ruins" else "dark_cavern_ambient_001.ogg"
+	var pitch := 0.72 if theme == "The Deep" else (1.12 if theme == "Burrow warren" else 1.0)
+	var s: AudioStream = SoundBank.real(file)
+	if s == null:
+		s = SoundBank.real("dark_cavern_ambient_001.ogg")
 	if s == null:
 		return
 	if s is AudioStreamOggVorbis:
 		(s as AudioStreamOggVorbis).loop = true
 	_p = AudioStreamPlayer.new()
 	_p.stream = s
+	_p.pitch_scale = pitch
 	add_child(_p)
 	_apply()
 	_p.play()

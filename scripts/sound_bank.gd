@@ -86,6 +86,19 @@ static func playback_for(ev) -> Dictionary:
 				pb["pitch"] = _prng.randf_range(0.92, 1.1)
 	elif (ev.type == SE.Type.CLING or ev.type == SE.Type.GLIDE) and ev.faction == SE.Faction.PREDATOR:
 		pb["pitch"] = _prng.randf_range(0.5, 0.58) if ev.type == SE.Type.CLING else _prng.randf_range(0.62, 0.7)     # the hunter: much deeper
+	elif ev.type == SE.Type.STONE and ev.variant != 1 and ev.size_class == SE.Size.M and ev.source_id == 0:
+		r = real("cave_in.ogg")                            # a tunnel collapse: the real rockfall recording, not a single stone
+		if r != null:
+			pb["length"] = minf(r.get_length(), 3.2)
+			pb["pitch"] = _prng.randf_range(0.9, 1.1)
+	elif ev.type == SE.Type.DIG and ev.variant == 2 and _prng.randf() < 0.45:
+		r = real("bfh1_rock_breaking_01.ogg" if _prng.randf() < 0.5 else "bfh1_rock_breaking_03.ogg")      # hard rock gives way: a real crack
+		if r != null:
+			pb["length"] = minf(r.get_length(), 1.2)
+			pb["pitch"] = _prng.randf_range(0.8, 1.15)
+	elif ev.type == SE.Type.GROWL or ev.type == SE.Type.SCREECH or ev.type == SE.Type.CALL:
+		# creature voices: a little different every time (an animal never repeats itself exactly); the hunter's voice is lower
+		pb["pitch"] = _prng.randf_range(0.93, 1.07) * (0.92 if ev.faction == SE.Faction.PREDATOR else 1.0)
 	elif ev.type == SE.Type.STONE and ev.variant != 1:
 		r = real(STONE_LANDS[_prng.randi() % STONE_LANDS.size()])
 		pb["pitch"] = _prng.randf_range(0.9, 1.25)
