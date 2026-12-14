@@ -18,6 +18,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = false
 	NetSession.in_game = false
+	theme = UiTheme.make()
 	NetSession.lobby_changed.connect(_refresh)
 	NetSession.host_lost.connect(_on_host_lost)
 	NetSession.peer_left.connect(_on_peer_left)

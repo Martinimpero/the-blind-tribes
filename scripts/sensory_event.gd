@@ -1,7 +1,7 @@
 extends RefCounted
 ## One sensory event (Spec B). Created on the host, broadcast to peers as a Dictionary.
 
-enum Type { STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, CLICK, CALL, TRIBE_CALL, POUNCE, DODGE, SNIFF, PLANT, GROWL, DISTRESS, REVIVE, AMBIENT, DIG, CLING, GLIDE, STONE, BURROW, SCREECH, STOMP }
+enum Type { STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, CLICK, CALL, TRIBE_CALL, POUNCE, DODGE, SNIFF, PLANT, GROWL, DISTRESS, REVIVE, AMBIENT, DIG, CLING, GLIDE, STONE, BURROW, SCREECH, STOMP, LAND }
 enum Faction { TRIBE, PREY, PREDATOR, WORLD }
 enum Signature { TRIBE_RHYTHM, SMALL_QUICK, LARGE_HEAVY, WATER, DRIP, CRICKET }
 enum Size { S, M, L }
@@ -67,6 +67,11 @@ const PRESETS := {
 	# Countermeasures (Gameplay Expansion): the hider's screech (very loud in the air, a high shriek) and the hunter's stomp (a blow into the ground).
 	"hider_screech": [Type.SCREECH, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
 	"hunter_stomp": [Type.STOMP, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 0],
+	"hunter_roar": [Type.GROWL, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 1],
+	"decoy_call": [Type.TRIBE_CALL, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 2],     # a false signal: a call that sounds hollow (variant 2)
+	"hider_burst": [Type.DIG, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 4],            # the emergency burrow starting: a loud tearing dig
+	"player_land": [Type.LAND, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],           # a hard landing (a drop from a wall or ceiling)
+	"hunter_land": [Type.LAND, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 0],
 	"burrower_dig": [Type.BURROW, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 0],
 	"burrower_surge": [Type.BURROW, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 1],
 }

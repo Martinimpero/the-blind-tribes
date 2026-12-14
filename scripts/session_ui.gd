@@ -46,6 +46,7 @@ func _ready() -> void:
 
 func _modal(parent: Node) -> VBoxContainer:
 	var root := Control.new()
+	root.theme = UiTheme.make()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.visible = false

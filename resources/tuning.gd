@@ -247,7 +247,12 @@ static func get_default() -> Resource:
 	"predator_growl": Vector2(15, 0),
 	"predator_plant": Vector2(6, 10),
 	"hider_screech": Vector2(55, 0),         # PROVISIONAL: far louder than a call (40 m), air only
-	"hunter_stomp": Vector2(28, 50),         # PROVISIONAL: the ground carries it further than the air
+	"hunter_stomp": Vector2(28, 50),
+	"hunter_roar": Vector2(30, 0),           # PROVISIONAL: short-range intimidation, heard but not located exactly
+	"decoy_call": Vector2(22, 0),            # a hider's call at the distance of a real "here" call
+	"hider_burst": Vector2(14, 30),          # PROVISIONAL: the emergency burrow: much louder than a normal bite
+	"player_land": Vector2(14, 26),
+	"hunter_land": Vector2(22, 36),         # PROVISIONAL: the ground carries it further than the air
 	"ambient_drip": Vector2(5, 0),
 	"ambient_stream": Vector2(8, 0),
 	"ambient_beacon": Vector2(10, 0),

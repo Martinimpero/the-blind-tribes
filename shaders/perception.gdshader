@@ -42,6 +42,10 @@ uniform vec3 mat_offset = vec3(0.0, 2.0, 0.0);
 uniform float mat_voxel = 0.5;
 uniform float mat_on = 0.0;
 uniform vec3 mat_col[5];
+// Each material answers a pulse in its own way: earth absorbs (dimmer), sediment is granular (broken, dotted lines), soft rock is
+// plain, hard rock reflects (brighter, longer), masonry has courses (banded). Water is cyan with ripples.
+const float MAT_GAIN[5] = float[5](0.8, 0.9, 1.0, 1.3, 1.1);
+uniform vec3 water_col : source_color = vec3(0.25, 0.85, 1.0);
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -175,15 +179,30 @@ void fragment() {
 	vec3 map_col = line_color;
 	if (mat_on > 0.5) {
 		vec3 vp = (world - n * 0.25 + mat_offset) / mat_voxel;
-		vec3 uvw = clamp((vp + 0.5) / mat_dims, vec3(0.0), vec3(1.0));
+		// the 3D texture is width = x, height = z (the rows of each layer), depth = y (one layer per height)
+		vec3 uvw = clamp(vec3((vp.x + 0.5) / mat_dims.x, (vp.z + 0.5) / mat_dims.z, (vp.y + 0.5) / mat_dims.y), vec3(0.0), vec3(1.0));
 		int mi = int(texture(mat_tex, uvw).r * 255.0 + 0.5);
 		map_col = mat_col[clamp(mi, 0, 4)];
 	}
-	vec3 col = map_col * lines * edge + map_col * sweep * 0.9 + map_col * cont + ring_col * ring;
+	float mat_pat = 1.0;
+	float mat_gain = 1.0;
+	if (mat_on > 0.5) {
+		vec3 vp2 = (world - n * 0.25 + mat_offset) / mat_voxel;
+		vec3 uvw2 = clamp(vec3((vp2.x + 0.5) / mat_dims.x, (vp2.z + 0.5) / mat_dims.z, (vp2.y + 0.5) / mat_dims.y), vec3(0.0), vec3(1.0));
+		int mj = clamp(int(texture(mat_tex, uvw2).r * 255.0 + 0.5), 0, 4);
+		mat_gain = MAT_GAIN[mj];
+		if (mj == 1) {
+			mat_pat = 0.35 + 0.65 * step(0.45, fract(world.x * 2.1 + world.z * 3.3 + world.y * 2.7));    // dotted
+		} else if (mj == 4) {
+			mat_pat = 0.5 + 0.5 * step(0.5, fract(world.y * 2.0));                                        // courses
+		}
+	}
+	vec3 col = map_col * lines * edge * mat_pat * mat_gain + map_col * sweep * 0.9 * mat_gain + map_col * cont * mat_pat + ring_col * ring;
 
 	// Water (M9.3): it swallows the sonar, so a pool is a black hole in the picture, but a click or a call
 	// outlines the whole waterline at once, so you can tell it is water and where it ends.
 	float pool_ring = 0.0;
+	float water_glow = 0.0;
 	bool in_water = false;
 	for (int p = 0; p < 4; p++) {
 		if (p >= pool_n) {
@@ -191,14 +210,17 @@ void fragment() {
 		}
 		vec4 pa = pool_a[p];
 		float d = length(world.xz - pa.xz);
-		if (world.y < pa.y + 0.12 && d < pa.w - 0.03) {
+		bool inside = world.y < pa.y + 0.12 && d < pa.w - 0.03;
+		if (inside) {
 			in_water = true;
 		}
 		float band_w = 1.0 - smoothstep(0.03, 0.11, abs(d - pa.w));
-		if (band_w <= 0.0 || abs(world.y - pa.y) > 0.3) {
+		bool near_band = band_w > 0.0 && abs(world.y - pa.y) <= 0.3;
+		if (!inside && !near_band) {
 			continue;
 		}
 		vec2 gp = (pa.xz - grid_origin) / grid_size;
+		float pvis = 0.0;
 		for (int i = 0; i < 8; i++) {
 			if (pulse_b[i].w < 0.5) {
 				continue;
@@ -212,13 +234,21 @@ void fragment() {
 				continue;
 			}
 			float vis = texture(vis_tex, vec2(gp.x, (float(i) + gp.y) / 8.0)).r;
-			pool_ring = max(pool_ring, band_w * clamp(vis * (1.0 - age / pulse_b[i].y) * 1.6, 0.0, 1.0));
+			pvis = max(pvis, clamp(vis * (1.0 - age / pulse_b[i].y) * 1.6, 0.0, 1.0));
+		}
+		if (near_band) {
+			pool_ring = max(pool_ring, band_w * pvis);
+		}
+		if (inside) {
+			// water swallows the sonar, but a pulse that reaches it sets slow cyan ripples travelling outward
+			float rp = 0.5 + 0.5 * sin(d * 5.0 - now * 2.5);
+			water_glow = max(water_glow, pvis * (0.2 + 0.8 * smoothstep(0.8, 0.96, rp)));
 		}
 	}
 	if (in_water) {
 		col = vec3(0.0);
 	}
-	col += line_color * pool_ring;
+	col += water_col * pool_ring + water_col * water_glow * 0.85;
 	ALBEDO = col;
 	ALPHA = 1.0;
 }

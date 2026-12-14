@@ -13,6 +13,13 @@ var screeches := 0
 var plants := 0
 var stomps := 0
 var v_noise := 0
+var decoys := 0
+var decoy_at := Vector3.ZERO
+var bursts := 0
+var roars := 0
+var dangers := 0
+var lands := 0
+var trail_pts: Array = []
 
 func ok(cond: bool, what: String) -> void:
 	if not cond:
@@ -32,7 +39,19 @@ func _ready() -> void:
 		elif ev.type == SE.Type.STOMP:
 			stomps += 1
 		elif ev.type == SE.Type.STEP and ev.source_id == 2:
-			v_noise += 1)
+			v_noise += 1
+		elif ev.type == SE.Type.TRIBE_CALL and ev.variant == 2:
+			decoys += 1
+			decoy_at = ev.origin
+		elif ev.type == SE.Type.TRIBE_CALL and ev.variant == 1 and ev.source_id == 2:
+			dangers += 1
+		elif ev.type == SE.Type.DIG and ev.variant == 4:
+			bursts += 1
+		elif ev.type == SE.Type.GROWL and ev.variant == 1:
+			roars += 1
+		elif ev.type == SE.Type.LAND:
+			lands += 1)
+	SensoryBus.trail_shown.connect(func(pts): trail_pts = pts)
 
 func _next(s: int) -> void:
 	step = s
@@ -121,5 +140,84 @@ func _physics_process(delta: float) -> void:
 		10:
 			if t > 1.2:
 				ok(stomps == 2 and v._stagger_left <= 0.0, "a hider out of range is not affected")
-				print("ABILITYTEST DONE failed=%d" % failed)
-				get_tree().quit(1 if failed > 0 else 0)
+				_next(11)
+		11:
+			# false call: a hider's call lands ahead of it, short of the first wall
+			SensoryBus._ready_at.clear()
+			v.global_position = h.global_position + Vector3(6, 0, 0)
+			v.rotation = Vector3.ZERO
+			SensoryBus.request_action(1, "decoy")
+			ok(decoys == 0, "a hunter cannot make a false call")
+			SensoryBus.request_action(2, "decoy")
+			ok(decoys == 1, "a hider's false call is a call event")
+			var dd := decoy_at.distance_to(v.global_position)
+			ok(dd >= 1.4 and dd <= SensoryBus.DECOY_RANGE + 0.1, "it lands ahead of the hider, within range (%.1f m)" % dd)
+			SensoryBus.request_action(2, "decoy")
+			ok(decoys == 1, "and has a cooldown")
+			_next(12)
+		12:
+			# emergency burrow
+			SensoryBus.request_action(2, "burst")
+			ok(bursts == 1 and v._burst_left > 4.0, "the emergency burrow is a loud dig event and speeds the hider's digging (%.1f s)" % v._burst_left)
+			SensoryBus.request_action(1, "burst")
+			ok(bursts == 1, "a hunter cannot use it")
+			_next(13)
+		13:
+			# roar
+			SensoryBus.request_action(2, "roar")
+			ok(roars == 0, "a hider cannot roar")
+			v.global_position = h.global_position + Vector3(6, 0, 0)
+			SensoryBus.request_action(1, "roar")
+			ok(roars == 1, "the hunter's roar is heard (it gives the hunter away)")
+			ok(dangers == 1 and v._stagger_left > 0.0, "a hider within 10 m blurts out a call and flinches")
+			SensoryBus._ready_at.clear()
+			v.global_position = h.global_position + Vector3(30, 0, 0)
+			SensoryBus.request_action(1, "roar")
+			ok(roars == 2 and dangers == 1, "a hider far away does not")
+			_next(14)
+		14:
+			# listening to the ground
+			h.listening_left = 0.0
+			var k0: float = h.get_k_ground()
+			SensoryBus.request_action(1, "listen")
+			ok(h.listening_left > 3.0, "the hunter listens to the ground (%.1f s)" % h.listening_left)
+			ok(h._mode_speed() == 0.0, "and cannot move while it does")
+			ok(h.get_k_ground() > k0 * 1.5, "its ground sense is much sharper (%.2f -> %.2f)" % [k0, h.get_k_ground()])
+			SensoryBus.request_action(2, "listen")
+			ok(v.listening_left <= 0.0, "a hider cannot listen")
+			h.listening_left = 0.0
+			_next(15)
+		15:
+			# trail investigation: old digging near the hunter, slightly off; new digging and far digging are not shown
+			SensoryBus._trail.clear()
+			var base: Vector3 = h.global_position
+			SensoryBus._trail.append({"pos": base + Vector3(5, 0, 0), "t": SensoryBus.now() - 30.0})
+			SensoryBus._trail.append({"pos": base + Vector3(4, 0, 0), "t": SensoryBus.now() - 1.0})
+			SensoryBus._trail.append({"pos": base + Vector3(40, 0, 0), "t": SensoryBus.now() - 30.0})
+			SensoryBus.request_action(2, "trail")
+			ok(trail_pts.is_empty(), "a hider cannot investigate trails")
+			SensoryBus.request_action(1, "trail")
+			ok(trail_pts.size() == 1, "the hunter sees only old digging within reach (%d marks)" % trail_pts.size())
+			if trail_pts.size() == 1:
+				var off: float = (trail_pts[0]["pos"] as Vector3).distance_to(base + Vector3(5, 0, 0))
+				ok(off <= SensoryBus.TRAIL_JITTER * 1.5 and float(trail_pts[0]["age"]) > 29.0, "it is a trace of the past, shown slightly off (%.1f m, %.0f s old)" % [off, float(trail_pts[0]["age"])])
+			_next(16)
+		16:
+			# a hard landing is heard; a small hop or a glide is not
+			SensoryBus._ready_at.clear()
+			h._was_air = true
+			h._air_top_y = h.global_position.y + 0.5
+			h._track_landing()
+			ok(lands == 0, "a small drop makes no landing noise")
+			h._was_air = true
+			h._air_top_y = h.global_position.y + 3.0
+			h._air_glided = true
+			h._track_landing()
+			ok(lands == 0, "a glide down is silent")
+			h._was_air = true
+			h._air_top_y = h.global_position.y + 3.0
+			h._air_glided = false
+			h._track_landing()
+			ok(lands == 1, "a hard landing (a drop off a wall or ceiling) is heard and felt")
+			print("ABILITYTEST DONE failed=%d" % failed)
+			get_tree().quit(1 if failed > 0 else 0)

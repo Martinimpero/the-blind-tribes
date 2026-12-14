@@ -77,7 +77,10 @@ func _note(parent: Control, text: String) -> Label:
 	parent.add_child(l)
 	return l
 
+var _help_box: VBoxContainer
+
 func _build() -> void:
+	theme = UiTheme.make()
 	var cfg := ConfigFile.new()
 	cfg.load(SAVE)
 	var bg := ColorRect.new()
@@ -94,6 +97,7 @@ func _build() -> void:
 	var title := Label.new()
 	title.text = "THE BLIND TRIBES"
 	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", UiTheme.ACCENT)
 	box.add_child(title)
 
 	# --- main page ---
@@ -105,6 +109,9 @@ func _build() -> void:
 	_button(_main_box, "Join a game", func() -> void: _show_join(true), true)
 	_note(_main_box, "Your friend gives you their address.")
 	_button(_main_box, "Play solo against the AI hunter", func() -> void: _go("solo"))
+	_button(_main_box, "How to play", func() -> void:
+		_main_box.visible = false
+		_help_box.visible = true)
 	var audio := preload("res://scripts/audio_panel.gd").new()
 	audio.visible = false
 	_button(_main_box, "Audio settings", func() -> void:
@@ -142,7 +149,26 @@ func _build() -> void:
 	_latency.value = 0
 	_row(_advanced_box, "Simulated latency ms", _latency)
 	_button(_advanced_box, "Demo level: every cave style, outlined, no creatures", func() -> void: _go("demo"))
+	_button(_advanced_box, "Art prototype: models next to what a creature perceives", func() -> void:
+		get_tree().change_scene_to_file("res://scenes/art_prototype.tscn"))
 	_button(_main_box, "Quit", func() -> void: get_tree().quit())
+
+	# --- how to play page ---
+	_help_box = VBoxContainer.new()
+	_help_box.visible = false
+	_help_box.add_theme_constant_override("separation", 10)
+	box.add_child(_help_box)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 430)
+	_help_box.add_child(scroll)
+	var help := Label.new()
+	help.text = UiText.HELP
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.custom_minimum_size.x = 440
+	scroll.add_child(help)
+	_button(_help_box, "Back", func() -> void:
+		_help_box.visible = false
+		_main_box.visible = true)
 
 	# --- join page ---
 	_join_box = VBoxContainer.new()

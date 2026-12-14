@@ -24,6 +24,25 @@ const STOMP_WINDUP := 0.8             # the tell: everybody in range hears the p
 const STOMP_RANGE := 14.0
 const STAGGER_S := 1.2                # hiders hit by the stomp move at a fraction of their speed and make a noise
 
+## The other countermeasures (PROVISIONAL): action -> {role, cooldown, label}. Slot order = key order (R, V, B, T).
+const ROLE_ABILITIES := {"hider": ["screech", "decoy", "burst"], "hunter": ["stomp", "roar", "listen", "trail"]}
+const ABILITY_KEYS := ["R", "V", "B", "T"]
+const COOLDOWNS := {"screech": 25.0, "stomp": 14.0, "decoy": 10.0, "burst": 30.0, "roar": 18.0, "listen": 10.0, "trail": 20.0}
+const ABILITY_LABELS := {"screech": "SCREECH", "stomp": "STOMP", "decoy": "FALSE CALL", "burst": "BURROW", "roar": "ROAR", "listen": "LISTEN", "trail": "TRAIL"}
+const DECOY_RANGE := 14.0             # a false call lands up to this far ahead of the hider, at the first wall
+const BURST_S := 5.0                  # emergency burrow: digs much faster for this long (and is loud)
+const ROAR_RANGE := 10.0              # hiders this close blurt out a call
+const LISTEN_S := 4.0                 # ground listening: the hunter cannot move, its ground sense is much sharper
+const TRAIL_RANGE := 14.0             # trail investigation: recent digging within this distance of the hunter
+const TRAIL_MIN_AGE := 6.0            # younger digging is still heard; the trail shows what was done earlier
+const TRAIL_MAX_AGE := 120.0
+const TRAIL_JITTER := 1.5             # traces are old: they are shown slightly off
+
+signal trail_shown(points)            # on the hunter's machine: [{pos, age}]
+
+var uses := {}                        # host: entity id -> number of countermeasures used this round
+var _trail: Array = []                # host: {pos, t} of every dig bite a hider made
+
 var _next_event_id: int = 1
 var _next_entity_id: int = 10  # 1 and 2 are reserved for the two players (same on every peer)
 var _ready_at: Dictionary = {}
@@ -35,7 +54,17 @@ func reset() -> void:
 	_next_event_id = 1
 	_next_entity_id = 10
 	_ready_at.clear()
+	_trail.clear()
+	uses.clear()
 	_predicted.clear()
+
+func _ready() -> void:
+	event_received.connect(func(ev) -> void:
+		# host: remember where hiders dug (for the hunter's trail investigation)
+		if multiplayer.is_server() and ev.type == SE.Type.DIG and ev.faction == SE.Faction.TRIBE and ev.variant <= 2:
+			_trail.append({"pos": ev.origin, "t": now()})
+			if _trail.size() > 120:
+				_trail.pop_front())
 
 func now() -> float:
 	return Time.get_ticks_msec() / 1000.0
@@ -186,21 +215,104 @@ func _host_action(entity_id: int, action: String) -> void:
 		"dodge":
 			_ready_at[key] = t + T.dodge_cooldown
 			emit_preset("dodge", ent.global_position, entity_id)
+		"land":
+			_ready_at[key] = t + 0.4
+			emit_preset("hunter_land" if _is_hunter(ent) else "player_land", ent.global_position, entity_id)
+		"decoy":
+			if _is_hunter(ent) or ent.get("dead") == true:
+				return
+			_ready_at[key] = t + float(COOLDOWNS["decoy"])
+			_count_use(entity_id)
+			emit_preset("decoy_call", _decoy_origin(ent), entity_id)
+		"burst":
+			if _is_hunter(ent) or ent.get("dead") == true:
+				return
+			_ready_at[key] = t + float(COOLDOWNS["burst"])
+			_count_use(entity_id)
+			emit_preset("hider_burst", ent.global_position, entity_id)
+			apply_effect_to(ent, "burst", BURST_S)
+		"roar":
+			if not _is_hunter(ent):
+				return
+			_ready_at[key] = t + float(COOLDOWNS["roar"])
+			_count_use(entity_id)
+			emit_preset("hunter_roar", ent.global_position, entity_id)
+			for eid in entities.keys():
+				var p: Node3D = entities[eid]
+				if not is_instance_valid(p) or not p.is_in_group("players") or _is_hunter(p) or p.get("dead") == true:
+					continue
+				if p.global_position.distance_to(ent.global_position) <= ROAR_RANGE:
+					emit_preset("tribe_danger", p.global_position, eid)       # an involuntary cry
+					apply_effect_to(p, "stagger", 0.5)
+		"listen":
+			if not _is_hunter(ent):
+				return
+			_ready_at[key] = t + float(COOLDOWNS["listen"])
+			_count_use(entity_id)
+			apply_effect_to(ent, "listen", LISTEN_S)
+		"trail":
+			if not _is_hunter(ent):
+				return
+			_ready_at[key] = t + float(COOLDOWNS["trail"])
+			_count_use(entity_id)
+			_investigate_trail(ent)
 		"screech":
 			if _is_hunter(ent) or ent.get("dead") == true:
 				return
 			_ready_at[key] = t + SCREECH_COOLDOWN
+			_count_use(entity_id)
 			var sev = emit_preset("hider_screech", ent.global_position, entity_id)
 			_overwhelm_hunters(sev)
 		"stomp":
 			if not _is_hunter(ent):
 				return
 			_ready_at[key] = t + STOMP_COOLDOWN
+			_count_use(entity_id)
 			emit_preset("predator_plant", ent.global_position, entity_id)
 			get_tree().create_timer(STOMP_WINDUP).timeout.connect(_stomp_impact.bind(entity_id))
 		"dig_earth", "dig_sediment", "dig_rock", "dig_fail":
 			_ready_at[key] = t + (0.7 if action == "dig_fail" else 0.25)
 			emit_preset("player_" + action, ent.global_position, entity_id)
+
+## Host: where a false call lands: along the hider's facing, up to DECOY_RANGE, stopping short of the first wall.
+func _count_use(eid: int) -> void:
+	uses[eid] = int(uses.get(eid, 0)) + 1
+
+## Host: where a false call lands: along the hider's facing, up to DECOY_RANGE, stopping short of the first wall.
+func _decoy_origin(ent: Node3D) -> Vector3:
+	var fwd := -ent.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.05 else Vector3.FORWARD
+	var from := ent.global_position + Vector3.UP * 0.8
+	var q := PhysicsRayQueryParameters3D.create(from, from + fwd * DECOY_RANGE)
+	q.exclude = [ent.get_rid()] if ent is CollisionObject3D else []
+	var hit := ent.get_world_3d().direct_space_state.intersect_ray(q)
+	var d := DECOY_RANGE
+	if not hit.is_empty():
+		d = maxf(from.distance_to(hit["position"]) - 1.0, 1.5)
+	return ent.global_position + fwd * d
+
+## Host: the hunter reads disturbed ground around it. Old digging only (new digging is heard anyway), shown slightly off, never
+## a live position. The result goes to the hunter's own machine.
+func _investigate_trail(hunter: Node3D) -> void:
+	var now_t := now()
+	var out: Array = []
+	for e in _trail:
+		var age: float = now_t - float(e["t"])
+		if age < TRAIL_MIN_AGE or age > TRAIL_MAX_AGE:
+			continue
+		if (e["pos"] as Vector3).distance_to(hunter.global_position) > TRAIL_RANGE:
+			continue
+		var jit := Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)) * TRAIL_JITTER
+		out.append({"pos": (e["pos"] as Vector3) + jit, "age": age})
+	if hunter.get("is_local") == true or not NetSession.has_remote_peer() or NetSession.peer_of_slot(int(hunter.get("entity_id"))) <= 1:
+		trail_shown.emit(out)
+	else:
+		_rpc_trail.rpc_id(NetSession.peer_of_slot(int(hunter.get("entity_id"))), out)
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_trail(points: Array) -> void:
+	trail_shown.emit(points)
 
 func _is_hunter(ent: Node) -> bool:
 	return ent.get("role") == "hunter" or ent.is_in_group("predator")

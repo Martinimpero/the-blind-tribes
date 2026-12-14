@@ -136,8 +136,20 @@ func _push_pulses() -> void:
 
 ## A short sonar ring left on nearby surfaces by a sound. kind 1 = air (any surface),
 ## kind 2 = tremor (floor only, double ring).
+## Rings of the same kind that would start on top of each other (a run of footsteps, two sounds from one place) are merged: the
+## newer one is dropped, so a busy moment does not turn the map into a tangle of overlapping circles. Returns false when merged.
+const RING_MERGE_DIST := 1.6
+const RING_MERGE_S := 0.5
+var _recent_rings: Array = []   # {pos, kind, t}
+
 func add_ping(center: Vector3, max_radius: float, strength: float, kind: int, duration: float = 0.9,
-		color: Color = Color(1.0, 1.0, 1.0), label: String = "") -> void:
+		color: Color = Color(1.0, 1.0, 1.0), label: String = "") -> bool:
+	var now_t := _clock()
+	_recent_rings = _recent_rings.filter(func(r: Dictionary) -> bool: return now_t - float(r["t"]) < RING_MERGE_S)
+	for r in _recent_rings:
+		if int(r["kind"]) == kind and (r["pos"] as Vector3).distance_to(center) < RING_MERGE_DIST and strength <= float(r["s"]) + 0.05:
+			return false          # a stronger sound from the same place still gets its ring
+	_recent_rings.append({"pos": center, "kind": kind, "t": now_t, "s": strength})
 	var slot := _next_ping
 	_next_ping = (_next_ping + 1) % MAX_PINGS
 	_ping_a[slot] = Vector4(center.x, center.y, center.z, max_radius)
@@ -152,6 +164,7 @@ func add_ping(center: Vector3, max_radius: float, strength: float, kind: int, du
 		get_tree().create_timer(duration).timeout.connect(l.queue_free)
 	_mat.set_shader_parameter("ping_a", _ping_a)
 	_mat.set_shader_parameter("ping_b", _ping_b)
+	return true
 
 ## Called by PlayerPerception for pulses this player receives the reveal for.
 ## CPU cost of every pulse this peer processed: [reveal radius m, ms, source id] (profiling).

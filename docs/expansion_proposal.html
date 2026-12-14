@@ -30,7 +30,7 @@ td.c { text-align:center; white-space:nowrap; }
 </style>
 <body>
 <h1>THE BLIND TRIBES</h1>
-<div class="sub">Gameplay Expansion &amp; Presentation Foundation &middot; proposal and milestone 1 &middot; 2026-12-14. Core concept unchanged: an asymmetric underground hunt in which neither side can see.</div>
+<div class="sub">Gameplay Expansion &amp; Presentation Foundation &middot; proposal, milestones 1 and 2 &middot; 2026-12-14. Core concept unchanged: an asymmetric underground hunt in which neither side can see.</div>
 
 <div class="box"><b>In one paragraph.</b> Milestone 1 is built and tested: the hider's <b>screech</b> and the hunter's <b>stomp</b> (human and AI hunter, host validated, working across the network). The rest of this document is the proposal the brief asks for before more implementation: the other abilities, the sensory-map material language, a small visual prototype plan, the audio and UI requirements, and the order and risks. All numbers are <b>provisional</b>. Nothing here has been judged by a human player yet; the automated tests prove the rules work, not that they are fun or readable.</div>
 
@@ -101,7 +101,17 @@ td.c { text-align:center; white-space:nowrap; }
 <h2>7. Verification of milestone 1</h2>
 <table><tr><th>Check</th><th>Result</th></tr>
 <tr><td>New suites</td><td><code>ability_test</code> (15 checks: role restrictions, tells, cooldowns, range, effects), <code>ability_ai_test</code> (the AI hunter is deafened and stomps), plus extended two-peer round test: the host's stomp staggers the guest on the guest's own machine and the guest's screech overwhelms the host hunter.</td></tr>
-<tr><td>Full regression</td><td><span class="ok">49 / 49 PASS</span> (47 before plus the two new suites), no failure, no timeout. The sound-distinctness suite also passes with the two new sounds.</td></tr>
+<tr><td>Full regression</td><td><span class="ok">49 / 49 PASS at milestone 1; 51 / 51 PASS after milestone 2</span> (47 before plus the two new suites), no failure, no timeout. The sound-distinctness suite also passes with the two new sounds.</td></tr>
 <tr><td class="warn">Not verified</td><td>The white overload screen and the ringing have not been looked at or listened to by a person (headless tests only). Feel, balance and clarity of both abilities need play. The exported tester build has not been rebuilt for this milestone.</td></tr>
+</table>
+<h2>8. Milestone 2: what was built since (everything in the brief except final art)</h2>
+<table><tr><th>Area</th><th>Built</th></tr>
+<tr><td>Abilities</td><td>Hider: <b>false call</b> (V, lands up to 14 m ahead), <b>emergency burrow</b> (B, dig 2.4x faster for 5 s, very loud). Hunter: <b>roar</b> (V, nearby hiders cry out), <b>ground listening</b> (B, rooted for 4 s, much sharper ground sense), <b>trail investigation</b> (T, old digging shown as yellow marks, slightly off). Landing from a high drop now makes noise. All host-validated, all with cooldowns shown at the bottom right; per-player use counts appear in the round summary.</td></tr>
+<tr><td>Sensory map</td><td>Water has its own cyan response (waterline ring, ripples when a pulse reaches the pool); each material has its own pulse pattern (sediment dotted, masonry banded); overlapping rings are merged so a busy moment does not become a tangle.</td></tr>
+<tr><td>Audio</td><td>New synthesised sounds: landing, false call, burrow, roar, capture sting. Still missing: slip/grip loss, creaking ruins, per-space reverb.</td></tr>
+<tr><td>UI</td><td>Shared dark theme on menu, lobby and result screens; in-game <b>How to play</b> page; red wounded vignette after the first hit; capture sting; move counts in the summary.</td></tr>
+<tr><td>Art prototype</td><td>Four blockout models made in Blender from a script (<code>tools/blender/make_prototype_models.py</code>): tribe creature, hunter, ruined arch with pillars, rock. A viewer (menu, Advanced) shows the same scene twice: the physical world lit, and what a creature perceives, where the models are not drawn and the real sensory shader outlines the rock by type; a creature appears only as a pale silhouette, as a sonar clash would show it.</td></tr>
+<tr><td>Tests</td><td>ability_test now 35 checks; new ring_merge_test and menu_ui_test; the full regression is in the final report of this milestone.</td></tr>
+<tr><td class="warn">Not verified</td><td>No human has played any of it: balance, cooldowns, how the new sounds read, whether the cyan water and material patterns are legible, and the models' look are all unjudged. The models are blockouts, not final art. Real recordings and ambient reverb are not done. Lineage, rescue and more player counts are untouched, as agreed.</td></tr>
 </table>
 </body></html>

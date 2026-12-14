@@ -12,6 +12,8 @@ class_name RoundManager
 ## Scoring (PROVISIONAL): the hunter gets 1 point per hider caught, every hider still free at the end gets 2.
 ## Hiding in the start chamber (a room the hunter cannot enter) is not allowed: after nest_grace_s the hider counts as caught.
 
+const SoundBank = preload("res://scripts/sound_bank.gd")
+
 enum S { HIDING, HUNT, ENDED }
 
 var is_round := true                # SessionUI reads the round instead of the food count
@@ -47,6 +49,16 @@ var _top := Label.new()
 var _role := Label.new()
 var _warn := Label.new()
 var _ability := Label.new()
+var _vignette := ColorRect.new()      # red edges while wounded
+var _was_dead := false
+var _sting: AudioStreamPlayer
+const VIGNETTE_SHADER := """shader_type canvas_item;
+uniform float amount = 0.0;
+void fragment() {
+	vec2 uv = UV * 2.0 - 1.0;
+	float v = smoothstep(0.5, 1.3, length(uv));
+	COLOR = vec4(0.75, 0.08, 0.06, v * amount);
+}"""
 
 func _ready() -> void:
 	add_to_group("round")
@@ -67,11 +79,25 @@ func _ready() -> void:
 	_role.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_role.offset_left = 16
 	_role.offset_top = -40
+	var vs := Shader.new()
+	vs.code = VIGNETTE_SHADER
+	var vm := ShaderMaterial.new()
+	vm.shader = vs
+	_vignette.material = vm
+	_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vignette.color = Color(1, 1, 1, 1)
+	add_child(_vignette)
+	move_child(_vignette, 0)
+	_sting = AudioStreamPlayer.new()
+	_sting.stream = SoundBank.get_stream("capture")
+	add_child(_sting)
 	_ability.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_ability.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_ability.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_ability.offset_right = -16
-	_ability.offset_top = -40
+	_ability.offset_top = -110
+	_ability.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_warn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_warn.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_warn.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -93,6 +119,12 @@ func _smoke_watch() -> void:
 				get_tree().quit(0)
 				return
 		await get_tree().create_timer(0.2).timeout
+
+## How strongly the red edge shows: a hider who has been hit once and is still free (pulsing a little), nothing otherwise.
+func wounded_amount(me: Node) -> float:
+	if me == null or me.dead or me.role == "hunter" or me.hits < 1 or state == S.ENDED:
+		return 0.0
+	return 0.55 + 0.15 * sin(Time.get_ticks_msec() / 1000.0 * 4.0)
 
 func state_name() -> String:
 	return S.keys()[state]
@@ -276,7 +308,7 @@ func _end(hunter_wins: bool) -> void:
 	var rep_: Array = []
 	if _human_round:
 		sc[hunter_slot] = int(sc.get(hunter_slot, 0)) + caught
-		rep_.append({"slot": hunter_slot, "hunter": true, "fate": "caught %d of %d" % [caught, total], "pts": caught})
+		rep_.append({"slot": hunter_slot, "hunter": true, "fate": "caught %d of %d" % [caught, total], "pts": caught, "moves": int(SensoryBus.uses.get(hunter_slot, 0))})
 	for p in _hiders(get_tree().get_nodes_in_group("players")):
 		var pts := 0
 		var fate := ""
@@ -287,7 +319,7 @@ func _end(hunter_wins: bool) -> void:
 			pts = 2
 			fate = "survived"
 			sc[p.entity_id] = int(sc.get(p.entity_id, 0)) + 2
-		rep_.append({"slot": p.entity_id, "hunter": false, "fate": fate, "pts": pts})
+		rep_.append({"slot": p.entity_id, "hunter": false, "fate": fate, "pts": pts, "moves": int(SensoryBus.uses.get(p.entity_id, 0))})
 	rep_.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["slot"]) < int(b["slot"]))
 	NetSession.scores = sc
 	report = rep_
@@ -325,7 +357,7 @@ func summary_text() -> String:
 	var multi := NetSession.slots().size() > 1
 	for r in report:
 		var slot := int(r["slot"])
-		lines.append("Player %d   %s   %s   +%d   (total %d)" % [slot, "HUNTER" if r["hunter"] else "hider", r["fate"], int(r["pts"]), int(NetSession.scores.get(slot, 0))])
+		lines.append("Player %d   %s   %s   +%d   (total %d)   moves used %d" % [slot, "HUNTER" if r["hunter"] else "hider", r["fate"], int(r["pts"]), int(NetSession.scores.get(slot, 0)), int(r.get("moves", 0))])
 	if multi:
 		var best := -1
 		var leaders: Array[String] = []
@@ -378,16 +410,27 @@ func _process(_delta: float) -> void:
 		_warn.text = "Leave the nest: hiding here counts as caught"
 	if me != null and me.dead and state != S.ENDED:
 		_warn.text = "You were caught. You listen through the hunter's ears while the round goes on."
+	_vignette.material.set_shader_parameter("amount", wounded_amount(me))
+	if me != null and me.dead and not _was_dead and state != S.ENDED:
+		_sting.play()                              # caught: a heavy sting
+	_was_dead = me != null and me.dead
 	_ability.text = ""
 	if me != null and not me.dead and state != S.ENDED and not me.held:
-		_ability.text = "R   %s   %s" % [me.ability_name(), "ready" if me.ability_cd <= 0.0 else "%d s" % int(ceil(me.ability_cd))]
+		var lines: Array[String] = []
+		var list: Array = me.abilities()
+		for i in list.size():
+			var cd: float = me.cooldown_of(i)
+			lines.append("%s   %s   %s" % [SensoryBus.ABILITY_KEYS[i], SensoryBus.ABILITY_LABELS[list[i]], "ready" if cd <= 0.0 else "%d s" % int(ceil(cd))])
+		_ability.text = "\n".join(lines)
 		if me.overload_left > 0.0:
 			_ability.text = "SENSES OVERWHELMED"
+		elif me.listening_left > 0.0:
+			_ability.text = "LISTENING TO THE GROUND"
 	if me != null:
 		if me.role == "hunter":
-			_role.text = "You are the HUNTER      left mouse: strike (2 hits catch a hider)      R: stomp"
+			_role.text = "You are the HUNTER      left mouse: strike (2 hits catch a hider)      R V B T: stomp, roar, listen, trail"
 		else:
-			_role.text = "You are a HIDER      stay quiet, hide on walls and ceilings (Space twice)      R: screech"
+			_role.text = "You are a HIDER      stay quiet, hide on walls and ceilings (Space twice)      R V B: screech, false call, burrow"
 			if me.hits >= 1 and not me.dead:
 				_role.text += "      WOUNDED: one more hit catches you"
 		if me.role == "hunter" and state == S.HIDING:

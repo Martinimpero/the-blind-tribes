@@ -31,12 +31,12 @@ static func stream_for(ev) -> AudioStreamWAV:
 		SE.Type.SCRABBLE: key = "prey_scrabble"
 		SE.Type.CLICK: key = "click"
 		SE.Type.CALL: key = "call"
-		SE.Type.TRIBE_CALL: key = "danger" if ev.variant == 1 else "here"
+		SE.Type.TRIBE_CALL: key = "decoy" if ev.variant == 2 else ("danger" if ev.variant == 1 else "here")
 		SE.Type.POUNCE: key = "whoosh"
 		SE.Type.DODGE: key = "whoosh_short"
 		SE.Type.SNIFF: key = "predator_sniff"
 		SE.Type.PLANT: key = "predator_plant"
-		SE.Type.GROWL: key = "predator_growl"
+		SE.Type.GROWL: key = "roar" if ev.variant == 1 else "predator_growl"
 		SE.Type.DISTRESS: key = "prey_chirp" if ev.faction == SE.Faction.PREY else "distress"
 		SE.Type.REVIVE: key = "revive"
 		SE.Type.CLING: key = "cling"
@@ -45,7 +45,8 @@ static func stream_for(ev) -> AudioStreamWAV:
 		SE.Type.BURROW: key = "burrow_surge" if ev.variant == 1 else "burrow"
 		SE.Type.SCREECH: key = "screech"
 		SE.Type.STOMP: key = "stomp"
-		SE.Type.DIG: key = ["dig_earth", "dig_sediment", "dig_rock", "dig_fail"][clampi(ev.variant, 0, 3)]
+		SE.Type.LAND: key = "land"
+		SE.Type.DIG: key = ["dig_earth", "dig_sediment", "dig_rock", "dig_fail", "burst"][clampi(ev.variant, 0, 4)]
 		SE.Type.AMBIENT:
 			match ev.signature:
 				SE.Signature.DRIP: key = "beacon" if ev.variant == 1 else "drip"
@@ -97,7 +98,7 @@ static func playback_for(ev) -> Dictionary:
 const ALL_KEYS := ["tribe_step", "prey_step", "predator_step", "drag", "breath", "prey_breath", "predator_breath", "prey_feed",
 	"prey_scrabble", "prey_chirp", "click", "call", "here", "danger", "distress", "revive", "whoosh", "whoosh_short",
 	"dig_earth", "dig_sediment", "dig_rock", "dig_fail", "cling", "glide", "predator_sniff", "predator_plant",
-	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble", "stone_clack", "burrow", "burrow_surge", "screech", "stomp"]
+	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble", "stone_clack", "burrow", "burrow_surge", "screech", "stomp", "land", "decoy", "burst", "roar", "capture"]
 const REAL_FILES := ["stone01.ogg", "mud02.ogg", "leaves01.ogg", "leaves02.ogg", "gravel.ogg", "crickets_1.mp3"]
 
 ## Builds every synthesised sound and loads every recording up front. Building one in GDScript takes tens of
@@ -406,6 +407,35 @@ static func _build(key: String) -> AudioStreamWAV:
 			_add(a, _burst(0.15, 200.0, 2400.0, 26.0, 0.001), 0.7)
 			_add(a, _lp(_arr(0.8, func(t): return _noise() * exp(-t * 4.0)), 120.0), 0.9, 0.04)
 			return _out(a, 0.95, 1200.0)
+		"land":
+			# a heavy landing: a dull thud and a short scrape of claws on stone
+			var a := _thump(0.35, 95.0, 42.0, 11.0)
+			_add(a, _burst(0.25, 300.0, 2600.0, 14.0, 0.004), 0.55, 0.02)
+			return _out(a, 0.85, 2400.0)
+		"capture":
+			# being caught: a heavy blow and a falling tone that hangs for a moment
+			var ph := [0.0]
+			var a := _thump(0.5, 80.0, 30.0, 6.0)
+			_add(a, _arr(0.9, func(t):
+				ph[0] += TAU * lerpf(420.0, 90.0, minf(t / 0.9, 1.0)) / RATE
+				return sin(ph[0]) * exp(-t * 3.0) * minf(t / 0.01, 1.0)), 0.5, 0.05)
+			return _out(a, 0.85, 2200.0)
+		"decoy":
+			# a hollow, flat imitation of a call: no vibrato, no breath, a little too even
+			var a := _voice(0.4, 520.0, 500.0, 0.0, 0.0, [1.0, 0.12], 0.0)
+			_mul(a, func(t): return minf(t / 0.02, 1.0) * exp(-t * 3.2))
+			return _out(a, 0.5, 2200.0)
+		"burst":
+			# the emergency burrow: a long tearing grind with a heavy pulse underneath
+			var a := _burst(1.0, 90.0, 2000.0, 2.2, 0.01)
+			_mul(a, func(t): return 0.55 + 0.45 * sin(TAU * 13.0 * t))
+			_add(a, _thump(0.5, 70.0, 34.0, 5.0), 0.6)
+			return _out(a, 0.9, 2800.0)
+		"roar":
+			# the hunter's roar: a long, rough, very low voice
+			var a := _voice(1.3, 96.0, 52.0, 16.0, 0.09, [1.0, 0.85, 0.65, 0.45, 0.3], 0.3)
+			_mul(a, func(t): return pow(sin(PI * minf(t / 1.3, 1.0)), 0.8) * (0.7 + 0.3 * sin(TAU * 31.0 * t)))
+			return _out(a, 0.9, 1800.0)
 		# --- the world ---
 		"drip":
 			# a water drop: a quick rising bloop, then a faint wet echo

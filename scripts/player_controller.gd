@@ -113,6 +113,16 @@ var overload_left: float = 0.0    # a hunter overwhelmed by a screech: hears not
 var _stagger_left: float = 0.0    # shaken by a stomp: slow
 var _stomp_slow: float = 0.0      # the hunter's own stomp wind-up: slow, like a strike
 var test_ability := false
+var test_slot := -1               # tests: use the countermeasure in this slot (0 = R, 1 = V, 2 = B, 3 = T)
+var _cds: Array = [0.0, 0.0, 0.0, 0.0]   # cooldowns of slots 1 to 3 (slot 0 is ability_cd)
+var listening_left: float = 0.0   # a hunter listening to the ground: cannot move, feels the ground much better
+var _burst_left: float = 0.0      # emergency burrow: digs much faster for a while
+var _was_air := false             # landing tracking (a hard landing from a wall or ceiling is heard)
+var _air_top_y := 0.0
+var _air_glided := false
+const LAND_MIN_DROP := 1.6
+const LISTEN_GROUND_MULT := 2.5
+const BURST_DIG_MULT := 2.4
 var held: bool = false           # the hunter is held back during the hiding period: cannot move, act or hear
 
 func is_hunter() -> bool:
@@ -162,7 +172,7 @@ static func ensure_input_actions() -> void:
 		"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
 		"sprint": KEY_SHIFT, "creep": KEY_CTRL, "crawl_toggle": KEY_C,
 		"click": KEY_Q, "call": KEY_E, "jump": KEY_SPACE, "dodge": KEY_ALT, "interact": KEY_F,
-		"tribe_here": KEY_Z, "tribe_danger": KEY_X, "throw_stone": KEY_G, "ability": KEY_R,
+		"tribe_here": KEY_Z, "tribe_danger": KEY_X, "throw_stone": KEY_G, "ability": KEY_R, "ability2": KEY_V, "ability3": KEY_B, "ability4": KEY_T,
 	}
 	for action in binds:
 		if InputMap.has_action(action):
@@ -331,6 +341,8 @@ func get_k_ground() -> float:
 	return _k_ground_base() * (HUNTER_GROUND_MULT if role == "hunter" else 1.0)
 
 func _k_ground_base() -> float:
+	if listening_left > 0.0:
+		return T.k_ground_still * LISTEN_GROUND_MULT
 	if downed:
 		return T.k_ground_downed
 	if is_moving:
@@ -367,6 +379,10 @@ func _physics_process(delta: float) -> void:
 	overload_left = maxf(overload_left - delta, 0.0)
 	_stagger_left = maxf(_stagger_left - delta, 0.0)
 	_stomp_slow = maxf(_stomp_slow - delta, 0.0)
+	listening_left = maxf(listening_left - delta, 0.0)
+	_burst_left = maxf(_burst_left - delta, 0.0)
+	for i in 4:
+		_cds[i] = maxf(float(_cds[i]) - delta, 0.0)
 	_dodge_cd = maxf(_dodge_cd - delta, 0.0)
 	if not is_local:
 		if multiplayer.is_server():
@@ -432,6 +448,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= 9.8 * delta
 	move_and_slide()
+	_track_landing()
 
 	if lunging:
 		_check_pounce_hit(_lunge_from)
@@ -582,6 +599,22 @@ func _cling_step(delta: float, captured: bool, input_dir: Vector2) -> bool:
 		_last_yaw = atan2(-fw.x, -fw.z)
 	return true
 
+## A hard landing (a drop of at least 1.6 m that was not a glide) is heard and felt: the price of dropping off a wall or ceiling.
+func _track_landing() -> void:
+	if clinging or is_on_floor():
+		if is_on_floor() and _was_air and is_local and not _air_glided and NetSession.is_round() \
+				and _air_top_y - global_position.y >= LAND_MIN_DROP and not dead:
+			SensoryBus.request_action(entity_id, "land")
+		_was_air = false
+		_air_top_y = global_position.y
+		_air_glided = false
+	else:
+		if not _was_air:
+			_air_top_y = global_position.y
+		_was_air = true
+		_air_top_y = maxf(_air_top_y, global_position.y)
+		_air_glided = _air_glided or gliding
+
 func _cling_release() -> void:
 	# the origin is at the feet: keep the body's centre where it is, so letting go on a ceiling
 	# drops you from where you hung and does not leave the capsule inside the rock
@@ -589,6 +622,8 @@ func _cling_release() -> void:
 	global_position = centre - Vector3.UP * (T.capsule_height * 0.5)
 	velocity = Vector3.ZERO
 	clinging = false
+	_was_air = false
+	_air_top_y = global_position.y
 	_glide_block = true
 	cling_up = Vector3.UP
 	up_direction = Vector3.UP
@@ -678,7 +713,7 @@ func _update_dig(delta: float, captured: bool) -> bool:
 		_dig_acc = 0.0
 		return false
 	_dig_acc += delta
-	if _dig_acc >= DIG_SECONDS * hardness:
+	if _dig_acc >= DIG_SECONDS * hardness / (BURST_DIG_MULT if _burst_left > 0.0 else 1.0):
 		_dig_acc = 0.0
 		# A capsule from the body to the bite, not a lone sphere: digging up or down then leaves a ramp
 		# you can walk, instead of a ledge above your head.
@@ -746,18 +781,27 @@ func throw_stone() -> void:
 	dir = (dir + Vector3.UP * 0.18).normalized()      # a little loft, as when throwing at a far wall
 	SensoryBus.request_throw(entity_id, get_ear_position(), dir)
 
-## The round's countermeasure: the hunter stomps, a hider screeches. The host validates and applies it; the cooldown here is only
-## for the display and to keep the key from spamming requests.
-func use_ability() -> void:
-	if ability_cd > 0.0 or incapacitated or dead or held or carrying:
+## The round's countermeasures (hider: screech R, false call V, emergency burrow B; hunter: stomp R, roar V, listen B, trail T).
+## The host validates and applies them; the cooldown here is only for the display and to keep a key from spamming requests.
+func abilities() -> Array:
+	return SensoryBus.ROLE_ABILITIES["hunter" if role == "hunter" else "hider"]
+
+func cooldown_of(slot: int) -> float:
+	return ability_cd if slot == 0 else float(_cds[slot])
+
+func use_ability(slot: int = 0) -> void:
+	var list := abilities()
+	if slot >= list.size() or cooldown_of(slot) > 0.0 or incapacitated or dead or held or carrying or listening_left > 0.0:
 		return
-	if role == "hunter":
-		ability_cd = SensoryBus.STOMP_COOLDOWN
-		_stomp_slow = SensoryBus.STOMP_WINDUP
-		SensoryBus.request_action(entity_id, "stomp")
+	var action: String = list[slot]
+	var cd: float = float(SensoryBus.COOLDOWNS[action])
+	if slot == 0:
+		ability_cd = cd
 	else:
-		ability_cd = SensoryBus.SCREECH_COOLDOWN
-		SensoryBus.request_action(entity_id, "screech")
+		_cds[slot] = cd
+	if action == "stomp":
+		_stomp_slow = SensoryBus.STOMP_WINDUP
+	SensoryBus.request_action(entity_id, action)
 
 func ability_name() -> String:
 	return "STOMP" if role == "hunter" else "SCREECH"
@@ -774,6 +818,12 @@ func apply_effect(kind: String, secs: float) -> void:
 				_cling_release()
 		"stagger":
 			_stagger_left = secs
+		"burst":
+			_burst_left = secs
+		"listen":
+			listening_left = secs
+			velocity.x = 0.0
+			velocity.z = 0.0
 
 func cancel_lunge() -> void:
 	_lunge_time = 0.0
@@ -790,9 +840,15 @@ func _handle_actions(input_dir: Vector2, wish: Vector3, forward: Vector3) -> voi
 		SensoryBus.request_action(entity_id, "tribe_danger")
 	if Input.is_action_just_pressed("throw_stone") and not carrying and not clinging:
 		throw_stone()
-	if (Input.is_action_just_pressed("ability") or test_ability) and NetSession.is_round():
-		test_ability = false
-		use_ability()
+	if NetSession.is_round():
+		if Input.is_action_just_pressed("ability") or test_ability:
+			test_ability = false
+			use_ability(0)
+		for i in 3:
+			if Input.is_action_just_pressed(["ability2", "ability3", "ability4"][i]) or test_slot == i + 1:
+				if test_slot == i + 1:
+					test_slot = -1
+				use_ability(i + 1)
 	# Left mouse: a short claw strike on whatever is right in front; while running (Shift + moving) it is a lunge
 	# instead. Digging is the right mouse button, so defending yourself can never start an excavation.
 	var lmb := Input.is_action_just_pressed("melee")
@@ -1045,6 +1101,8 @@ func _mode_speed() -> float:
 			s *= HUNTER_WINDUP_SLOW      # committed: it cannot chase while it strikes
 	if injured:
 		s *= T.injured_speed_mult
+	if listening_left > 0.0:
+		return 0.0                   # listening to the ground: it holds perfectly still
 	if _stagger_left > 0.0:
 		s *= 0.35                    # shaken by a stomp
 	if _stomp_slow > 0.0:

@@ -26,6 +26,7 @@ var _flash_ring: AudioStreamPlayer
 func _ready() -> void:
 	_ensure_occluded_bus()
 	SensoryBus.event_received.connect(_on_event)
+	SensoryBus.trail_shown.connect(_on_trail)
 	var layer := CanvasLayer.new()
 	layer.layer = 90
 	add_child(layer)
@@ -49,6 +50,15 @@ func _process(_delta: float) -> void:
 	elif _flash_total > 0.0:
 		_flash_total = 0.0
 		_flash.color.a = 0.0
+
+## Trail investigation: marks where hiders dug a while ago (old, slightly off, never a live position), warm and dim.
+func _on_trail(points: Array) -> void:
+	if player == null or not player.is_local or renderer == null:
+		return
+	for p in points:
+		var age: float = float(p["age"])
+		var strength := clampf(1.0 - age / SensoryBus.TRAIL_MAX_AGE, 0.25, 0.8)
+		renderer.add_ping(p["pos"], 3.0, strength, 1, 14.0, Color(0.95, 0.78, 0.35), "")
 
 func _start_ring() -> void:
 	if _flash_ring != null and is_instance_valid(_flash_ring):
