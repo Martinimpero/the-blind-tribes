@@ -10,6 +10,7 @@ var step := 0
 var t := 0.0
 var stomps := 0
 var plants := 0
+var roars := 0
 
 func ok(cond: bool, what: String) -> void:
 	if not cond:
@@ -28,7 +29,9 @@ func _ready() -> void:
 		if ev.type == SE.Type.STOMP:
 			stomps += 1
 		elif ev.type == SE.Type.PLANT:
-			plants += 1)
+			plants += 1
+		elif ev.type == SE.Type.GROWL and ev.variant == 1:
+			roars += 1)
 
 func _physics_process(delta: float) -> void:
 	t += delta
@@ -65,5 +68,36 @@ func _physics_process(delta: float) -> void:
 			if stomps >= 1 or t > 3.0:
 				ok(plants >= 1 and stomps >= 1, "the AI hunter stomps with a wind-up tell (plants %d, stomps %d)" % [plants, stomps])
 				ok(ai._stomp_ready_at > 0.0, "and then has a cooldown")
+				step = 4
+				t = 0.0
+		4:
+			ai._last_perceived = ai._t
+			ai.target = ai.global_position + Vector3(2, 0, 0)
+			ai._stomp_ready_at = ai._t + 99.0           # the stomp is recharging: the roar comes instead
+			if roars >= 1 or t > 3.0:
+				ok(roars >= 1, "with the stomp recharging, the AI hunter roars (%d)" % roars)
+				# a trace of old digging near it, and it goes to look
+				SensoryBus._trail.append({"pos": ai.global_position + Vector3(6, 0, 0), "t": SensoryBus.now() - 20.0})
+				ai._trail_ready_at = 0.0
+				ai.state = ai.S.SEARCH
+				ai._state_t = 0.0
+				ai._has_search_goal = false
+				step = 5
+				t = 0.0
+		5:
+			if t > 0.3:
+				ok(ai.state == ai.S.INVESTIGATE and ai.target.distance_to(ai.global_position) < 12.0, "it follows an old trace of digging (same list as a human hunter)")
+				ok(ai._trail_ready_at > ai._t, "and the trail has a cooldown")
+				ai.state = ai.S.SEARCH
+				ai._state_t = 0.0
+				ai._trail_ready_at = ai._t + 99.0
+				ai._listen_ready_at = 0.0
+				ai._search_goal = ai.global_position + Vector3(0.1, 0, 0)
+				ai._has_search_goal = true
+				step = 6
+				t = 0.0
+		6:
+			if ai._listen_left > 0.0 or t > 2.0:
+				ok(ai._listen_left > 1.0, "at the end of a search leg it stops to listen to the ground (%.1f s)" % ai._listen_left)
 				print("AIABILITYTEST DONE failed=%d" % failed)
 				get_tree().quit(1 if failed > 0 else 0)

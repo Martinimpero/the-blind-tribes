@@ -53,6 +53,11 @@ var _chamber_ignore_until: float = -1.0
 var _deaf_left: float = 0.0           # a screech overwhelmed its hearing: it hears nothing for a while
 var _stomp_ready_at: float = 0.0
 var _stomp_pause_left: float = 0.0    # standing still for the stomp wind-up
+var _listen_left: float = 0.0         # ground listening: standing still, the ground sense is much sharper
+var _listen_ready_at: float = 0.0
+var _roar_ready_at: float = 0.0
+var _trail_ready_at: float = 0.0
+const LISTEN_GROUND_MULT := 2.5       # the same factor a human hunter gets
 var frozen: bool = false              # round mode: held back during the hiding period (hears nothing, does not move)
 
 func _ready() -> void:
@@ -110,7 +115,7 @@ func _on_event(ev) -> void:
 	if _t < _chamber_ignore_until and cave.in_start_chamber(ev.origin):
 		return  # it gave up on the refuge: noise from inside no longer draws it
 	var r: Dictionary = Propagation.evaluate(ev, global_position + Vector3.UP * 0.6,
-		global_position, T.predator_k_air, T.predator_k_ground)
+		global_position, T.predator_k_air, T.predator_k_ground * (LISTEN_GROUND_MULT if _listen_left > 0.0 else 1.0))
 	var sa: float = r["s_air"]
 	var sg: float = r["s_ground"]
 	var s: float = maxf(sa, sg)
@@ -202,6 +207,9 @@ func _physics_process(delta: float) -> void:
 	if _stomp_pause_left > 0.0:
 		_stomp_pause_left -= delta
 		return                                   # winding up the stomp: it cannot move
+	if _listen_left > 0.0:
+		_listen_left -= delta
+		return                                   # listening to the ground: it stands still
 	# Suspicion decays 1 per period, starting decay_delay after the last gain.
 	if suspicion > 0.0 and _t - _last_gain >= T.suspicion_decay_delay:
 		suspicion = maxf(0.0, suspicion - delta / T.suspicion_decay_period)
@@ -250,8 +258,23 @@ func _search(delta: float) -> void:
 	if not _has_search_goal:
 		_search_goal = _pick_search_point()
 		_has_search_goal = true
+	if _trail_ready_at <= _t and NetSession.is_round():
+		_trail_ready_at = _t + SensoryBus.COOLDOWNS["trail"]
+		var pts: Array = SensoryBus.trail_points(self)         # old digging nearby, as a human hunter would be shown
+		if not pts.is_empty():
+			var best: Dictionary = pts[0]
+			for p in pts:
+				if (p["pos"] as Vector3).distance_to(global_position) < (best["pos"] as Vector3).distance_to(global_position):
+					best = p
+			target = best["pos"]
+			has_target = true
+			_enter(S.INVESTIGATE)
+			return
 	if _move_to(_search_goal, T.predator_speed_patrol, delta):
 		_has_search_goal = false
+		if _t >= _listen_ready_at and NetSession.is_round():      # at the end of a search leg: stop and feel the ground
+			_listen_ready_at = _t + SensoryBus.COOLDOWNS["listen"]
+			_listen_left = SensoryBus.LISTEN_S
 
 func _hunt(delta: float) -> void:
 	if _t - _last_perceived >= T.predator_lose_track:
@@ -270,6 +293,10 @@ func _hunt(delta: float) -> void:
 		_stomp_pause_left = SensoryBus.STOMP_WINDUP
 		SensoryBus.request_action(entity_id, "stomp")
 		return
+	# the stomp is recharging and the sound is close: roar, to make whoever is hiding nearby cry out
+	if _t >= _roar_ready_at and has_target and global_position.distance_to(target) < 7.0 and NetSession.is_round():
+		_roar_ready_at = _t + SensoryBus.COOLDOWNS["roar"]
+		SensoryBus.request_action(entity_id, "roar")
 	_step_sound("predator_run", delta)
 	_move_to(target, T.predator_speed_hunt, delta)
 

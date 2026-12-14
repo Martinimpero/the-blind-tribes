@@ -294,7 +294,9 @@ func _decoy_origin(ent: Node3D) -> Vector3:
 
 ## Host: the hunter reads disturbed ground around it. Old digging only (new digging is heard anyway), shown slightly off, never
 ## a live position. The result goes to the hunter's own machine.
-func _investigate_trail(hunter: Node3D) -> void:
+## What a trail investigation shows a hunter standing here: old digging nearby, slightly off. A human hunter gets it drawn on the map;
+## the AI hunter gets exactly the same list (no exact positions, nothing the human could not have).
+func trail_points(hunter: Node3D) -> Array:
 	var now_t := now()
 	var out: Array = []
 	for e in _trail:
@@ -305,6 +307,10 @@ func _investigate_trail(hunter: Node3D) -> void:
 			continue
 		var jit := Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)) * TRAIL_JITTER
 		out.append({"pos": (e["pos"] as Vector3) + jit, "age": age})
+	return out
+
+func _investigate_trail(hunter: Node3D) -> void:
+	var out := trail_points(hunter)
 	if hunter.get("is_local") == true or not NetSession.has_remote_peer() or NetSession.peer_of_slot(int(hunter.get("entity_id"))) <= 1:
 		trail_shown.emit(out)
 	else:
