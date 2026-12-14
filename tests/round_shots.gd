@@ -220,6 +220,49 @@ func _ready() -> void:
 		await snap("e1_result.png")
 		get_tree().quit()
 		return
+	if OS.get_environment("MODE") == "showcase":
+		# The integrated visual prototype, in the real game on the Ancient Ruins map: the Great Hall (arch, masonry pillars), rock,
+		# a hunter and a hider as sensory silhouettes side by side. Shot 1 shows the geometry (developer reveal-all), shot 2 is the
+		# real view after a loud pulse.
+		NetSession.round_flag = true
+		NetSession.terrain_seed = 4
+		world = load("res://scenes/main.tscn").instantiate()
+		add_child(world)
+		await frames(60)
+		pl = get_tree().get_first_node_in_group("players")
+		var DevL5 = load("res://scripts/dev_labels.gd")
+		if DevL5.on:
+			DevL5.toggle(get_tree())
+		var rend5: Node
+		for c in world.get_children():
+			if c.get_script() == load("res://scripts/perception_renderer.gd"):
+				rend5 = c
+		var hall: Dictionary = {}
+		for rn in rend5.cave.ruins:
+			if rn.get("hall", false):
+				hall = rn
+		var hp: Vector3 = hall["pos"]
+		var y5: float = pl.global_position.y
+		var radial5 := Vector3(0, 0, 1)
+		pl.global_position = Vector3(hp.x, y5, hp.z) - radial5 * 3.4
+		pl.rotation.y = atan2(-radial5.x, -radial5.z)
+		var tang5 := Vector3(1, 0, 0)
+		var hs: MeshInstance3D = rend5._make_silhouette(2, 1.0, 2)
+		hs.global_position = Vector3(hp.x, y5, hp.z) - radial5 * 1.1 + tang5 * 0.9
+		hs.rotation.y = 0.9
+		var hd: MeshInstance3D = rend5._make_silhouette(1, 1.0, 0)
+		hd.global_position = Vector3(hp.x, y5, hp.z) - radial5 * 1.1 - tang5 * 0.9
+		hd.rotation.y = -0.9
+		rend5._mat.set_shader_parameter("reveal_all", 1.0)
+		await frames(30)
+		await snap("v1_hall_silhouettes.png")
+		rend5._mat.set_shader_parameter("reveal_all", 0.0)
+		await frames(10)
+		SensoryBus.request_action(pl.entity_id, "call")
+		await frames(40)
+		await snap("v2_hall_real_view.png")
+		get_tree().quit()
+		return
 	if OS.get_environment("MODE") == "creature":
 		NetSession.round_flag = true
 		NetSession.terrain_seed = 1
@@ -232,10 +275,11 @@ func _ready() -> void:
 			if c.get_script() == load("res://scripts/perception_renderer.gd"):
 				rend3 = c
 		var fwd := -pl.global_transform.basis.z
+		pl._pitch = -0.32
 		var k3 := 0
-		for fac in [0, 1, 2]:
+		for fac in [0, 2]:
 			var sil: MeshInstance3D = rend3._make_silhouette(2 if fac == 2 else 1, 1.0, [0, 1, 2][fac])
-			sil.global_position = pl.global_position + fwd * 3.2 + pl.global_transform.basis.x * (k3 - 1) * 2.2 + Vector3.UP * float(sil.get_meta("lift"))
+			sil.global_position = pl.global_position + fwd * 3.4 + pl.global_transform.basis.x * (k3 * 2 - 1) * 1.2 + Vector3.UP * float(sil.get_meta("lift"))
 			sil.rotation.y = pl.rotation.y + PI * 0.5
 			k3 += 1
 		await frames(10)

@@ -331,7 +331,7 @@ func _make_silhouette(size_class: int, alpha: float, faction: int, tint = null) 
 	mi.set_meta("tint", tint)
 	mi.set_meta("lift", lift)
 	if lift == 0.0:
-		var k: float = [0.25, 0.45, 0.7][size_class]
+		var k: float = [0.25, 0.38, 0.88][size_class]       # a hunter is more than twice a hider in length and height, and the models differ in shape too
 		mi.scale = Vector3.ONE * k
 	mi.top_level = true
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
