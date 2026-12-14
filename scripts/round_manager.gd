@@ -370,9 +370,11 @@ func _score_event(ev) -> void:
 			return
 		for p in _hiders(get_tree().get_nodes_in_group("players")):
 			if not p.dead and p.global_position.distance_to(src.global_position) <= CLOSE_CALL_M:
-				_pending_calls.append({"id": p.entity_id, "hits": int(p.hits), "t_end": now_t + CLOSE_CALL_S})
+				_pending_calls.append({"id": p.entity_id, "hits": -1, "t_snap": now_t + 0.3, "t_end": now_t + CLOSE_CALL_S})
 
 func _tick_bonus() -> void:
+	if state != S.HUNT:
+		return
 	var now_t := Time.get_ticks_msec() / 1000.0
 	var hpos: Variant = null
 	var hp := _hunter_player()
@@ -382,6 +384,11 @@ func _tick_bonus() -> void:
 		hpos = _hunter().global_position
 	for i in range(_pending_calls.size() - 1, -1, -1):
 		var c: Dictionary = _pending_calls[i]
+		if int(c["hits"]) < 0 and now_t >= float(c["t_snap"]):
+			c["hits"] = 0                     # taken once the strike has resolved: a hit the strike landed is not a close call
+			for p in _hiders(get_tree().get_nodes_in_group("players")):
+				if p.entity_id == int(c["id"]):
+					c["hits"] = int(p.hits)
 		if now_t < float(c["t_end"]):
 			continue
 		_pending_calls.remove_at(i)
