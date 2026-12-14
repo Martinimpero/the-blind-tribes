@@ -20,6 +20,7 @@ W A S D move, Shift run (loud), Ctrl creep (quiet), C crawl. Space jump; Space t
 
 DIGGING
 Right mouse (hold)  dig into the wall in front of you. No cooldown. Loud, and it shakes the ground.
+Hiders dig narrow tunnels the hunter's big body does not fit, and the hunter's own claws are slow. The hunter breaks through with its pursuit dig (key 7), and its stomp makes recently dug tunnels near it creak and then fill with loose rubble that a hider can dig out.
 
 HIDER MOVES
 2  screech: a hunter who hears it is blinded and deafened for a few seconds. Loud, and it points to you.
@@ -29,5 +30,6 @@ HIDER MOVES
 HUNTER MOVES
 2  strike (short wind-up; two hits catch a hider).   3  stomp: shakes hiders off walls and ceilings and makes them stumble.
 4  roar: nearby hiders cry out.   5  listen: stand still and feel the ground much better.   6  trail: shows where hiders dug a while ago.
+7  pursuit dig: for a few seconds the claws break through earth and soft rock quickly and open a tunnel wide enough for the hunter. Loud, and the hunter stays put while digging.
 
 Esc: menu.   F4: audio sliders."""

@@ -265,6 +265,8 @@ static func get_default() -> Resource:
 	"player_wade_walk": Vector2(9, 2),
 	"player_wade_run": Vector2(18, 4),
 	"player_splash": Vector2(20, 5),
+	"tunnel_crack": Vector2(26, 6),       # the warning: audible from some way off
+	"tunnel_collapse": Vector2(32, 12),
 	"stone_impact": Vector2(22, 5),      # a sharp clack on rock: carries far in the air, little tremor
 	"stone_splash": Vector2(14, 0),      # a plop in water: shorter, no tremor
 	"burrower_dig": Vector2(10, 30),     # a grind in the rock: muffled in the air, a strong tremor (the warning)

@@ -25,10 +25,24 @@ const STOMP_RANGE := 14.0
 const STAGGER_S := 1.2                # hiders hit by the stomp move at a fraction of their speed and make a noise
 
 ## The other countermeasures (PROVISIONAL): action -> {role, cooldown, label}. Slot order = key order (R, V, B, T).
-const ROLE_ABILITIES := {"hider": ["screech", "decoy", "burst"], "hunter": ["stomp", "roar", "listen", "trail"]}
-const ABILITY_KEYS := {"hider": ["2", "3", "4"], "hunter": ["3", "4", "5", "6"]}   # the numbered bar: 1 is the quiet sonar, the hunter's 2 is the strike
-const COOLDOWNS := {"screech": 25.0, "stomp": 14.0, "decoy": 10.0, "burst": 30.0, "roar": 18.0, "listen": 10.0, "trail": 20.0}
-const ABILITY_LABELS := {"screech": "SCREECH", "stomp": "STOMP", "decoy": "FALSE CALL", "burst": "BURROW", "roar": "ROAR", "listen": "LISTEN", "trail": "TRAIL"}
+const ROLE_ABILITIES := {"hider": ["screech", "decoy", "burst"], "hunter": ["stomp", "roar", "listen", "trail", "charge"]}
+const ABILITY_KEYS := {"hider": ["2", "3", "4"], "hunter": ["3", "4", "5", "6", "7"]}   # the numbered bar: 1 is the quiet sonar, the hunter's 2 is the strike
+const COOLDOWNS := {"screech": 25.0, "stomp": 14.0, "decoy": 10.0, "burst": 30.0, "roar": 18.0, "listen": 10.0, "trail": 20.0, "charge": 22.0}
+const ABILITY_LABELS := {"screech": "SCREECH", "stomp": "STOMP", "decoy": "FALSE CALL", "burst": "BURROW", "roar": "ROAR", "listen": "LISTEN", "trail": "TRAIL", "charge": "PURSUIT DIG"}
+## Pursuit dig (PROVISIONAL): the hunter's way through a hider's narrow tunnel. For RAMPAGE_S its claws break through several
+## times faster than a hider digs and the tunnel it opens is wide enough for its body; it stays rooted while it digs, plants with
+## a tell when it starts, and every bite is much louder. 22 s before the next.
+const RAMPAGE_S := 5.0
+const RAMPAGE_LOUD := 1.8
+## Tunnel collapse (PROVISIONAL): a stomp makes recently dug narrow tunnel sections near the hunter creak, and 1.4 s later they
+## fill with loose rubble (soft: a hider digs through it in a bite or two, and the hunter's own claws still tear it open). Never
+## within COLLAPSE_SAFE_M of any player when it falls, so nobody is buried: the warning is the creak, the way out is to move.
+const COLLAPSE_WARN_S := 1.4
+const COLLAPSE_SAFE_M := 3.0
+const COLLAPSE_MAX := 3
+const COLLAPSE_SPACING := 3.5
+const COLLAPSE_MAX_AGE := 90.0
+const COLLAPSE_RADIUS := 0.85
 const DECOY_RANGE := 14.0             # a false call lands up to this far ahead of the hider, at the first wall
 const BURST_S := 5.0                  # emergency burrow: digs much faster for this long (and is loud)
 const ROAR_RANGE := 10.0              # hiders this close blurt out a call
@@ -61,7 +75,9 @@ func reset() -> void:
 func _ready() -> void:
 	event_received.connect(func(ev) -> void:
 		# host: remember where hiders dug (for the hunter's trail investigation)
-		if multiplayer.is_server() and ev.type == SE.Type.DIG and ev.faction == SE.Faction.TRIBE and ev.variant <= 2:
+		var src: Node = entities.get(ev.source_id)
+		if multiplayer.is_server() and ev.type == SE.Type.DIG and ev.faction == SE.Faction.TRIBE and ev.variant <= 2 \
+				and not (src != null and is_instance_valid(src) and _is_hunter(src)):
 			_trail.append({"pos": ev.origin, "t": now()})
 			if _trail.size() > 120:
 				_trail.pop_front())
@@ -272,7 +288,15 @@ func _host_action(entity_id: int, action: String) -> void:
 			get_tree().create_timer(STOMP_WINDUP).timeout.connect(_stomp_impact.bind(entity_id))
 		"dig_earth", "dig_sediment", "dig_rock", "dig_fail":
 			_ready_at[key] = t + (0.7 if action == "dig_fail" else 0.25)
-			emit_preset("player_" + action, ent.global_position, entity_id)
+			var loud := RAMPAGE_LOUD if float(ent.get("_rampage_left")) > 0.0 else 1.0
+			emit_preset("player_" + action, ent.global_position, entity_id, loud)
+		"charge":
+			if not _is_hunter(ent):
+				return
+			_ready_at[key] = t + float(COOLDOWNS["charge"])
+			_count_use(entity_id)
+			emit_preset("predator_plant", ent.global_position, entity_id)       # the tell: a heavy plant, then the claws
+			apply_effect_to(ent, "rampage", RAMPAGE_S)
 
 ## Host: where a false call lands: along the hider's facing, up to DECOY_RANGE, stopping short of the first wall.
 func _count_use(eid: int) -> void:
@@ -359,6 +383,48 @@ func _stomp_impact(hunter_id: int) -> void:
 		else:
 			apply_effect_to(p, "stagger", STAGGER_S)
 		emit_preset("player_run", p.global_position, eid)       # the involuntary scramble
+	_collapse_tunnels(hunter)
+
+## Host: the stomp shakes the narrow tunnels dug near the hunter. Each chosen section creaks first (heard far and wide), then fills.
+func _collapse_tunnels(hunter: Node3D) -> void:
+	var picks: Array = []
+	var now_t := now()
+	for i in range(_trail.size() - 1, -1, -1):
+		var e: Dictionary = _trail[i]
+		if now_t - float(e["t"]) > COLLAPSE_MAX_AGE:
+			continue
+		var p: Vector3 = e["pos"]
+		var d := p.distance_to(hunter.global_position)
+		if d > STOMP_RANGE or d < 2.0 or _player_within(p, COLLAPSE_SAFE_M):
+			continue
+		var spaced := true
+		for q in picks:
+			if (q as Vector3).distance_to(p) < COLLAPSE_SPACING:
+				spaced = false
+		if spaced:
+			picks.append(p)
+		if picks.size() >= COLLAPSE_MAX:
+			break
+	for p in picks:
+		emit_preset("tunnel_crack", p, 0)
+		get_tree().create_timer(COLLAPSE_WARN_S).timeout.connect(_collapse_at.bind(p))
+
+func _player_within(p: Vector3, r: float) -> bool:
+	for eid in entities:
+		var e: Node3D = entities[eid]
+		if is_instance_valid(e) and e.is_in_group("players") and e.global_position.distance_to(p) < r:
+			return true
+	return false
+
+func _collapse_at(p: Vector3) -> void:
+	if not multiplayer.is_server() or _player_within(p, COLLAPSE_SAFE_M):
+		return              # somebody came close in the meantime: the section holds
+	var cave := get_tree().get_first_node_in_group("cave")
+	var sync := get_tree().get_first_node_in_group("terrain_sync")
+	if cave == null or sync == null or not cave.has_method("_local"):
+		return
+	sync.request_fill(cave._local(p + Vector3.UP * 0.45), COLLAPSE_RADIUS)
+	emit_preset("tunnel_collapse", p, 0)
 
 ## Host: apply a countermeasure effect to whoever controls this entity (directly, or by message to its owner's machine).
 func apply_effect_to(ent: Node3D, kind: String, secs: float) -> void:

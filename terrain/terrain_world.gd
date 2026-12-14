@@ -97,6 +97,9 @@ func dig_sphere(center: Vector3, radius: float, power: int = 2, rebuild_now: boo
 	var r: Dictionary = volume.carve_sphere(center, radius, power, TerrainVolume.SHELL)
 	return _after_edit(r, rebuild_now)
 
+func fill_sphere(center: Vector3, radius: float, rebuild_now: bool = true) -> int:
+	return _after_edit(volume.fill_sphere(center, radius), rebuild_now)
+
 func dig_capsule(a: Vector3, b: Vector3, radius: float, power: int = 2, rebuild_now: bool = true) -> int:
 	var t0 := Time.get_ticks_usec()
 	var r: Dictionary = volume.carve_capsule(a, b, radius, power, TerrainVolume.SHELL)

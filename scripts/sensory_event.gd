@@ -61,6 +61,8 @@ const PRESETS := {
 	"player_wade_run": [Type.STEP, Faction.TRIBE, Signature.WATER, Size.M, 0],
 	"player_splash": [Type.STEP, Faction.TRIBE, Signature.WATER, Size.L, 1],
 	# A thrown stone landing (M9): belongs to nobody (WORLD), so it is no tribe member to the other player, and only the predator reacts.
+	"tunnel_crack": [Type.AMBIENT, Faction.WORLD, Signature.DRIP, Size.M, 2],              # the roof of a dug tunnel creaks: a collapse is coming
+	"tunnel_collapse": [Type.STONE, Faction.WORLD, Signature.SMALL_QUICK, Size.M, 0],      # rubble falls
 	"stone_impact": [Type.STONE, Faction.WORLD, Signature.SMALL_QUICK, Size.S, 0],
 	"stone_splash": [Type.STONE, Faction.WORLD, Signature.WATER, Size.S, 1],
 	# The burrower (M9): a grind inside the rock (variant 0) and the crack of surging up at someone (variant 1).

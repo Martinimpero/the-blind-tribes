@@ -43,6 +43,7 @@ The host's PC must accept UDP port 24680 (allow it in the Windows firewall promp
 | 3 (hider) / 4 (hunter) | Hider: **false call**, a tribe call that sounds up to 14 m ahead of you (10 s). Hunter: **roar**, hiders within 10 m cry out and stumble for a moment (18 s) |
 | 4 (hider) / 5 (hunter) | Hider: **emergency burrow**, dig about 2.4 times faster for 5 s, very loud (30 s). Hunter: **ground listening**, you cannot move for 4 s but feel footsteps and digging much farther (10 s) |
 | 6 (hunter) | Hunter: **trail**, shows yellow marks where hiders dug 6 s to 2 min ago within 14 m, slightly off (20 s) |
+| 7 (hunter) | Hunter: **pursuit dig**, for 5 s the claws dig about 7 times faster than the hunter's normal digging and about 2.4 times faster than a hider, opening a tunnel wide enough for the hunter; very loud, the hunter stays put while digging (22 s). Hiders dig narrow tunnels (1.1 m) the hunter's body does not fit; the hunter's own digging is slow (1.8 s a bite against 0.6 s). The stomp also makes dug tunnels within 14 m creak, then 1.4 s later fill with soft rubble (never next to a player; a hider digs through it quickly) |
 | Esc | Menu |
 | F4 | Audio sliders |
 

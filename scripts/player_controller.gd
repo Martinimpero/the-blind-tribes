@@ -55,7 +55,15 @@ var test_dig: bool = false
 ## Digging (M4, provisional numbers): hold F to claw at the rock where you look.
 const DUG_SLOPE_DEG := 70.0      # in tunnels the player dug, any incline can be climbed (owner decision C1)
 const DIG_REACH := 1.6          # m from the eyes
-const DIG_RADIUS := 0.65        # m: one bite; a tunnel of about 1.3 m (level tunnels need >= 0.55 to stand in, see tunnel_probe)
+const DIG_RADIUS := 0.55        # m: a hider's bite: a narrow tunnel about 1.1 m across (level tunnels need >= 0.55 to stand in, see tunnel_probe)
+## The hunter is a big animal: its body does not fit a hider's tunnel (1.1 m), so it must widen one, and its claws are made for
+## breaking through, not for patient excavation: slow and wide by itself, fast and loud only with the pursuit dig.
+const HUNTER_RADIUS := 0.42
+const HUNTER_HEIGHT := 1.25
+const HUNTER_DIG_RADIUS := 0.95
+const HUNTER_BITE_SECONDS := 1.8    # per bite in earth, the hunter's own digging (a hider: DIG_SECONDS)
+const RAMPAGE_BITE_SECONDS := 0.25  # per bite in earth during the pursuit dig (loud)
+var _rampage_left: float = 0.0
 const DIG_POWER := 2            # claws: earth, sediment, soft rock. Hard rock needs a stronger tool.
 const DIG_SECONDS := 0.6        # per bite in earth; times the material hardness (about 0.8 m of tunnel per second in earth, half that in soft rock)
 var dig_hint: String = ""       # for the HUD: what F would do right now
@@ -114,7 +122,7 @@ var _stagger_left: float = 0.0    # shaken by a stomp: slow
 var _stomp_slow: float = 0.0      # the hunter's own stomp wind-up: slow, like a strike
 var test_ability := false
 var test_slot := -1               # tests: use the countermeasure in this slot (0 = R, 1 = V, 2 = B, 3 = T)
-var _cds: Array = [0.0, 0.0, 0.0, 0.0]   # cooldowns of slots 1 to 3 (slot 0 is ability_cd)
+var _cds: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # cooldowns of slots 1 and up (slot 0 is ability_cd)
 var listening_left: float = 0.0   # a hunter listening to the ground: cannot move, feels the ground much better
 var _burst_left: float = 0.0      # emergency burrow: digs much faster for a while
 var _was_air := false             # landing tracking (a hard landing from a wall or ceiling is heard)
@@ -139,6 +147,21 @@ func set_role(r: String) -> void:
 		faction = SE.Faction.TRIBE
 		size_class = SE.Size.M
 		signature = SE.Signature.TRIBE_RHYTHM
+
+## Body size standing: (radius, height). The hunter is bigger than a hider.
+func stand_dims() -> Vector2:
+	if role == "hunter":
+		return Vector2(HUNTER_RADIUS, HUNTER_HEIGHT)
+	return Vector2(T.capsule_radius, T.capsule_height)
+
+func dig_radius() -> float:
+	return HUNTER_DIG_RADIUS if role == "hunter" else DIG_RADIUS
+
+## Seconds per bite of this player's claws in a material of this hardness.
+func dig_bite_seconds(hardness: int) -> float:
+	if role == "hunter":
+		return (RAMPAGE_BITE_SECONDS if _rampage_left > 0.0 else HUNTER_BITE_SECONDS) * float(hardness)
+	return DIG_SECONDS * float(hardness) / (BURST_DIG_MULT if _burst_left > 0.0 else 1.0)
 
 ## Cannot move, pounce or interact: downed, dead or held back.
 var incapacitated: bool:
@@ -174,7 +197,7 @@ static func ensure_input_actions() -> void:
 		"click": KEY_1, "jump": KEY_SPACE, "dodge": KEY_ALT, "interact": KEY_F,
 		"tribe_here": KEY_Z, "tribe_danger": KEY_X, "throw_stone": KEY_G,
 		# the numbered bar: 1 the quiet sonar, 2 to 6 the role's moves (hunter: 2 strike, 3 to 6 stomp, roar, listen, trail)
-		"melee": KEY_2, "key2": KEY_2, "key3": KEY_3, "key4": KEY_4, "key5": KEY_5, "key6": KEY_6,
+		"melee": KEY_2, "key2": KEY_2, "key3": KEY_3, "key4": KEY_4, "key5": KEY_5, "key6": KEY_6, "key7": KEY_7,
 	}
 	for action in binds:
 		if InputMap.has_action(action):
@@ -207,8 +230,8 @@ func _ready() -> void:
 	# which toggles is_on_floor() and makes the camera bob. Snap further and stay glued.
 	floor_snap_length = 0.4
 	floor_constant_speed = true
-	_capsule.radius = T.capsule_radius
-	_capsule.height = T.capsule_height
+	_capsule.radius = stand_dims().x
+	_capsule.height = stand_dims().y
 	_col.shape = _capsule
 	_col.position.y = _capsule.height * 0.5
 	add_child(_col)
@@ -389,7 +412,8 @@ func _physics_process(delta: float) -> void:
 	_stomp_slow = maxf(_stomp_slow - delta, 0.0)
 	listening_left = maxf(listening_left - delta, 0.0)
 	_burst_left = maxf(_burst_left - delta, 0.0)
-	for i in 4:
+	_rampage_left = maxf(_rampage_left - delta, 0.0)
+	for i in _cds.size():
 		_cds[i] = maxf(float(_cds[i]) - delta, 0.0)
 	_dodge_cd = maxf(_dodge_cd - delta, 0.0)
 	if not is_local:
@@ -626,8 +650,8 @@ func _track_landing() -> void:
 func _cling_release() -> void:
 	# the origin is at the feet: keep the body's centre where it is, so letting go on a ceiling
 	# drops you from where you hung and does not leave the capsule inside the rock
-	var centre := global_position + cling_up * (T.capsule_height * 0.5)
-	global_position = centre - Vector3.UP * (T.capsule_height * 0.5)
+	var centre := global_position + cling_up * (stand_dims().y * 0.5)
+	global_position = centre - Vector3.UP * (stand_dims().y * 0.5)
 	velocity = Vector3.ZERO
 	clinging = false
 	_was_air = false
@@ -700,7 +724,7 @@ func _update_dig(delta: float, captured: bool) -> bool:
 						best_d = d
 						hardness = vol.hardness_at(c.x, c.y, c.z)
 						mat = vol.material[vol.idx(c.x, c.y, c.z)]
-	if sync.blocked_by_water(cave._local(global_position), hit, DIG_RADIUS):
+	if sync.blocked_by_water(cave._local(global_position), hit, dig_radius()):
 		dig_hint = "Water: you cannot dig here"
 		_dig_acc = 0.0
 		return false
@@ -721,12 +745,12 @@ func _update_dig(delta: float, captured: bool) -> bool:
 		_dig_acc = 0.0
 		return false
 	_dig_acc += delta
-	if _dig_acc >= DIG_SECONDS * hardness / (BURST_DIG_MULT if _burst_left > 0.0 else 1.0):
+	if _dig_acc >= dig_bite_seconds(hardness):
 		_dig_acc = 0.0
 		# A capsule from the body to the bite, not a lone sphere: digging up or down then leaves a ramp
 		# you can walk, instead of a ledge above your head.
 		var body: Vector3 = cave._local(global_position + Vector3.UP * 0.35)
-		sync.request_dig("capsule", body, hit, DIG_RADIUS, DIG_POWER)
+		sync.request_dig("capsule", body, hit, dig_radius(), DIG_POWER)
 		SensoryBus.request_action(entity_id, dig_action_for(mat))
 	return true
 
@@ -828,6 +852,8 @@ func apply_effect(kind: String, secs: float) -> void:
 			_stagger_left = secs
 		"burst":
 			_burst_left = secs
+		"rampage":
+			_rampage_left = secs
 		"listen":
 			listening_left = secs
 			velocity.x = 0.0
@@ -1031,6 +1057,7 @@ func release_food() -> void:
 func _update_crawl(captured: bool) -> void:
 	if role == "hunter":
 		crawling = false        # too big for crawlspaces
+		_apply_capsule()
 		return
 	if test_drive:
 		if test_crawl and not crawling and not carrying:
@@ -1044,9 +1071,13 @@ func _update_crawl(captured: bool) -> void:
 			crawling = false
 	if carrying and crawling and _can_stand():
 		crawling = false
-	var radius := T.crawl_capsule_radius if crawling else T.capsule_radius
-	var height := T.crawl_capsule_height if crawling else T.capsule_height
-	if not is_equal_approx(_capsule.height, height):
+	_apply_capsule()
+
+## The body shape follows the stance (standing, crawling) and the role (the hunter is bigger).
+func _apply_capsule() -> void:
+	var radius := T.crawl_capsule_radius if crawling else stand_dims().x
+	var height := T.crawl_capsule_height if crawling else stand_dims().y
+	if not is_equal_approx(_capsule.height, height) or not is_equal_approx(_capsule.radius, radius):
 		_capsule.radius = radius
 		_capsule.height = height
 		_col.position.y = height * 0.5

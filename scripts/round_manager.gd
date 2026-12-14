@@ -51,7 +51,7 @@ var _role := Label.new()
 var _warn := Label.new()
 var _ability := Label.new()
 var _bar := AbilityBar.new()
-const ICONS := {"screech": "screech", "stomp": "stomp", "decoy": "decoy", "burst": "burst", "roar": "roar", "listen": "listen", "trail": "trail"}
+const ICONS := {"screech": "screech", "stomp": "stomp", "decoy": "decoy", "burst": "burst", "roar": "roar", "listen": "listen", "trail": "trail", "charge": "charge"}
 var _vignette := ColorRect.new()      # red edges while wounded
 var _was_dead := false
 var _sting: AudioStreamPlayer

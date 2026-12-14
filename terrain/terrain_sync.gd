@@ -101,6 +101,11 @@ func _build(seed: int) -> void:
 
 # ---- requesting an edit (either peer calls this) -------------------------------------------
 
+## Host: a tunnel collapse fills the sphere with rubble (soft, diggable). Same log and broadcast as a dig, so every peer agrees.
+func request_fill(center: Vector3, radius: float) -> void:
+	if multiplayer.is_server():
+		_host_accept(1, "fill", center, center, radius, 1)
+
 ## kind "sphere" uses a and radius; "capsule" uses a, b and radius. Returns nothing: the edit
 ## shows up through edit_applied once the host has accepted it (instantly on the host).
 func request_dig(kind: String, a: Vector3, b: Vector3, radius: float, power: int) -> void:
@@ -122,7 +127,9 @@ func _host_accept(sender: int, kind: String, a: Vector3, b: Vector3, radius: flo
 	_tokens = minf(MAX_EDITS_PER_SEC, _tokens + (now - _last_t) * MAX_EDITS_PER_SEC)
 	_last_t = now
 	var size := world.volume.size_m()
-	var ok := (kind == "sphere" or kind == "capsule") and is_finite(radius) and radius > 0.0
+	var ok := (kind == "sphere" or kind == "capsule" or kind == "fill") and is_finite(radius) and radius > 0.0
+	if kind == "fill" and from_client:
+		ok = false                       # only the host makes rubble (a tunnel collapse)
 	for v in [a, b]:
 		ok = ok and is_finite(v.x) and is_finite(v.y) and is_finite(v.z)
 	ok = ok and AABB(Vector3.ZERO, size).has_point(a) and AABB(Vector3.ZERO, size).has_point(b)
@@ -161,7 +168,9 @@ var last_apply_ms: float = 0.0   # profiling: the whole cost of the latest edit 
 
 func _apply(kind: String, a: Vector3, b: Vector3, radius: float, power: int) -> void:
 	var t0 := Time.get_ticks_usec()
-	if kind == "sphere":
+	if kind == "fill":
+		world.fill_sphere(a, radius)
+	elif kind == "sphere":
 		world.dig_sphere(a, radius, power)
 	else:
 		world.dig_capsule(a, b, radius, power)

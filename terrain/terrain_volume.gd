@@ -114,6 +114,33 @@ func _carve(lo: Vector3, hi: Vector3, power: int, shell: int, sdf: Callable) -> 
 		return {"changed": 0, "aabb": AABB()}
 	return {"changed": changed, "aabb": AABB(Vector3(mn) * voxel, Vector3(mx - mn) * voxel)}
 
+## Rubble: makes the samples inside the sphere solid again (and soft: sediment, which any claws dig through). Used by a tunnel
+## collapse. Returns the same kind of dirty box as a carve.
+func fill_sphere(center: Vector3, radius: float) -> Dictionary:
+	var x0 := maxi(floori((center.x - radius) / voxel) - 1, 1)
+	var y0 := maxi(floori((center.y - radius) / voxel) - 1, 1)
+	var z0 := maxi(floori((center.z - radius) / voxel) - 1, 1)
+	var x1 := mini(ceili((center.x + radius) / voxel) + 1, nx - 1)
+	var y1 := mini(ceili((center.y + radius) / voxel) + 1, ny - 1)
+	var z1 := mini(ceili((center.z + radius) / voxel) + 1, nz - 1)
+	var changed := 0
+	var mn := Vector3i(1 << 20, 1 << 20, 1 << 20)
+	var mx := Vector3i(-1, -1, -1)
+	for z in range(z0, z1 + 1):
+		for y in range(y0, y1 + 1):
+			for x in range(x0, x1 + 1):
+				var i := idx(x, y, z)
+				var d := radius - (Vector3(x, y, z) * voxel).distance_to(center)
+				if d > 0.0 and d > density[i]:
+					density[i] = minf(d + 0.1, SOLID)
+					material[i] = Mat.SEDIMENT
+					changed += 1
+					mn = Vector3i(mini(mn.x, x), mini(mn.y, y), mini(mn.z, z))
+					mx = Vector3i(maxi(mx.x, x), maxi(mx.y, y), maxi(mx.z, z))
+	if changed == 0:
+		return {"changed": 0, "aabb": AABB()}
+	return {"changed": changed, "aabb": AABB(Vector3(mn) * voxel, Vector3(mx - mn) * voxel)}
+
 ## Makes the ground below `level` (metres) solid again inside a horizontal disc: used by the
 ## generator to give rooms a flat, walkable floor. Generation only, never player digging.
 func fill_below(center_xz: Vector2, radius: float, level: float) -> void:
