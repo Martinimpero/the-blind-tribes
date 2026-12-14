@@ -57,6 +57,14 @@ var _listen_left: float = 0.0         # ground listening: standing still, the gr
 var _listen_ready_at: float = 0.0
 var _roar_ready_at: float = 0.0
 var _trail_ready_at: float = 0.0
+var _charge_ready_at: float = 0.0
+var _rampage_left: float = 0.0        # pursuit dig in progress (the AI uses the same move, rules and cooldown as a human hunter)
+var _narrow_checked_at: float = -10.0
+var _narrow: bool = false             # the heard target is somewhere only a hider's narrow tunnel leads to
+var _exit_goal := Vector3(INF, 0, INF)
+var _exit_checked_at: float = -10.0
+var _dig_tick: float = 0.0
+const RAMPAGE_SPEED := 1.8            # m/s: the measured advance of a human pursuit dig (8.19 m in 4.5 s)
 const LISTEN_GROUND_MULT := 2.5       # the same factor a human hunter gets
 var frozen: bool = false              # round mode: held back during the hiding period (hears nothing, does not move)
 
@@ -101,9 +109,10 @@ func _on_stone(ev) -> void:
 ## A hider's screech: it hears nothing for a while (the screech's own noise is what it heard last).
 func blind_for(secs: float) -> void:
 	_deaf_left = maxf(_deaf_left, secs)
+	_rampage_left = 0.0               # a screech cuts a pursuit dig short, for the AI too
 
 func _on_event(ev) -> void:
-	if frozen or _deaf_left > 0.0:
+	if frozen or _deaf_left > 0.0 or ev.source_id == entity_id:
 		return
 	if multiplayer.is_server() and ev.type == SE.Type.STONE:
 		_on_stone(ev)
@@ -239,6 +248,9 @@ func _patrol(delta: float) -> void:
 		_wp = (_wp + 1) % _waypoints.size()
 
 func _investigate(delta: float) -> void:
+	if NetSession.is_round() and has_target and _tunnel_tactics(delta):
+		_sniffing = false
+		return
 	if _sniffing:
 		_tick("predator_sniff", delta, 0.5)
 		_sniff_left -= delta
@@ -297,8 +309,72 @@ func _hunt(delta: float) -> void:
 	if _t >= _roar_ready_at and has_target and global_position.distance_to(target) < 7.0 and NetSession.is_round():
 		_roar_ready_at = _t + SensoryBus.COOLDOWNS["roar"]
 		SensoryBus.request_action(entity_id, "roar")
+	if NetSession.is_round() and has_target and _tunnel_tactics(delta):
+		return
 	_step_sound("predator_run", delta)
 	_move_to(target, T.predator_speed_hunt, delta)
+
+## TUNNEL TACTICS (the AI uses the same moves, cooldowns and senses as a human hunter; the map's connectivity is knowledge of the
+## cave, and `target` is only where it HEARD something). When what it hears is somewhere only a narrow passage leads to:
+##  1. stomp first, if it is close enough: a stomp collapses recent hider tunnels (and shakes cling-ers);
+##  2. otherwise pursuit dig straight at the sound, for as long as the move lasts (a screech ends it);
+##  3. otherwise go to the exit of that passage it can reach before the hider could (an interception), and wait there.
+func _tunnel_tactics(delta: float) -> bool:
+	if _rampage_left > 0.0:
+		_rampage_step(delta)
+		return true
+	if cave == null or not cave.has_method("reachable_for"):
+		return false
+	if _t - _narrow_checked_at >= 0.6:
+		_narrow_checked_at = _t
+		var near_ok: bool = cave.reachable_for(global_position, target, false)
+		_narrow = near_ok and not cave.reachable_for(global_position, target, true)
+	if not _narrow:
+		_exit_goal = Vector3(INF, 0, INF)
+		return false
+	var d := global_position.distance_to(target)
+	if _t >= _stomp_ready_at and d < SensoryBus.STOMP_RANGE and d > 2.0:
+		_stomp_ready_at = _t + SensoryBus.STOMP_COOLDOWN
+		_stomp_pause_left = SensoryBus.STOMP_WINDUP
+		SensoryBus.request_action(entity_id, "stomp")
+		return true
+	if _t >= _charge_ready_at and d < 22.0:
+		_charge_ready_at = _t + SensoryBus.COOLDOWNS["charge"]
+		SensoryBus.request_action(entity_id, "charge")
+		_rampage_left = SensoryBus.RAMPAGE_S
+		return true
+	if _t - _exit_checked_at >= 2.0:
+		_exit_checked_at = _t
+		var exits: Array = cave.narrow_exits(target, global_position)
+		_exit_goal = (exits[0]["pos"] as Vector3) if not exits.is_empty() else Vector3(INF, 0, INF)
+	if _exit_goal.x != INF and global_position.distance_to(_exit_goal) > 1.5:
+		_step_sound("predator_run", delta)
+		_move_to(_exit_goal, T.predator_speed_hunt, delta)
+		return true
+	return false
+
+## Pursuit dig, one tick: it stands in its own tunnel and claws towards the sound at RAMPAGE_SPEED, carving a body-wide bore and
+## making the loud dig noise a human pursuit dig makes.
+func _rampage_step(delta: float) -> void:
+	_rampage_left -= delta
+	var dir := target - global_position
+	dir.y = 0.0
+	if dir.length() < 1.2:
+		_rampage_left = 0.0
+		return
+	dir = dir.normalized()
+	var step := RAMPAGE_SPEED * delta
+	var from := global_position
+	global_position += dir * step
+	_face(dir)
+	_dig_tick -= delta
+	if _dig_tick <= 0.0:
+		_dig_tick = 0.45
+		var ts := cave.get_parent().get_node_or_null("TerrainSync") if cave.get_parent() != null else null
+		if ts != null:
+			var a: Vector3 = from + Vector3.UP * 0.5
+			ts.request_dig("capsule", cave._local(a), cave._local(a + dir * 1.2), SensoryBus.HUNTER_DIG_RADIUS_AI, 2)
+		SensoryBus.emit_preset("player_dig_earth", global_position + Vector3.UP * 0.5, entity_id, SensoryBus.RAMPAGE_LOUD)
 
 ## Telegraph (plant + inhale), then a lunge hitting players within the attack range and cone.
 ## Facing is locked at the start of the telegraph, so a sidestep or dodge avoids it.

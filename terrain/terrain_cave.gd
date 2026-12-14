@@ -451,6 +451,43 @@ func set_fullbright(on: bool) -> void:
 
 # ---- routes (same contract as Cave) ---------------------------------------------------------
 
+## Whether a creature of that size (big = the hunter) can walk from a to b right now (dug tunnels count: the nav follows edits).
+func reachable_for(a: Vector3, b: Vector3, big: bool) -> bool:
+	return nav.reachable(_local(a), _local(b), big)
+
+## Where a hider who went into a narrow passage at `target` can come out, as far as a hunter at `hunter` is concerned: for each room
+## near the target, follow the narrow route from the target towards it and take the first point the hunter can reach on foot. Returns
+## candidates {"pos", "hunter_len", "target_len"} sorted so that the exit the hunter can get to before the hider comes first. This is
+## knowledge of the MAP (what the tunnels connect), not of where any player is: `target` is only where the hunter heard it.
+func narrow_exits(target: Vector3, hunter: Vector3, max_range: float = 45.0) -> Array:
+	var out: Array = []
+	var lt := _local(target)
+	var lh := _local(hunter)
+	for i in generator.rooms.size():
+		var rp: Vector3 = generator.rooms[i]["pos"]
+		if Vector2(rp.x - target.x, rp.z - target.z).length() > max_range:
+			continue
+		var pts: Array = nav.path_points(lt, _local(Vector3(rp.x, 0.0, rp.z)), false)
+		if pts.size() < 2:
+			continue
+		var tl := 0.0
+		for k in range(1, pts.size()):
+			tl += (pts[k - 1] as Vector3).distance_to(pts[k])
+			if nav.reachable(lh, pts[k], true):
+				var hp: Array = nav.path_points(lh, pts[k], true)
+				var hl: float = nav.route_length(hp)
+				var wp := _world(pts[k])
+				wp.y = 0.0
+				var dup := false
+				for o in out:
+					if (o["pos"] as Vector3).distance_to(wp) < 3.0:
+						dup = true
+				if not dup:
+					out.append({"pos": wp, "hunter_len": hl, "target_len": tl})
+				break
+	out.sort_custom(func(a, b) -> bool: return (float(a["hunter_len"]) - float(a["target_len"])) < (float(b["hunter_len"]) - float(b["target_len"])))
+	return out
+
 func path_points(a: Vector3, b: Vector3, big: bool = false) -> Array:
 	var t0 := Time.get_ticks_usec()
 	stats["path_calls"] += 1

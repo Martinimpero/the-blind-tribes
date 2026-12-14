@@ -34,6 +34,7 @@ const ABILITY_LABELS := {"screech": "SCREECH", "stomp": "STOMP", "decoy": "FALSE
 ## a tell when it starts, and every bite is much louder. 22 s before the next.
 const RAMPAGE_S := 5.0
 const RAMPAGE_LOUD := 1.8
+const HUNTER_DIG_RADIUS_AI := 0.95    # the hunter's bore, as in player_controller.HUNTER_DIG_RADIUS (kept here for the AI)
 ## Tunnel collapse (PROVISIONAL): a stomp makes recently dug narrow tunnel sections near the hunter creak, and 1.4 s later they
 ## fill with loose rubble (soft: a hider digs through it in a bite or two, and the hunter's own claws still tear it open). Never
 ## within COLLAPSE_SAFE_M of any player when it falls, so nobody is buried: the warning is the creak, the way out is to move.
@@ -314,7 +315,8 @@ func _host_action(entity_id: int, action: String) -> void:
 			_ready_at[key] = t + float(COOLDOWNS["charge"])
 			_count_use(entity_id)
 			emit_preset("predator_plant", ent.global_position, entity_id)       # the tell: a heavy plant, then the claws
-			apply_effect_to(ent, "rampage", RAMPAGE_S)
+			if not ent.is_in_group("predator"):          # the AI runs its own rampage (apply_effect_to would blind it)
+				apply_effect_to(ent, "rampage", RAMPAGE_S)
 
 ## Host: where a false call lands: along the hider's facing, up to DECOY_RANGE, stopping short of the first wall.
 ## Host: 1.0, or HUSH_MULT for the quiet sounds of a hushed hider. Moving, digging or running out the clock ends the hush.
