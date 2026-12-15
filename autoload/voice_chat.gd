@@ -175,6 +175,7 @@ func stop_mic() -> void:
 		_player.queue_free()
 		_player = null
 	_capture = null
+	_gate = VoiceDsp.NoiseGate.new()
 	_pcm.clear()
 	transmitting = false
 	level = 0.0
@@ -219,6 +220,7 @@ func why_not() -> String:
 		return "The hunter cannot speak until the hunt starts."
 	return ""
 
+var _gate := VoiceDsp.NoiseGate.new()
 var _gain := 1.0                    # automatic gain: quiet microphones are lifted so speech reaches a normal level
 
 func _physics_process(delta: float) -> void:
@@ -235,12 +237,7 @@ func _physics_process(delta: float) -> void:
 			for fr in buf:
 				loud = maxf(loud, maxf(absf(fr.x), absf(fr.y)))
 			if want:
-				var rs := _resampler.push(buf)               # not talking: the captured audio is dropped on the spot
-				if loud > 0.03:                              # only real speech sets the gain, never background noise (open mic)
-					_gain = lerpf(_gain, clampf(0.35 / loud, 1.0, 6.0), 0.08)
-				for i in rs.size():
-					rs[i] = clampf(rs[i] * _gain, -1.0, 1.0)
-				_pcm.append_array(rs)
+				_pcm.append_array(_resampler.push(buf))      # not talking: the captured audio is dropped on the spot
 		_watch_signal(delta, n, loud, want or lab_mode)
 		if not want:
 			_pcm.clear()
@@ -263,7 +260,15 @@ func _drain() -> void:
 	while _pcm.size() >= VoiceDsp.PACKET:
 		var chunk := _pcm.slice(0, VoiceDsp.PACKET)
 		_pcm = _pcm.slice(VoiceDsp.PACKET)
-		feed_packet(chunk)
+		# noise gate (keyboard clicks, fans, breathing never get through), then a gain that lifts quiet microphones
+		var a := _gate.push(chunk.slice(0, VoiceDsp.FRAME))
+		a.append_array(_gate.push(chunk.slice(VoiceDsp.FRAME)))
+		var r := VoiceDsp.rms(a)
+		if r > 0.01:
+			_gain = lerpf(_gain, clampf(0.1 / r, 1.0, 6.0), 0.08)
+		for i in a.size():
+			a[i] = clampf(a[i] * _gain, -1.0, 1.0)
+		feed_packet(a)
 
 ## One 40 ms chunk of speech (12 kHz): analyse it, process it for this machine's role, and send it.
 func feed_packet(chunk: PackedFloat32Array) -> void:

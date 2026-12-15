@@ -66,9 +66,19 @@ A round with no hunter, no AI predator and no timer where everybody is a hider, 
 * Chittering (what a hunter would perceive of the speaker) is also heard by the listener in this room, so you can judge both at once.
 * Nobody can be caught and the nest does not count; close a window to leave.
 
-## Sound design change (second test)
+## Sound design change (third test)
 
-Testers found the first chitter and growl too loud and harsh. The chitter is now a bat: very short (10 to 16 ms), clean, falling
-squeaks between 1.5 and 5.4 kHz in quick groups (no noise, no harmonics, smooth envelope), about 5 dB quieter. The growl is now a
-roar made of a low pulse through two moving vocal resonances with breath and a slow rumble, limited gently instead of driven
-through a tanh distortion (its loudness is about a fifth of what it was). Whether it sounds like a bat and a roar is for ears.
+* **Noise gate on the microphone.** Keyboard and mouse clicks, fans and breathing used to be sent as voice. The mic now goes through a
+  gate that only opens for voiced sound (a clear pitch above the noise floor, 3 of 4 frames), looks ahead 60 ms so word starts are not
+  cut, stays open 240 ms so a sentence is not chopped, ramps in 5 ms, and a 100 Hz high-pass removes desk thumps first. The
+  automatic gain now works after the gate. Tested with synthetic speech plus a fan and 5 ms keyboard-click bursts: the clicks drop
+  from about 0.07 to 0.015 RMS (the noise floor) when nobody is talking. A click inside a sentence or within 240 ms of speech still
+  passes, and a whisper with no pitch is dropped. If testers lose quiet words, lower the pitch threshold in `NoiseGate`.
+* **Chitter is sonar clicks.** No tone any more: 4.5 ms soft clicks (a damped 1.5 to 2.9 kHz ring with a touch of air in the first
+  instants), peak about 0.09 (the squeaks were about 0.19). Louder speech gives a faster train of clicks, the pitch band only
+  changes how dull or bright the click is.
+* **Growl is a beast, not a processed voice.** Only the loudness and rhythm of the speech survive now; the pitch contour and vowel
+  colour, which are what make the previous version sound like a voice, are thrown away. A sub-bass rumble (46 to 78 Hz, wandering
+  on its own) plus noise through two slow low resonances and a rolling 17 Hz throat growl. Gentle limiter, no distortion box. It
+  can no longer be used to sing, but calling, taunting and laughing rhythm still comes through. Whether it feels like a monster and
+  not a voice is for ears.
