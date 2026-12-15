@@ -18,6 +18,10 @@ var report: Array = []
 func _ready() -> void:
 	terrain = "terrain" in OS.get_cmdline_user_args()
 	NetSession.terrain_seed = 1 if terrain else -1
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--seed="):
+			terrain = true
+			NetSession.terrain_seed = int(arg.substr(7))      # an authored map: 1000 Cathedral, 2000 Deep, 3000 Warren, 4000 Flooded
 	add_child(load("res://scenes/main.tscn").instantiate())
 
 func _physics_process(_d: float) -> void:
