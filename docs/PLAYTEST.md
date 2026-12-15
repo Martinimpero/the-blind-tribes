@@ -25,6 +25,16 @@ Step by step, including friends far away (Tailscale) and troubleshooting: see `S
 
 The host's PC must accept UDP port 24680 (allow it in the Windows firewall prompt; over the internet use a VPN such as Tailscale or forward that port). **Esc** opens the menu; the game keeps running while it is open.
 
+## Voice test (this build: please try this first)
+
+Hold **V** to talk (push to talk). Use headphones, not speakers, or the mic will pick up the game.
+
+1. **Alone first:** menu > **Test your microphone and the voices**. Hold **V** or **T** and talk. Keys 1/2/3 switch what you hear: 1 = your voice as another hider would hear it, 2 = what the hunter would get instead (creature chittering that carries no words), 3 = the hunter's growl made from your voice. Esc goes back.
+2. **In a round with friends:** hiders hear each other's real voice when close (about 25 m, muffled through rock). The hunter never hears words: only a shared chittering at the spot where someone spoke, the same for everybody, so it does not tell who. Hush makes you quieter and silent to the hunter; False Call fakes chittering. The hunter can also talk: hiders hear a growl, not the voice. Caught players hear nothing of the live round.
+3. **Please tell us:** can you understand each other clearly; does the chittering sound like a creature and does it ever give away words; is the growl scary or silly; is 25 m about right; did talking feel worth the risk; any echo, crackle or delay; did the mic work first try (a crossed-out mouth icon while holding V means it did not).
+
+Nothing is recorded or saved. Voice goes through the host's PC (see `VOICE.txt`). Round numbers are saved locally in `telemetry/rounds.jsonl` in the game's data folder: you can send that file if you like.
+
 ## Controls
 
 | Key | Action |
