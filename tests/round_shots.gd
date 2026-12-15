@@ -220,6 +220,20 @@ func _ready() -> void:
 		await snap("e1_result.png")
 		get_tree().quit()
 		return
+	if OS.get_environment("MODE") == "hitfx":
+		NetSession.round_flag = true
+		world = load("res://scenes/main.tscn").instantiate()
+		add_child(world)
+		await frames(60)
+		var rm6: Node = get_tree().get_first_node_in_group("round")
+		var me6 = get_tree().get_first_node_in_group("players")
+		for k in ["hit_taken", "hit_caught", "strike_hit", "strike_caught", "strike_miss"]:
+			rm6._hitfx.play(k)
+			await get_tree().create_timer(float(HitFx.LEN[k]) * 0.35).timeout
+			await snap("h_%s.png" % k)
+			await get_tree().create_timer(1.5).timeout
+		get_tree().quit()
+		return
 	if OS.get_environment("MODE") == "pause":
 		NetSession.round_flag = true
 		world = load("res://scenes/main.tscn").instantiate()

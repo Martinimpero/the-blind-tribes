@@ -202,7 +202,7 @@ func _on_event(ev) -> void:
 		return      # a hunter held back during the hiding period hears nothing
 	if player.overload_left > 0.0:
 		return      # overwhelmed by a screech: nothing else gets through
-	if ev.is_pulse() and player.entity_id in ev.reveal_receivers and renderer != null:
+	if ev.is_pulse() and player.entity_id in ev.reveal_receivers and renderer != null and not (player.dead and NetSession.is_round()):
 		renderer.add_pulse(ev)
 	if ev.is_pulse():
 		_note_pulse(ev)

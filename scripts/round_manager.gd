@@ -59,17 +59,10 @@ const ICONS := {"screech": "screech", "stomp": "stomp", "decoy": "decoy", "burst
 var _vignette := ColorRect.new()      # red edges while wounded
 var _was_dead := false
 var _sting: AudioStreamPlayer
-var _hitfx := Label.new()             # big centre text for a strike result: HIT / CAUGHT / MISSED, and "YOU WERE HIT"
-var _hitflash := ColorRect.new()      # a short flash over the whole screen with it
+var _hitfx := HitFx.new()             # strike results are drawn and heard, not written (see hit_fx.gd)
 var _hit_snd: AudioStreamPlayer
 var _hit_prev: float = 0.0
-const HITFX := {
-	"hit_taken": ["YOU WERE HIT", "one more hit and you are caught", Color(1.0, 0.25, 0.2)],
-	"hit_caught": ["CAUGHT", "", Color(1.0, 0.25, 0.2)],
-	"strike_hit": ["HIT", "one more hit catches it", Color(1.0, 0.8, 0.3)],
-	"strike_caught": ["CAUGHT ONE", "", Color(1.0, 0.8, 0.3)],
-	"strike_miss": ["MISSED", "", Color(0.7, 0.72, 0.78)],
-}
+const HIT_SOUNDS := {"hit_taken": "hit_flesh", "hit_caught": "caught_boom", "strike_hit": "strike_connect", "strike_caught": "caught_boom", "strike_miss": "whoosh_short"}
 const VIGNETTE_SHADER := """shader_type canvas_item;
 uniform float amount = 0.0;
 void fragment() {
@@ -137,20 +130,7 @@ func _ready() -> void:
 	_listen_rect.color = Color(1, 1, 1, 1)
 	add_child(_listen_rect)
 	move_child(_listen_rect, 1)
-	_hitfx.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_hitfx.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_hitfx.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_hitfx.offset_top = -90
-	_hitfx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hitfx.add_theme_font_size_override("font_size", 46)
-	_hitfx.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	_hitfx.add_theme_constant_override("outline_size", 8)
-	_hitfx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hitfx)
-	_hitflash.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_hitflash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hitflash.color = Color(1, 1, 1, 0)
-	add_child(_hitflash)
 	_hit_snd = AudioStreamPlayer.new()
 	add_child(_hit_snd)
 	_sting = AudioStreamPlayer.new()
@@ -594,17 +574,10 @@ func _process(_delta: float) -> void:
 	if me != null and me.dead and state != S.ENDED:
 		_warn.text = "You were caught. You are out for this round: the cave goes quiet for you, so there is nothing to tell your friends. The result comes when the round ends."
 	_vignette.material.set_shader_parameter("amount", wounded_amount(me))
-	_hitfx.text = ""
-	_hitflash.color.a = 0.0
-	if me != null and me.hit_fx_left > 0.0 and HITFX.has(me.hit_fx_kind) and state != S.ENDED:
-		var fx: Array = HITFX[me.hit_fx_kind]
-		var k := clampf(me.hit_fx_left / 0.5, 0.0, 1.0)
-		_hitfx.text = String(fx[0]) + ("\n" + String(fx[1]) if String(fx[1]) != "" else "")
-		_hitfx.add_theme_color_override("font_color", Color(fx[2].r, fx[2].g, fx[2].b, minf(k + 0.4, 1.0)))
-		_hitflash.color = Color(fx[2].r, fx[2].g, fx[2].b, 0.30 * clampf((me.hit_fx_left - 1.0) / 0.3, 0.0, 1.0) if me.hit_fx_kind != "strike_miss" else 0.0)
-		if me.hit_fx_left > _hit_prev + 0.2:               # a fresh result: its sound
-			_hit_snd.stream = SoundBank.get_stream({"hit_taken": "capture", "hit_caught": "capture", "strike_hit": "land", "strike_caught": "land", "strike_miss": "whoosh_short"}[me.hit_fx_kind])
-			_hit_snd.play()
+	if me != null and me.hit_fx_left > _hit_prev + 0.2 and HIT_SOUNDS.has(me.hit_fx_kind) and state != S.ENDED:
+		_hitfx.play(me.hit_fx_kind)                    # a fresh result: its picture and its sound
+		_hit_snd.stream = SoundBank.get_stream(HIT_SOUNDS[me.hit_fx_kind])
+		_hit_snd.play()
 	_hit_prev = me.hit_fx_left if me != null else 0.0
 	_listen_rect.material.set_shader_parameter("amount", 1.0 if (me != null and me.listening_left > 0.0) else 0.0)
 	if me != null and me.dead and not _was_dead and state != S.ENDED:

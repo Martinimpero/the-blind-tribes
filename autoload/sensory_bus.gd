@@ -62,6 +62,44 @@ const TRAIL_JITTER := 1.5             # traces are old: they are shown slightly 
 signal trail_shown(points)            # on the hunter's machine: [{pos, age}]
 
 var _hush := {}                       # host: hider id -> {until, anchor}
+## Sonar glimpses (round mode): a pulse that bounces off a creature in line of sight shows it for a moment, unless it is completely
+## still. "Moving" = it travelled more than SEEN_MOVE_M in the last SEEN_WINDOW_S, or it did something loud and busy (dig, burrow).
+const SEEN_WINDOW_S := 0.7
+const SEEN_MOVE_M := 0.3
+const SEEN_SOLID_S := 0.9             # how long the glimpse follows the creature
+const SEEN_GHOST_S := 0.9             # and how long it lingers where it was, fading
+var _hist := {}                       # host: entity id -> [{t, pos}] over the last SEEN_WINDOW_S
+var _busy_at := {}                    # host: entity id -> clock of its last dig/burrow sound
+var _hist_t := 0.0
+
+func _physics_process(delta: float) -> void:
+	if not multiplayer.is_server():
+		return
+	_hist_t += delta
+	if _hist_t < 0.1:
+		return
+	_hist_t = 0.0
+	var t := now()
+	for eid in entities:
+		var e: Node3D = entities[eid]
+		if not is_instance_valid(e):
+			continue
+		var h: Array = _hist.get(eid, [])
+		h.append({"t": t, "pos": e.global_position})
+		while h.size() > 1 and t - float(h[0]["t"]) > SEEN_WINDOW_S:
+			h.pop_front()
+		_hist[eid] = h
+
+## Host: is this creature doing anything a sonar could catch (moving, digging)? A creature that is completely still is not seen.
+func is_active(eid: int) -> bool:
+	if now() - float(_busy_at.get(eid, -10.0)) < SEEN_WINDOW_S + 0.3:
+		return true
+	var h: Array = _hist.get(eid, [])
+	if h.size() < 2:
+		return false
+	var a: Vector3 = h[0]["pos"]
+	var b: Vector3 = h[h.size() - 1]["pos"]
+	return a.distance_to(b) > SEEN_MOVE_M
 var uses := {}                        # host: entity id -> number of countermeasures used this round
 var _trail: Array = []                # host: {pos, t} of every dig bite a hider made
 
@@ -119,6 +157,8 @@ func emit_preset(preset: String, origin: Vector3, source_id: int, radius_mult: f
 	var p: Array = SE.PRESETS[preset]
 	var r: Vector2 = T.radii[preset]
 	radius_mult *= _hush_factor(preset, origin, source_id)
+	if preset.begins_with("player_dig") or preset == "hider_burst" or preset == "predator_plant":
+		_busy_at[source_id] = now()
 	var ev = SE.new()
 	ev.type = p[0]
 	ev.faction = p[1]
@@ -540,7 +580,14 @@ func _build_pulse(ent: Node3D, id: int, click: bool) -> RefCounted:
 		if e.get("faction") == SE.Faction.WORLD:
 			continue
 		if NetSession.is_round():
-			continue      # hide-and-seek: no creature markers from a pulse, nobody gets a radar
+			# hide-and-seek: no radar. A pulse that bounces off a creature in line of sight shows it for a moment, but only if it is
+			# moving or busy: a creature that is completely still (hush, a held breath) gives the sonar nothing to catch.
+			if e.get("dead") == true or e.get("held") == true or not is_active(eid) or not Propagation.has_los(origin, e.global_position + Vector3.UP * 0.3):
+				continue
+			var dly := d / maxf(T.reveal_wave_speed, 1.0)      # the glimpse arrives with the wave
+			ev.revealed.append({"id": eid, "faction": e.get("faction"), "color": e.get("marker_color"), "pos": e.global_position,
+				"size": e.get("size_class"), "sig": e.get("signature"), "solid": SEEN_SOLID_S, "ghost": SEEN_GHOST_S, "delay": dly})
+			continue
 		if Propagation.has_los(origin, e.global_position + Vector3.UP * 0.3):
 			ev.revealed.append({
 				"id": eid,

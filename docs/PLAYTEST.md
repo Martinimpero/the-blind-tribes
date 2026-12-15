@@ -55,7 +55,8 @@ The host's PC must accept UDP port 24680 (allow it in the Windows firewall promp
 - Water changes sound: wading is loud in the air and quiet in the ground. Stones and dripping water are not creatures.
 - Hunter climbing and gliding have their own deep, heavy sounds, different from walking.
 - The host can switch on an optional lobby rule: a hider who stays completely still for 30 s calls out by itself (like a tribe call, repeating every 5 s while still). It is off by default.
-- A sonar pulse tells **you** about the walls. It does not show creatures, to anybody. But it makes noise. **Exception, the sonar clash:** if you and another player click within 2 seconds of each other, close enough and with a clear line between you, you each see the other for a moment.
+- A sonar pulse tells **you** about the walls, and **a creature it bounces off in line of sight (within the pulse's reach) flashes into view for about a second, if it is moving or busy digging**. A creature that is completely still (a hushed hider, a hunter standing and listening) is not seen. Both sonars do this, and the quiet one makes no noise, so it is a real risk to move near a hider's sonar. (**Balance flag, PENDING human testing:** is the quiet sonar now too strong for hiders?) The **sonar clash** still shows you each other for longer when you both click within 2 seconds.
+- Hits are shown and heard, not written: a hider sees red claw slashes and hears a blow and a yelp (a caught hider: the screen closes in dark red and a deep boom); a hunter sees a gold impact burst (a catch: a double ring) with a crunch or a boom, and a miss is a grey swipe and a whoosh.
 - Outline colours show what the rock is made of: brown earth, yellow sediment, grey rock (duller: soft, can be dug; brighter: hard, cannot be dug), purple ancient masonry (cannot be dug), blue water. White rings are sounds.
 
 ## What we want to learn

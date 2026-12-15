@@ -1,4 +1,5 @@
 extends Node
+const SoundBank = preload("res://scripts/sound_bank.gd")
 ## Hit feedback: a hider is told when it is hit and caught, a hunter is told when its strike misses, and the pause page explains
 ## every ability of both roles. Run: godot --headless --path . res://tests/hit_feedback_test.tscn
 var failed := 0
@@ -31,6 +32,15 @@ func _physics_process(delta: float) -> void:
 	pl.hit_fx_left = 0.0
 	pl._hunter_catch(pl.global_position, pl.global_position + Vector3(0, 0, 3), true)
 	ok(pl.hit_fx_kind == "strike_miss", "a strike on nothing says MISSED: " + pl.hit_fx_kind)
+	for k in ["hit_flesh", "strike_connect", "caught_boom"]:
+		ok(SoundBank.get_stream(k).get_length() > 0.2, "sound exists: " + k)
+	var hf := HitFx.new()
+	add_child(hf)
+	for k in HitFx.LEN:
+		hf.play(k)
+		hf.age = 0.1
+		hf.queue_redraw()
+		ok(hf.kind == k and hf.progress() < 1.0, "effect plays: " + k)
 	for n in ["SCREECH", "FALSE CALL", "BURROW", "HUSH"]:
 		ok(UiText.pause_help("hider").contains(n), "pause page (hider) explains " + n)
 	for n in ["STRIKE", "STOMP", "ROAR", "LISTEN", "TRAIL", "PURSUIT DIG"]:

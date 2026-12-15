@@ -183,7 +183,7 @@ func add_pulse(ev) -> void:
 	_push_pulses()
 	pulse_log.append([ev.reveal_radius, (Time.get_ticks_usec() - t0) / 1000.0, ev.source_id])
 	for entry in ev.revealed:
-		_spawn_silhouette(entry, start, ev.pulse_fade, ev.origin, ev.reveal_radius)
+		_spawn_silhouette(entry, start + float(entry.get("delay", 0.0)), float(entry.get("solid", ev.pulse_fade)), ev.origin, ev.reveal_radius, float(entry.get("ghost", -1.0)))
 
 ## A live marker of another player, shown for `fade` seconds (sonar clash). It follows the player while the line from `origin`
 ## stays clear, like the markers of the old creature reveal.
@@ -388,6 +388,9 @@ func _process(_delta: float) -> void:
 		var mi: MeshInstance3D = entry["node"]
 		var alpha := 1.0
 		_retint(mi)
+		if age < 0.0:
+			mi.visible = false          # the wave has not reached it yet
+			continue
 		if age <= entry["fade"]:
 			_follow(entry, mi)
 		else:

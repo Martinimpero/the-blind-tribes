@@ -121,7 +121,7 @@ static func playback_for(ev) -> Dictionary:
 const ALL_KEYS := ["tribe_step", "prey_step", "predator_step", "drag", "breath", "prey_breath", "predator_breath", "prey_feed",
 	"prey_scrabble", "prey_chirp", "click", "call", "here", "danger", "distress", "revive", "whoosh", "whoosh_short",
 	"dig_earth", "dig_sediment", "dig_rock", "dig_fail", "cling", "glide", "predator_sniff", "predator_plant",
-	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble", "stone_clack", "burrow", "burrow_surge", "screech", "stomp", "land", "slip", "decoy", "burst", "roar", "capture"]
+	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble", "stone_clack", "burrow", "burrow_surge", "screech", "stomp", "land", "slip", "decoy", "burst", "roar", "capture", "hit_flesh", "strike_connect", "caught_boom"]
 const REAL_FILES := ["stone01.ogg", "mud02.ogg", "leaves01.ogg", "leaves02.ogg", "gravel.ogg", "crickets_1.mp3",
 	"bfh1_rock_falling_04.ogg", "bfh1_rock_falling_05.ogg", "bfh1_rock_falling_06.ogg", "bfh1_rock_falling_07.ogg",
 	"bfh1_rock_falling_08.ogg", "bfh1_rock_hit_01.ogg", "bfh1_rock_breaking_01.ogg", "bfh1_rock_breaking_03.ogg",
@@ -449,6 +449,29 @@ static func _build(key: String) -> AudioStreamWAV:
 			_add(a, _burst(0.05, 1500.0, 6500.0, 60.0, 0.001), 0.6, 0.17)
 			_add(a, _burst(0.22, 400.0, 2400.0, 9.0, 0.01), 0.55, 0.22)
 			return _out(a, 0.6, 5000.0)
+		"hit_flesh":
+			# you are hit: a tearing slash, a dull blow, and a short pained yelp
+			var a := _burst(0.14, 1400.0, 6500.0, 30.0, 0.001)
+			_add(a, _thump(0.3, 120.0, 48.0, 12.0), 0.95, 0.02)
+			var yelp := _voice(0.28, 760.0, 380.0, 18.0, 0.05, [1.0, 0.5, 0.25], 0.15)
+			_mul(yelp, func(t): return minf(t / 0.01, 1.0) * exp(-t * 7.0))
+			_add(a, yelp, 0.55, 0.05)
+			return _out(a, 0.95, 6500.0)
+		"strike_connect":
+			# your claws land: a crunch of impact and a heavy thump
+			var a := _burst(0.12, 250.0, 3200.0, 24.0, 0.001)
+			_add(a, _thump(0.28, 150.0, 62.0, 13.0), 1.0)
+			_add(a, _burst(0.05, 2500.0, 7000.0, 90.0, 0.001), 0.5, 0.0)
+			return _out(a, 0.95, 5500.0)
+		"caught_boom":
+			# a catch: a deep boom that rings out and sinks away
+			var ph := [0.0]
+			var a := _thump(1.0, 58.0, 24.0, 4.5)
+			_add(a, _arr(1.2, func(t):
+				ph[0] += TAU * lerpf(300.0, 70.0, minf(t / 1.2, 1.0)) / RATE
+				return sin(ph[0]) * exp(-t * 2.6) * minf(t / 0.01, 1.0)), 0.5, 0.03)
+			_add(a, _burst(0.15, 200.0, 2400.0, 20.0, 0.001), 0.6, 0.0)
+			return _out(a, 0.95, 2600.0)
 		"capture":
 			# being caught: a heavy blow and a falling tone that hangs for a moment
 			var ph := [0.0]
