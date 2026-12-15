@@ -8,7 +8,7 @@ Status: implemented, automated tests pass, **not yet judged by human ears**. See
 - **Hiders** hear each other's real voice, positioned in the cave, within 25 m. Rock muffles it and distance weakens it the way the game's own sounds do. A **hushed** hider reaches only hiders within 6 m.
 - **The hunter** never receives a hider's voice. A hider speaking makes a `hider_chitter` sensory event at their position (heard within 14 m through the usual sound model: direction hint, strength, occlusion). The event carries only *chitter codes*: for every 40 ms, a loudness (0 to 9) and one of four pitch bands. Words cannot be recovered from that (about 130 bits per second). The same chitter plays for every hider, so it says "someone is talking over there", not who or what.
 - **A hushed hider** makes no chitter. **False Call** also plays made-up chitter, so the hunter cannot tell a real conversation from a bluff.
-- **The hunter can talk.** Their machine turns the speech into a growl (a low rough carrier that follows the loudness, pitch contour and brightness of the speech) *before* sending. The original speech is never transmitted. Hiders within 25 m hear the growl at the hunter's position.
+- **The hunter can talk.** Their machine turns the speech into a growl (a roar: a low, soft-edged pulse through two moving vocal resonances plus breath and a rolling throat rumble, following the loudness, pitch contour and brightness of the speech, with a gentle limiter and no hard distortion) *before* sending. The original speech is never transmitted. Hiders within 25 m hear the growl at the hunter's position.
 - **Dead players** cannot speak and hear nothing of the round. A hunter held back during the hiding period cannot speak.
 - Voice uses its own network channel (unreliable, ENet channel 7), so it cannot delay game state.
 - **Nothing is recorded.** Audio exists in memory for a few tens of milliseconds. A test checks the voice code never writes audio to disk.
@@ -65,3 +65,10 @@ A round with no hunter, no AI predator and no timer where everybody is a hider, 
 * **F8** processes your voice as the hunter's growl, so the other copy hears what hiders would hear of a hunter that talks.
 * Chittering (what a hunter would perceive of the speaker) is also heard by the listener in this room, so you can judge both at once.
 * Nobody can be caught and the nest does not count; close a window to leave.
+
+## Sound design change (second test)
+
+Testers found the first chitter and growl too loud and harsh. The chitter is now a bat: very short (10 to 16 ms), clean, falling
+squeaks between 1.5 and 5.4 kHz in quick groups (no noise, no harmonics, smooth envelope), about 5 dB quieter. The growl is now a
+roar made of a low pulse through two moving vocal resonances with breath and a slow rumble, limited gently instead of driven
+through a tanh distortion (its loudness is about a fifth of what it was). Whether it sounds like a bat and a roar is for ears.

@@ -15,7 +15,7 @@ const RATE := 12000
 const FRAME := 240              # 20 ms
 const PACKET := 480             # 40 ms: one chitter code, one network packet
 const CODE_BASE := 48
-const CHIRP_HZ := [900.0, 1400.0, 2000.0, 2900.0]   # chirp start frequency per pitch band
+const CHIRP_HZ := [3000.0, 3700.0, 4400.0, 5100.0]   # start frequency of the bat-like squeak per pitch band (12 kHz sampling: below 6 kHz)
 
 # ---------------------------------------------------------------- levels and codes
 
@@ -146,25 +146,26 @@ static func chitter(codes: String, seed_: int = 0) -> PackedFloat32Array:
 		var level := level_of_code(c)
 		if level == 0:
 			continue
+		# a bat: very short, clean, falling squeaks in quick groups (louder speech = a denser, higher-flying group)
 		var base: float = CHIRP_HZ[band_of_code(c)]
-		var k := 1 + level / 4
+		var k := 1 + (level + 1) / 3
 		for j in k:
 			var h := _hash(ci * 7 + j * 131 + seed_)
-			var start := ci * PACKET + j * PACKET / k + int(h * float(PACKET) / (2.0 * k))
-			var f0 := base * (0.94 + 0.12 * _hash(ci * 13 + j + 5 + seed_))
-			var len := 150 + int(40.0 * h)
-			var amp := minf(0.12 + 0.07 * level, 0.8)
+			var start := ci * PACKET + j * PACKET / k + int(h * float(PACKET) / (3.0 * k))
+			var f_hi := base * (0.95 + 0.1 * _hash(ci * 13 + j + 5 + seed_))
+			var f_lo := f_hi * (0.38 + 0.1 * h)
+			var len := 120 + int(70.0 * h)                  # 10 to 16 ms
+			var amp := minf(0.05 + 0.017 * level, 0.2)
 			var phase := 0.0
 			for i in len:
 				var idx := start + i
 				if idx >= out.size():
 					break
 				var t := float(i) / len
-				var f := f0 * pow(1.4, t)
+				var f := f_lo + (f_hi - f_lo) * pow(1.0 - t, 1.7)      # a fast fall, then a slow tail
 				phase += TAU * f / RATE
-				var env := minf(float(i) / 12.0, 1.0) * exp(-t * 5.5)
-				var noise := (_hash(idx * 3 + seed_) - 0.5) * 0.25
-				out[idx] += (sin(phase) + 0.35 * sin(phase * 2.0) + noise) * env * amp
+				var env := sin(PI * t)
+				out[idx] += sin(phase) * env * env * amp
 	for i in out.size():
 		out[i] = clampf(out[i], -1.0, 1.0)
 	return out
@@ -181,36 +182,54 @@ static func _hash(n: int) -> float:
 class Creature extends RefCounted:
 	var an := Analyzer.new()
 	var _phase := 0.0
-	var _phase2 := 0.0
-	var _f := 70.0
+	var _f := 80.0
 	var _env := 0.0
-	var _lp := 0.0
 	var _trem := 0.0
+	var _rough := 0.0
 	var _rng := RandomNumberGenerator.new()
+	var _b1 := [0.0, 0.0]            # two vocal-tract resonances (state-variable filters): the "aaa" of a roar
+	var _b2 := [0.0, 0.0]
+	var _bn := [0.0, 0.0]            # the breath of the roar: noise through the upper resonance
+	var _lp := 0.0
 
 	func _init() -> void:
 		_rng.seed = 7
+
+	static func _svf(st: Array, x: float, fc: float, q: float) -> float:
+		var f := 2.0 * sin(PI * minf(fc, 5000.0) / VoiceDsp.RATE)
+		var low: float = st[1] + f * st[0]
+		var high: float = x - low - st[0] / q
+		var band: float = f * high + st[0]
+		st[0] = band
+		st[1] = low
+		return band
 
 	func process(frame: PackedFloat32Array) -> PackedFloat32Array:
 		var a: Dictionary = an.push(frame)
 		var out := PackedFloat32Array()
 		out.resize(frame.size())
-		var target := clampf(sqrt(float(a["rms"])) * 2.2, 0.0, 1.0) if int(a["level"]) > 0 else 0.0
-		var f_target := 55.0 + _rng.randf() * 6.0
+		var voiced := int(a["level"]) > 0
+		var target := clampf(sqrt(float(a["rms"])) * 1.6, 0.0, 1.0) if voiced else 0.0
+		var f_target := 78.0 + _rng.randf() * 8.0
 		if float(a["f0"]) > 0.0:
-			f_target = clampf(float(a["f0"]) * 0.3, 42.0, 110.0)
-		_f += (f_target - _f) * 0.3
-		var fc := 250.0 + 1500.0 * (0.25 + 0.75 * float(a["bright"]))
-		var alpha := 1.0 - exp(-TAU * fc / VoiceDsp.RATE)
+			f_target = clampf(float(a["f0"]) * 0.5, 62.0, 150.0)
+		_f += (f_target * (1.0 + 0.03 * (_rng.randf() - 0.5)) - _f) * 0.25
+		var bright := float(a["bright"])
+		var f1 := 420.0 + 380.0 * bright              # the mouth opens and closes with the speech: "uuAAaa"
+		var f2 := 950.0 + 900.0 * bright
 		for i in frame.size():
 			_phase = fmod(_phase + _f / VoiceDsp.RATE, 1.0)
-			_phase2 = fmod(_phase2 + _f * 1.5 / VoiceDsp.RATE, 1.0)
-			_trem = fmod(_trem + 23.0 / VoiceDsp.RATE, 1.0)
-			var osc := (_phase * 2.0 - 1.0) * 0.65 + (_phase2 * 2.0 - 1.0) * 0.35
-			osc = tanh(osc * 2.6) + (_rng.randf() - 0.5) * 0.3
-			_lp += alpha * (osc - _lp)
-			_env += (target - _env) * (0.02 if target > _env else 0.004)
-			out[i] = tanh(_lp * _env * (1.0 + 0.35 * sin(TAU * _trem)) * 2.2)
+			_trem = fmod(_trem + 26.0 / VoiceDsp.RATE, 1.0)
+			_rough += ((_rng.randf() - 0.5) - _rough) * 0.04
+			var saw := _phase * 2.0 - 1.0
+			var src := saw - 0.35 * (saw * saw * saw)         # a softer pulse than a bare saw
+			var vt: float = _svf(_b1, src, f1, 5.0) * 1.0 + _svf(_b2, src, f2, 5.0) * 0.7
+			var breath: float = _svf(_bn, (_rng.randf() - 0.5) * 2.0, f2 * 1.3, 2.5) * 0.5
+			var growl_am := 1.0 + 0.28 * sin(TAU * _trem) + 1.2 * _rough      # the rolling rumble in the throat
+			_env += (target - _env) * (0.05 if target > _env else 0.012)
+			var x: float = (vt * 0.9 * growl_am + breath * (0.4 + 0.6 * _env)) * _env
+			_lp += (x - _lp) * 0.7
+			out[i] = clampf(tanh(_lp * 0.9) * 0.72, -1.0, 1.0)             # a gentle limiter, not a distortion box
 		return out
 
 # ---------------------------------------------------------------- sending the real voice
