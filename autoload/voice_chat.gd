@@ -30,6 +30,7 @@ var talk_override := false          # lab: transmit without holding the key
 var transmitting := false
 var level := 0.0                    # mic loudness while transmitting (drawn as a meter)
 var mic_failed := false
+var room_growl := false              # dev audio room (F8): process my voice as the hunter's growl
 var peak := 0.0                     # loudest microphone sample in the last half second (always, not only while talking)
 var silent_s := 0.0                 # how long the microphone has delivered nothing but digital silence
 var notice := ""                    # what to tell the player about the microphone ("" = all well)
@@ -177,6 +178,10 @@ func stop_mic() -> void:
 	transmitting = false
 	level = 0.0
 
+func _unhandled_key_input(e: InputEvent) -> void:
+	if NetSession.audio_room and NetSession.in_game and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F8:
+		room_growl = not room_growl
+
 func _local() -> Node:
 	return SensoryBus.entities.get(NetSession.my_slot())
 
@@ -273,7 +278,7 @@ func feed_packet(chunk: PackedFloat32Array) -> void:
 	var hunter_role := hunter_voice
 	if not lab_mode:
 		var me := _local()
-		hunter_role = me != null and is_instance_valid(me) and me.is_hunter()
+		hunter_role = (me != null and is_instance_valid(me) and me.is_hunter()) or (NetSession.audio_room and room_growl)
 	var voice: PackedByteArray
 	if hunter_role:
 		var g := _creature.process(a)

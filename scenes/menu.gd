@@ -127,6 +127,9 @@ func _build() -> void:
 			audio.visible = true)
 	_main_box.add_child(audio)
 	_button(_main_box, "Test your microphone and the voices", func() -> void: get_tree().change_scene_to_file("res://scenes/voice_lab.tscn"))
+	_button(_main_box, "Audio test room (dev: everyone is a hider; join it with a second copy)", func() -> void:
+		NetSession.audio_room = true
+		_go("host"))
 	_button(_main_box, "Material lab (textured sonar prototype)", func() -> void: get_tree().change_scene_to_file("res://scenes/material_lab.tscn"))
 	var adv_toggle := CheckButton.new()
 	adv_toggle.text = "Advanced options"

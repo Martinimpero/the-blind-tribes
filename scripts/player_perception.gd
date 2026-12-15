@@ -199,7 +199,7 @@ func _note_pulse(ev) -> void:
 func _on_event(ev) -> void:
 	if player == null or player.held:
 		return      # a hunter held back during the hiding period hears nothing
-	if ev.type == SE.Type.CHITTER and not player.is_hunter():
+	if ev.type == SE.Type.CHITTER and not player.is_hunter() and not (NetSession.audio_room and ev.id != player.entity_id):
 		return      # chitter is what the hunter perceives of hiders talking; hiders hear each other directly (voice_chat.gd)
 	if player.overload_left > 0.0:
 		return      # overwhelmed by a screech: nothing else gets through

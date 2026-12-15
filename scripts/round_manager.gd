@@ -235,7 +235,49 @@ func _apply_roles(hunter_id: int) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _rm_roles(hunter_id: int) -> void:
+	NetSession.audio_room = hunter_id < 0         # the host says this round is the dev audio room
 	_apply_roles(hunter_id)
+
+## DEV audio test room (NetSession.audio_room): no hunter, no AI predator, no timer, nobody can be caught; everybody is a hider, spread
+## over the map, so the voices can be tested with a second copy of the game on the same PC.
+var _room_set := false
+func _audio_room_step(players: Array, delta: float) -> void:
+	if not _room_set:
+		_room_set = true
+		_started = true
+		_human_round = true
+		hunter_slot = 0
+		_apply_roles(-1)
+		if NetSession.has_remote_peer():
+			_rm_roles.rpc(-1)
+		var pred := get_tree().get_first_node_in_group("predator")
+		if pred != null:
+			pred.queue_free()
+		var spots: Array = []
+		if cave != null and cave.has_method("marker_positions"):
+			for p in cave.marker_positions("feeding_spot"):
+				if not cave.in_start_chamber(p):
+					spots.append(p)
+		if not spots.is_empty():
+			var chosen: Array = pick_hider_spots(spots, Vector3.ZERO, players.size(), cave)
+			var sorted := players.duplicate()
+			sorted.sort_custom(func(a: Node, b: Node) -> bool: return a.entity_id < b.entity_id)
+			for i in sorted.size():
+				var p: Node = sorted[i]
+				var pos: Vector3 = (chosen[i % chosen.size()] as Vector3) + Vector3.UP * 0.05
+				p.global_position = pos
+				p.velocity = Vector3.ZERO
+				var peer := NetSession.peer_of_slot(p.entity_id)
+				if p.entity_id > 1 and peer > 1:
+					_rm_place.rpc_id(peer, pos)
+	state = S.HUNT
+	t_left = 3600.0
+	total = players.size()
+	caught = 0
+	_sync_acc += delta
+	if _sync_acc >= 0.25 and NetSession.has_remote_peer():
+		_sync_acc = 0.0
+		_rm_sync.rpc(state, t_left, hunter_won, caught, total)
 
 func _begin(players: Array) -> void:
 	_started = true
@@ -328,6 +370,9 @@ func _physics_process(delta: float) -> void:
 		return
 	var players := get_tree().get_nodes_in_group("players")
 	if players.is_empty():
+		return
+	if NetSession.audio_room:
+		_audio_room_step(players, delta)
 		return
 	if not _started:
 		_begin(players)
@@ -638,6 +683,8 @@ func _process(_delta: float) -> void:
 			_top.text = "HUNT  %d:%02d      caught %d / %d" % [secs / 60, secs % 60, caught, total]
 		S.ENDED:
 			_top.text = result_title
+	if NetSession.audio_room:
+		_top.text = "AUDIO TEST ROOM: everybody is a hider.   V: talk   F8: your voice as the hunter's growl (%s)   chitter = what a hunter would hear" % ("ON" if VoiceChat.room_growl else "off")
 	_warn.text = ""
 	var me := NetSync._local_player()
 	var nest: bool = me != null and cave != null and state != S.ENDED and not me.dead and me.role != "hunter" and cave.in_start_chamber(me.global_position)

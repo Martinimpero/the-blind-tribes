@@ -51,3 +51,17 @@ All voice packets go through the **host's computer**. The host's game discards a
 * An automatic gain lifts quiet microphones (up to 24 times) so speech reaches a normal level; the loudness the hunter's chitter
   reflects is measured after that.
 * Voice is asymmetric by design: with two players (one hunter, one hider) nobody hears the other's words.
+
+## Dev audio test room (test the voices with yourself)
+
+A round with no hunter, no AI predator and no timer where everybody is a hider, so two copies of the game on one PC can hear each other.
+
+* From the project: `./tools/audio_room.ps1` opens two windows side by side, joined to each other and started. From a tester build:
+  `./tools/audio_room.ps1 -Exe path\to\TheBlindTribes.exe`.
+* Or by hand: start a copy, press **Audio test room (dev ...)** in the menu, start a second copy, **Join a game** with `127.0.0.1`,
+  ready up in both, start.
+* Use headphones. Hold **V** in the window you talk from (only the focused window sees the key); the other window is the listener:
+  click it to move that player away and test the 25 m range, rock occlusion, Hush and False Call.
+* **F8** processes your voice as the hunter's growl, so the other copy hears what hiders would hear of a hunter that talks.
+* Chittering (what a hunter would perceive of the speaker) is also heard by the listener in this room, so you can judge both at once.
+* Nobody can be caught and the nest does not count; close a window to leave.
