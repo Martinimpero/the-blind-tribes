@@ -45,7 +45,135 @@ uniform vec3 mat_col[5];
 // Each material answers a pulse in its own way: earth absorbs (dimmer), sediment is granular (broken, dotted lines), soft rock is
 // plain, hard rock reflects (brighter, longer), masonry has courses (banded). Water is cyan with ripples.
 const float MAT_GAIN[5] = float[5](0.8, 0.9, 1.0, 1.3, 1.1);
-uniform vec3 water_col : source_color = vec3(0.2, 0.5, 1.0);
+uniform vec3 water_col : source_color = vec3(0.1, 0.85, 1.0);
+
+// ---- Textured sensory terrain -------------------------------------------------------------------------------------------
+// Each material answers a pulse with its own PATTERN (not only its own colour), so the player reads what a surface is made of
+// from its texture: grains (earth), layers (sediment), rough lumps and pits (soft rock), sharp facets (hard rock), blocks with
+// mortar, cracks and chipped corners (masonry). Nothing is permanently visible: the texture exists only where a pulse reached
+// (or memory remembers), it dissolves into patches as it fades, and it shimmers a little (imperfect, temporary, incomplete).
+uniform float tex_on = 0.0;       // 1 = the textured look (a player setting while it is a prototype); 0 = the outline-only look
+
+float h13(vec3 p) {
+	return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+}
+vec3 h33(vec3 p) {
+	p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
+	return fract(sin(p) * 43758.5453);
+}
+float vnoise(vec3 p) {
+	vec3 i = floor(p);
+	vec3 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(h13(i), h13(i + vec3(1, 0, 0)), f.x), mix(h13(i + vec3(0, 1, 0)), h13(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(h13(i + vec3(0, 0, 1)), h13(i + vec3(1, 0, 1)), f.x), mix(h13(i + vec3(0, 1, 1)), h13(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+float fbm3(vec3 p) {
+	return vnoise(p) * 0.5 + vnoise(p * 2.03) * 0.3 + vnoise(p * 4.1) * 0.2;
+}
+// features smaller than ~2 pixels fade to their average instead of shimmering into noise
+float detail_fade(float size, float aa) {
+	return smoothstep(1.5, 4.0, size / aa);
+}
+
+// earth: granular soil, small bright grains over a soft dark body
+float pat_earth(vec3 w, float aa) {
+	float body = 0.28 + 0.32 * vnoise(w * 3.0);
+	float g = vnoise(w * 13.0) * 0.6 + vnoise(w * 29.0 + 7.3) * 0.55;
+	float grains = smoothstep(0.52, 0.8, g);
+	return clamp(mix(body + 0.15, body * 0.7 + grains * 0.85, detail_fade(0.07, aa)), 0.0, 1.0);
+}
+
+// sediment: horizontal strata of different brightness with dark seams and a fine horizontal grain
+float pat_sediment(vec3 w, float aa) {
+	float y = w.y * 3.0 + 2.2 * vnoise(vec3(w.x * 0.45, 0.0, w.z * 0.45)) + 0.1 * vnoise(w * 5.0);
+	float id = floor(y);
+	float f = fract(y);
+	float tone = 0.35 + 0.6 * h13(vec3(id, 1.7, 4.1));
+	float seam = smoothstep(0.0, 0.1, f) * (1.0 - smoothstep(0.9, 1.0, f));
+	float grain = vnoise(vec3(w.x * 12.0, w.y * 38.0, w.z * 12.0));
+	float fine = mix(1.0, 0.75 + 0.5 * grain, detail_fade(0.03, aa));
+	return clamp(mix(0.55, tone * seam, detail_fade(0.12, aa)) * fine, 0.0, 1.0);
+}
+
+// soft rock: rough, irregular lumps with pits and veins, no straight lines
+float pat_soft(vec3 w, float aa) {
+	float lumps = smoothstep(0.3, 0.7, fbm3(w * 2.4));
+	float pits = smoothstep(0.64, 0.76, vnoise(w * 8.5 + 3.1));
+	float vein = 1.0 - smoothstep(0.0, 0.07, abs(vnoise(w * 4.6 + 9.0) - 0.5));
+	float v = 0.25 + 0.6 * lumps - 0.45 * pits + 0.3 * vein;
+	return clamp(mix(0.45, v, detail_fade(0.1, aa)), 0.0, 1.0);
+}
+
+// hard rock: large angular facets of flat tone with bright crisp ridges between them (a 3D voronoi)
+float pat_hard(vec3 w, float aa) {
+	vec3 p = w * 1.25;
+	vec3 ip = floor(p);
+	vec3 fp = fract(p);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	vec3 cid = vec3(0.0);
+	for (int z = -1; z <= 1; z++) {
+		for (int y = -1; y <= 1; y++) {
+			for (int x = -1; x <= 1; x++) {
+				vec3 g = vec3(float(x), float(y), float(z));
+				vec3 r = g + h33(ip + g) - fp;
+				float d = dot(r, r);
+				if (d < d1) {
+					d2 = d1;
+					d1 = d;
+					cid = ip + g;
+				} else if (d < d2) {
+					d2 = d;
+				}
+			}
+		}
+	}
+	float edge = sqrt(d2) - sqrt(d1);
+	float facet = 0.1 + 0.62 * h13(cid + 11.0);
+	float ridge = 1.0 - smoothstep(0.0, 0.08, edge);
+	return clamp(mix(0.4, facet + ridge * 0.9, detail_fade(0.1, aa)), 0.0, 1.0);
+}
+
+// ancient masonry: individual blocks in running bond, dark mortar, hairline cracks, chipped corners, the odd missing block.
+// On floors the same idea becomes flagstones.
+float pat_masonry(vec3 w, vec3 n, float aa) {
+	bool wall = abs(n.y) < 0.7;
+	float ch = 0.5;
+	float bw = 1.15;
+	float v = wall ? w.y : w.z;
+	float u = wall ? (abs(n.x) > abs(n.z) ? w.z : w.x) : w.x;
+	float row = floor(v / ch);
+	float off = (mod(row, 2.0) * 0.5 + h13(vec3(row, 3.0, 4.0)) * 0.35) * bw;
+	float uu = (u + off) / bw;
+	float col = floor(uu);
+	vec2 f = vec2(fract(uu), fract(v / ch));
+	float bh = h13(vec3(col, row, wall ? 1.0 : 2.0));
+	float de = min(min(f.x, 1.0 - f.x) * bw, min(f.y, 1.0 - f.y) * ch);
+	float chip = vnoise(w * 16.0) * (bh > 0.55 ? 1.0 : 0.25);
+	float mw = 0.03 + 0.04 * chip;
+	float mortar = 1.0 - smoothstep(mw, mw + 0.025, de);
+	float ridged = 1.0 - abs(vnoise(vec3(f * vec2(7.0, 4.0), bh * 17.0)) * 2.0 - 1.0);
+	float crack = smoothstep(0.955, 0.99, ridged) * step(0.62, bh);
+	float face = 0.5 + 0.4 * bh + 0.12 * (vnoise(w * 9.0) - 0.5);
+	float missing = step(bh, 0.05);
+	float v_out = face * (1.0 - 0.85 * crack) * (1.0 - mortar * 0.95);
+	v_out = mix(v_out, 0.04, missing);
+	return clamp(mix(0.5, v_out, detail_fade(0.04, aa)), 0.0, 1.0);
+}
+
+float mat_pattern(int m, vec3 w, vec3 n, float aa) {
+	if (m == 0) {
+		return pat_earth(w, aa);
+	} else if (m == 1) {
+		return pat_sediment(w, aa);
+	} else if (m == 2) {
+		return pat_soft(w, aa);
+	} else if (m == 3) {
+		return pat_hard(w, aa);
+	}
+	return pat_masonry(w, n, aa);
+}
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -86,6 +214,7 @@ void fragment() {
 	float lines = near_opacity * (1.0 - smoothstep(near_radius * 0.7, near_radius, length(view.xyz)));
 	float sweep = 0.0;
 	float cont = 0.0;
+	float tex_fill = lines;       // how strongly the surface texture is sensed here (see pat_* above)
 
 	for (int i = 0; i < 8; i++) {
 		if (pulse_b[i].w < 0.5) {
@@ -108,6 +237,11 @@ void fragment() {
 		float fade = 1.0 - age / pulse_b[i].y;
 		float lead = 1.0 + 1.5 * exp(-(front - dist_o) * 3.0);
 		lines = max(lines, clamp(vis * fade * lead, 0.0, 1.0));
+		// the texture is sharpest right behind the sonar front, weaker far from the source, and gone quickly: it is a flash of touch,
+		// not a lit surface
+		float prox = 1.0 - clamp(dist_o / max(pulse_a[i].w, 0.001), 0.0, 1.0);
+		float behind = exp(-(front - dist_o) * 0.9);
+		tex_fill = max(tex_fill, vis * pow(fade, 1.3) * (0.4 + 0.6 * prox) * (0.5 + 0.5 * behind));
 		// the bright sonar front itself, visible on flat floor too
 		// a thin bright front (about 3 px) with a faint short glow behind it, not a wide soft band
 		float fwd = fwidth(dist_o);
@@ -131,6 +265,7 @@ void fragment() {
 				float k = clamp((now - seen_at) / mem_fade, 0.0, 1.0);
 				float m = mix(mem_opacity, mem_floor, k);
 				lines = max(lines, m);
+				tex_fill = max(tex_fill, m * 0.8);
 				// a remembered place keeps its outline and a thin 2 m grid with height contours, so the shape of the cave stays in the mind
 				float my = abs(fract((world.y + 0.25) / 0.5 + 0.5) - 0.5) * 0.5;
 				float mx = abs(fract(world.x / 2.0 + 0.5) - 0.5) * 2.0;
@@ -186,27 +321,42 @@ void fragment() {
 	}
 
 	vec3 map_col = line_color;
+	int mj = 2;
 	if (mat_on > 0.5) {
 		vec3 vp = (world - n * 0.25 + mat_offset) / mat_voxel;
 		// the 3D texture is width = x, height = z (the rows of each layer), depth = y (one layer per height)
 		vec3 uvw = clamp(vec3((vp.x + 0.5) / mat_dims.x, (vp.z + 0.5) / mat_dims.z, (vp.y + 0.5) / mat_dims.y), vec3(0.0), vec3(1.0));
-		int mi = int(texture(mat_tex, uvw).r * 255.0 + 0.5);
-		map_col = mat_col[clamp(mi, 0, 4)];
+		mj = clamp(int(texture(mat_tex, uvw).r * 255.0 + 0.5), 0, 4);
+		map_col = mat_col[mj];
 	}
 	float mat_pat = 1.0;
 	float mat_gain = 1.0;
+	float surf = 0.0;
 	if (mat_on > 0.5) {
-		vec3 vp2 = (world - n * 0.25 + mat_offset) / mat_voxel;
-		vec3 uvw2 = clamp(vec3((vp2.x + 0.5) / mat_dims.x, (vp2.z + 0.5) / mat_dims.z, (vp2.y + 0.5) / mat_dims.y), vec3(0.0), vec3(1.0));
-		int mj = clamp(int(texture(mat_tex, uvw2).r * 255.0 + 0.5), 0, 4);
 		mat_gain = MAT_GAIN[mj];
-		if (mj == 1) {
+		if (tex_on > 0.5) {
+			if (tex_fill > 0.02) {
+				float aa = max(fwidth(world.x) + fwidth(world.y) + fwidth(world.z), 0.00001);
+				float pat = mat_pattern(mj, world, n, aa);
+				// where the sensing is weak the texture comes in patches that change a few times a second
+				float tk = floor(now * 3.0);
+				float gate = (vnoise(world * 2.4 + vec3(tk * 1.31, 0.0, tk * 0.77)) * 0.7 + vnoise(world * 7.0 + vec3(0.0, tk * 2.1, tk * 0.4)) * 0.3) * 0.62;
+				float show = smoothstep(gate, gate + 0.18, clamp(tex_fill, 0.0, 1.0));
+				surf = show * pat;
+			}
+		} else if (mj == 1) {
 			mat_pat = 0.35 + 0.65 * step(0.45, fract(world.x * 2.1 + world.z * 3.3 + world.y * 2.7));    // dotted
 		} else if (mj == 4) {
 			mat_pat = 0.5 + 0.5 * step(0.5, fract(world.y * 2.0));                                        // courses
 		}
 	}
-	vec3 col = map_col * lines * edge * mat_pat * mat_gain + map_col * sweep * 0.9 * mat_gain + map_col * cont * mat_pat + ring_col * ring;
+	vec3 col;
+	if (tex_on > 0.5 && mat_on > 0.5) {
+		// the outline (silhouette and creases) stays strong; the texture fills the surface inside it; contour lines are fainter
+		col = map_col * (lines * edge * 1.1 + surf * 0.7) * mat_gain + map_col * sweep * 0.9 * mat_gain + map_col * cont * 0.55 + ring_col * ring;
+	} else {
+		col = map_col * lines * edge * mat_pat * mat_gain + map_col * sweep * 0.9 * mat_gain + map_col * cont * mat_pat + ring_col * ring;
+	}
 
 	// Water (M9.3): it swallows the sonar, so a pool is a black hole in the picture, but a click or a call
 	// outlines the whole waterline at once, so you can tell it is water and where it ends.
@@ -250,7 +400,7 @@ void fragment() {
 		}
 		if (inside) {
 			// water swallows the sonar, but a pulse that reaches it sets slow cyan ripples travelling outward
-			float rp = 0.5 + 0.5 * sin(d * 5.0 - now * 2.5);
+			float rp = 0.5 + 0.5 * sin(d * 5.0 - now * 2.5 + 2.2 * vnoise(vec3(world.xz * 1.3, now * 0.35)) + 0.6 * sin(world.x * 3.1 + now * 1.7));
 			water_glow = max(water_glow, pvis * (0.2 + 0.8 * smoothstep(0.8, 0.96, rp)));
 		}
 	}

@@ -82,6 +82,7 @@ func setup(p_camera: Camera3D, p_cave: Node3D, p_player: Node3D) -> void:
 	_mat.set_shader_parameter("pool_a", pool_arr)
 	_mat.set_shader_parameter("pool_n", np)
 	_setup_material_colours()
+	set_textured(AudioPrefs.get_flag("tex_terrain", false))
 	_mat.set_shader_parameter("near_opacity", T.nearfield_opacity)
 	_mat.set_shader_parameter("edge_threshold", T.edge_threshold)
 	_push_pulses()
@@ -96,12 +97,17 @@ func setup(p_camera: Camera3D, p_cave: Node3D, p_player: Node3D) -> void:
 
 ## Colour of an outline by what the surface is made of. Sound rings stay white, so they cannot be mistaken for the map.
 const MAT_COLOURS := [
-	Color(0.78, 0.46, 0.2),   # earth: brown
-	Color(0.97, 0.86, 0.28),  # sediment: yellow
-	Color(0.58, 0.6, 0.62),   # soft rock: grey
-	Color(0.82, 0.86, 0.95),  # hard rock: a brighter, cooler grey
-	Color(0.62, 0.32, 0.95),  # masonry: purple
+	Color(0.88, 0.46, 0.17),  # earth: brown-orange
+	Color(0.96, 0.8, 0.22),   # sediment: ochre-yellow
+	Color(0.32, 0.82, 0.38),  # soft rock: green
+	Color(0.5, 0.64, 0.95),   # hard rock: blue-grey
+	Color(0.82, 0.3, 0.95),   # masonry: purple-magenta
 ]
+# Water is cyan (see perception.gdshader). Every material is also told apart by its PATTERN, not only its colour.
+
+## The textured sensory terrain (a prototype: off unless the player switches it on, see docs/MATERIALS.md).
+func set_textured(on: bool) -> void:
+	_mat.set_shader_parameter("tex_on", 1.0 if on else 0.0)
 
 func _setup_material_colours() -> void:
 	var vol = cave.get("volume") if cave != null else null

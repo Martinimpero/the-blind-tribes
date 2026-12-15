@@ -26,6 +26,7 @@ func _ready() -> void:
 		for k in CATEGORIES:
 			_vol[k] = clampf(float(cf.get_value("audio", k, _vol[k])), 0.0, 1.0)
 		_flags["memory"] = bool(cf.get_value("game", "memory", true))
+		_flags["tex_terrain"] = bool(cf.get_value("game", "tex_terrain", false))
 	_apply_master()
 
 ## Game switches kept beside the volumes (M6): name -> bool, saved in the same file.

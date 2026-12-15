@@ -63,6 +63,53 @@ func _ready() -> void:
 		await snap("s2_click.png")
 		get_tree().quit()
 		return
+	if OS.get_environment("MODE") == "materials":
+		# the textured sensory terrain: every solid sample around the player is repainted by compass sector (earth, sediment, soft
+		# rock, hard rock, masonry), then one loud pulse per sector. REVEAL=1 shows the whole pattern (pulse at full strength).
+		NetSession.round_flag = true
+		NetSession.terrain_seed = int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 1
+		world = load("res://scenes/main.tscn").instantiate()
+		add_child(world)
+		await frames(60)
+		pl = get_tree().get_first_node_in_group("players")
+		var DevL3 = load("res://scripts/dev_labels.gd")
+		if DevL3.on:
+			DevL3.toggle(get_tree())
+		var rend3: Node
+		for c in world.get_children():
+			if c.get_script() == load("res://scripts/perception_renderer.gd"):
+				rend3 = c
+		var cv3 = rend3.cave
+		MaterialLab.repaint(cv3, pl.global_position)
+		rend3._setup_material_colours()
+		rend3.set_textured(OS.get_environment("TEX") != "0")
+		for pr in get_tree().get_nodes_in_group("predator"):
+			pr.queue_free()
+		if OS.get_environment("WATER") != "" and not cv3.pools.is_empty():
+			var pool: Dictionary = cv3.pools[0]
+			var pc: Vector3 = pool["pos"]
+			pc = cv3._world(pc)
+			pl.global_position = Vector3(pc.x + float(pool["r"]) * 0.6, float(pool["surface"]) + 0.3, pc.z)
+			pl.rotation.y = PI / 2.0
+			pl.velocity = Vector3.ZERO
+			await frames(40)
+			SensoryBus.request_action(pl.entity_id, "click")
+			await frames(30)
+			await snap("w_pool.png")
+			await frames(25)
+			await snap("w_pool2.png")
+			get_tree().quit()
+			return
+		var names3 := ["earth", "sediment", "soft", "hard", "masonry"]
+		for k in 5:
+			var mid := -PI + (float(k) + 0.5) * TAU / 5.0
+			pl.rotation.y = atan2(-cos(mid), -sin(mid))
+			await frames(5)
+			SensoryBus.request_action(pl.entity_id, "click")
+			await frames(int(OS.get_environment("WAIT")) if OS.get_environment("WAIT") != "" else 30)
+			await snap("t_%d_%s.png" % [k, names3[k]])
+		get_tree().quit()
+		return
 	if OS.get_environment("MODE") == "memory":
 		NetSession.round_flag = true
 		NetSession.terrain_seed = 1
