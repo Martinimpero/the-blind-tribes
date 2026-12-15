@@ -197,7 +197,9 @@ class Creature extends RefCounted:
 	var _rng := RandomNumberGenerator.new()
 	var _b1 := [0.0, 0.0]
 	var _b2 := [0.0, 0.0]
+	var _b3 := [0.0, 0.0]
 	var _lp := 0.0
+	var _lp2 := 0.0
 	var _t := 0.0
 
 	func _init() -> void:
@@ -229,14 +231,16 @@ class Creature extends RefCounted:
 			_roll = fmod(_roll + (17.0 + 9.0 * _wander2) / VoiceDsp.RATE, 1.0)
 			var rumble := sin(TAU * _p1) + 0.5 * sin(TAU * _p2) * (0.6 + 0.4 * sin(TAU * _roll))
 			var white := _rng.randf() - 0.5
-			var fa := 170.0 + 110.0 * _wander2
-			var fb := 420.0 + 220.0 * _wander
-			var rasp: float = _svf(_b1, white * 2.0, fa, 1.4) * 1.0 + _svf(_b2, white * 2.0, fb, 1.4) * 0.8
+			var fa := 300.0 + 160.0 * _wander2
+			var fb := 800.0 + 350.0 * _wander
+			var fc := 1700.0 + 500.0 * _wander2 * _wander
+			var rasp: float = _svf(_b1, white * 2.0, fa, 1.6) * 0.8 + _svf(_b2, white * 2.0, fb, 1.8) * 1.1 + _svf(_b3, white * 2.0, fc, 2.0) * 0.8
 			var roll_am := 0.62 + 0.38 * sin(TAU * _roll) + 0.6 * _rough
 			_env += (target - _env) * (0.03 if target > _env else 0.01)
-			var x: float = (rumble * 0.55 + rasp * 1.1 * roll_am) * _env
-			_lp += (x - _lp) * 0.6
-			out[i] = clampf(tanh(_lp * 0.8) * 0.6, -1.0, 1.0)
+			var x: float = (rumble * 0.18 + rasp * 1.5 * roll_am) * _env
+			_lp += (x - _lp) * 0.55                    # two gentle low-pass stages at about 1.7 kHz: mids, no hiss
+			_lp2 += (_lp - _lp2) * 0.55
+			out[i] = clampf(tanh(_lp2 * 1.3) * 0.38, -1.0, 1.0)
 		return out
 
 # ---------------------------------------------------------------- microphone clean-up

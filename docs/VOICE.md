@@ -82,3 +82,7 @@ A round with no hunter, no AI predator and no timer where everybody is a hider, 
   on its own) plus noise through two slow low resonances and a rolling 17 Hz throat growl. Gentle limiter, no distortion box. It
   can no longer be used to sing, but calling, taunting and laughing rhythm still comes through. Whether it feels like a monster and
   not a voice is for ears.
+
+**Growl, mids (fourth test):** it was too muffled (energy mostly under 200 Hz). The sub-bass is now much quieter against three noise
+resonances at about 300, 800 and 1700 Hz, with a low-pass at roughly 1.7 kHz to keep out hiss. About 58% of the energy is now
+between 500 Hz and 2 kHz (centroid about 1.1 kHz; before: 12% under 200 Hz and mostly low), at about the same overall loudness as before.
