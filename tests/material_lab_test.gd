@@ -11,7 +11,7 @@ func ok(c: bool, m: String) -> void:
 	if not c:
 		failed += 1
 func _ready() -> void:
-	ok(AudioPrefs.get_flag("tex_terrain", false) == false or FileAccess.file_exists("user://audio.cfg"), "the textured look is off unless the player turns it on")
+	ok(AudioPrefs.get_flag("textured", true) == true or FileAccess.file_exists("user://audio.cfg"), "the textured look is on unless the player turns it off")
 	var src := FileAccess.get_file_as_string("res://shaders/perception.gdshader")
 	for f in ["pat_earth", "pat_sediment", "pat_soft", "pat_hard", "pat_masonry"]:
 		ok(src.contains("float %s(" % f), "the shader has a distinct pattern: %s" % f)

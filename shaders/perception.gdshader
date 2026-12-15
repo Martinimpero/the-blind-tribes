@@ -353,7 +353,9 @@ void fragment() {
 	vec3 col;
 	if (tex_on > 0.5 && mat_on > 0.5) {
 		// the outline (silhouette and creases) stays strong; the texture fills the surface inside it; contour lines are fainter
-		col = map_col * (lines * edge * 1.1 + surf * 0.7) * mat_gain + map_col * sweep * 0.9 * mat_gain + map_col * cont * 0.55 + ring_col * ring;
+		col = map_col * (lines * edge * 1.1 + surf * 0.7) * mat_gain + map_col * sweep * 0.9 * mat_gain + ring_col * ring;   // no contour / grid lines: texture and outline only
+	} else if (tex_on > 0.5) {
+		col = map_col * lines * edge * mat_gain + map_col * sweep * 0.9 * mat_gain + ring_col * ring;     // textured look on a map without materials: outline only, no grid
 	} else {
 		col = map_col * lines * edge * mat_pat * mat_gain + map_col * sweep * 0.9 * mat_gain + map_col * cont * mat_pat + ring_col * ring;
 	}

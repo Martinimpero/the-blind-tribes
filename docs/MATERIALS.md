@@ -34,7 +34,7 @@ What stays as before: the strong outline of silhouettes and creases, scan illumi
 
 - `shaders/perception.gdshader`: `tex_on` uniform and the `pat_*` functions. Procedural, world-space, nothing to import. Patterns run only where there is something sensed.
 - `scripts/perception_renderer.gd`: `set_textured(on)`, material colours. `scenes/material_lab.gd`: the lab and `MaterialLab.repaint`.
-- A preference (`tex_terrain` in `user://audio.cfg`), default off.
+- A preference (`textured` in `user://audio.cfg`), default ON (it was an off-by-default prototype before; the old `tex_terrain` key is ignored).
 - Automated: `material_lab_test` (default off, all five materials present, switching, repaint never changes the shape). The shader itself can only be compiled and looked at in a window, so the headless suite cannot see compile errors in it: it was run in a window and rendered.
 
 ## What still needs people

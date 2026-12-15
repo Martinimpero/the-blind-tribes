@@ -84,7 +84,7 @@ func setup(p_camera: Camera3D, p_cave: Node3D, p_player: Node3D) -> void:
 	_mat.set_shader_parameter("pool_a", pool_arr)
 	_mat.set_shader_parameter("pool_n", np)
 	_setup_material_colours()
-	set_textured(AudioPrefs.get_flag("tex_terrain", false))
+	set_textured(AudioPrefs.get_flag("textured", true))
 	_mat.set_shader_parameter("near_opacity", T.nearfield_opacity)
 	_mat.set_shader_parameter("edge_threshold", T.edge_threshold)
 	_push_pulses()
@@ -107,7 +107,7 @@ const MAT_COLOURS := [
 ]
 # Water is cyan (see perception.gdshader). Every material is also told apart by its PATTERN, not only its colour.
 
-## The textured sensory terrain (a prototype: off unless the player switches it on, see docs/MATERIALS.md).
+## The textured sensory terrain (the default; the audio panel can switch it off, see docs/MATERIALS.md).
 func set_textured(on: bool) -> void:
 	_mat.set_shader_parameter("tex_on", 1.0 if on else 0.0)
 

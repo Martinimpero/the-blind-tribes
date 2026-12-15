@@ -28,7 +28,7 @@ func _ready() -> void:
 			_vol[k] = clampf(float(cf.get_value("audio", k, _vol[k])), 0.0, 1.0)
 		_flags["memory"] = bool(cf.get_value("game", "memory", true))
 		mic_device = str(cf.get_value("voice", "mic_device", "Default"))
-		_flags["tex_terrain"] = bool(cf.get_value("game", "tex_terrain", false))
+		_flags["textured"] = bool(cf.get_value("game", "textured", true))   # new key: the textured look is the default now
 		_flags["voice_ptt"] = bool(cf.get_value("game", "voice_ptt", false))
 	_apply_master()
 

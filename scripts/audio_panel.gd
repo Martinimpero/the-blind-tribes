@@ -56,9 +56,9 @@ func _ready() -> void:
 	mem.toggled.connect(func(on: bool) -> void: AudioPrefs.set_flag("memory", on))
 	box.add_child(mem)
 	var tex := CheckBox.new()
-	tex.text = "Textured sonar (prototype): materials show their texture"
-	tex.button_pressed = AudioPrefs.get_flag("tex_terrain", false)
-	tex.toggled.connect(func(on: bool) -> void: AudioPrefs.set_flag("tex_terrain", on))
+	tex.text = "Textured sonar: materials show their texture (off = outlines only)"
+	tex.button_pressed = AudioPrefs.get_flag("textured", true)
+	tex.toggled.connect(func(on: bool) -> void: AudioPrefs.set_flag("textured", on))
 	box.add_child(tex)
 	var row := HBoxContainer.new()
 	var reset := Button.new()

@@ -104,3 +104,9 @@ you can hear, a sonar click, a call, talking), the other sees that player's mode
 both ways and for every role: hunter sees noisy hiders, hiders see the noisy hunter and each other. Standing still and silent, or creeping
 so quietly you are not heard, keeps you unseen. Worth checking: does it make hide-and-seek too easy up close, and is 6 m the right range
 (`close_see_range` and `close_see_hold` in `resources/tuning.gd`)?
+
+## Look change: textured sonar is the default, no wireframe
+
+The textured terrain (each rock material shows its own texture where the sonar reaches) is now on by default, and the thin grid and
+height-contour lines ("wireframe": distance rings on the walls, the remembered-area grid) are gone in that look. Outlines of shapes
+stay. Audio settings (F4) can switch the texture off again (outline-only look).
