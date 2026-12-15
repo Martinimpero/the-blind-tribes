@@ -55,6 +55,8 @@ Run-Scene "voice DSP (chitter carries no words, growl, mu-law, no recording)" "r
 Run-Scene "voice lab (three voices, headless)" "res://tests/voice_lab_test.tscn" "VOICELAB DONE failed=0"
 Run-Scene "voice routing and the chitter event" "res://tests/voice_route_test.tscn" "VOICEROUTE DONE failed=0"
 Run-Scene "round telemetry (record, first detection, file, a real round)" "res://tests/telemetry_test.tscn" "TELEMETRY DONE failed=0"
+Run-Scene "authored map: The Cathedral (Blender bake, materials, digging, reachability, variants)" "res://tests/cathedral_test.tscn" "CATHEDRAL DONE failed=0"
+Run-Scene "AI round on the Cathedral" "res://tests/cathedral_round_test.tscn" "CATHROUND DONE failed=0"
 Run-Scene "textured terrain prototype (off by default, lab, repaint)" "res://tests/material_lab_test.tscn" "MATLAB DONE failed=0"
 Run-Scene "optional stillness rule (lobby option)" "res://tests/round_still_test.tscn" "STILLTEST DONE failed=0"
 Run-Scene "sounds of different sources are distinct" "res://tests/sound_distinct_test.tscn" "SOUNDDISTINCT DONE failed=0"

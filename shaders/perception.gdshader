@@ -338,9 +338,9 @@ void fragment() {
 			if (tex_fill > 0.02) {
 				float aa = max(fwidth(world.x) + fwidth(world.y) + fwidth(world.z), 0.00001);
 				float pat = mat_pattern(mj, world, n, aa);
-				// where the sensing is weak the texture comes in patches that change a few times a second
-				float tk = floor(now * 3.0);
-				float gate = (vnoise(world * 2.4 + vec3(tk * 1.31, 0.0, tk * 0.77)) * 0.7 + vnoise(world * 7.0 + vec3(0.0, tk * 2.1, tk * 0.4)) * 0.3) * 0.62;
+				// where the sensing is weak the texture comes in patches; the patches are fixed in the world (static, never animated:
+				// the same spot always dissolves first), so only the sonar front and its fade change over time
+				float gate = (vnoise(world * 2.4) * 0.7 + vnoise(world * 7.0 + vec3(5.2, 1.3, 9.1)) * 0.3) * 0.62;
 				float show = smoothstep(gate, gate + 0.18, clamp(tex_fill, 0.0, 1.0));
 				surf = show * pat;
 			}
@@ -400,7 +400,7 @@ void fragment() {
 		}
 		if (inside) {
 			// water swallows the sonar, but a pulse that reaches it sets slow cyan ripples travelling outward
-			float rp = 0.5 + 0.5 * sin(d * 5.0 - now * 2.5 + 2.2 * vnoise(vec3(world.xz * 1.3, now * 0.35)) + 0.6 * sin(world.x * 3.1 + now * 1.7));
+			float rp = 0.5 + 0.5 * sin(d * 5.0 - now * 2.5 + 2.2 * vnoise(vec3(world.xz * 1.3, 0.0)) + 0.6 * sin(world.x * 3.1));
 			water_glow = max(water_glow, pvis * (0.2 + 0.8 * smoothstep(0.8, 0.96, rp)));
 		}
 	}

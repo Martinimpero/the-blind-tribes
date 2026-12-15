@@ -45,3 +45,7 @@ What stays as before: the strong outline of silhouettes and creases, scan illumi
 4. Masonry on curved pillars: the block grid is aligned to world axes, so a round pillar shows stretched blocks on diagonal faces.
 5. Performance on weaker graphics cards (hard rock does a 27-cell voronoi per sensed pixel).
 6. Whether it should become the default on all maps.
+
+## Static texture (tester feedback)
+
+The dissolve patches and the water noise used to re-roll or drift with time, which tired the eyes. They are now fixed in the world: the same spot always dissolves first, so the only things that change over time are the sonar front and its fade. Water ripples still travel outward from the pulse.

@@ -210,6 +210,37 @@ func _ready() -> void:
 			k += 1
 		get_tree().quit()
 		return
+	if OS.get_environment("MODE") == "cathedral":
+		NetSession.round_flag = true
+		NetSession.terrain_seed = int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 1000
+		world = load("res://scenes/main.tscn").instantiate()
+		add_child(world)
+		await frames(60)
+		pl = get_tree().get_first_node_in_group("players")
+		var rendc: Node
+		for c in world.get_children():
+			if c.get_script() == load("res://scripts/perception_renderer.gd"):
+				rendc = c
+		if OS.get_environment("TEX") != "0":
+			rendc.set_textured(true)
+		var views := [["c1_nave_east", Vector3(31.0, 0.3, 27.0), -PI * 0.5], ["c2_crossing", Vector3(44.0, 0.3, 27.0), -PI * 0.5],
+			["c3_apse", Vector3(58.0, 0.3, 27.0), -PI * 0.5], ["c4_transept", Vector3(46.0, 0.3, 18.0), 0.0], ["c5_gallery_stair", Vector3(27.0, 0.3, 26.0), -PI * 0.5]]
+		for v in views:
+			pl.global_position = v[1]
+			pl.rotation.y = v[2]
+			await frames(20)
+			SensoryBus.request_action(pl.entity_id, "click")
+			await frames(14)
+			SensoryBus.request_action(pl.entity_id, "click")
+			await frames(26)
+			await snap(String(v[0]) + ".png")
+		if OS.get_environment("OVERVIEW") != "":
+			rendc._mat.set_shader_parameter("reveal_all", 1.0)
+			pl.global_position = Vector3(46.0, 0.3, 27.0)
+			await frames(20)
+			await snap("c9_overview.png")
+		get_tree().quit()
+		return
 	if OS.get_environment("MODE") == "tunnel":
 		NetSession.round_flag = true
 		NetSession.terrain_seed = int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 1

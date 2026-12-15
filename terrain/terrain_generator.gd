@@ -22,12 +22,18 @@ const THEMES := {
 	"warren": {"theme": "Burrow warren", "gimmick": "soft earth everywhere: digging shortcuts and escape tunnels are cheap, and so are collapses", "pools": 1, "ruins": 1},
 	"caverns": {"theme": "Flooded caverns", "gimmick": "big open chambers with pillars and four pools: splashes and ripples mislead the ears", "pools": 4, "ruins": 2},
 	"galleries": {"theme": "Ancient ruins", "gimmick": "a ruined Great Hall of masonry pillars and an arch, plus galleries with undiggable walls that creak: the hunter's choke points", "pools": 2, "ruins": 4},
+	"cathedral": {"theme": "The Cathedral", "gimmick": "an authored ruin: a great nave of masonry pillars with raised galleries, a vaulted apse, crypts, transepts and secret passages; the walls are undiggable masonry except where they have collapsed", "pools": 0, "ruins": 0},
 	"deep": {"theme": "The Deep", "gimmick": "tall shafts with perches high on the walls: cling and glide to reach them, but every hard landing is heard by everybody", "pools": 2, "ruins": 0},
 }
 static func theme_of(seed: int) -> Dictionary:
+	if AuthoredMap.is_authored(seed):
+		return THEMES[AuthoredMap.CATALOG[AuthoredMap.map_id(seed)]["theme"]]
 	return THEMES[PROFILES[posmod(seed - 1, PROFILES.size())]]
 
 static func profile_for(seed: int) -> Dictionary:
+	if AuthoredMap.is_authored(seed):
+		var d := AuthoredMap.dims(AuthoredMap.map_id(seed))
+		return {"name": "authored", "gw": d.x, "gh": d.z, "rooms": 10, "mat_bias": 0.0}
 	var name: String = PROFILES[posmod(seed - 1, PROFILES.size())]
 	match name:
 		"warren":

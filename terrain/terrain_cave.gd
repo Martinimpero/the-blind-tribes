@@ -352,9 +352,15 @@ func _ready() -> void:
 		GH = prof["gh"]
 		volume = TerrainVolume.new(Vector3i(GW, 32, GH), CELL)
 		generator = TerrainGenerator.new()
-		generator.generate(volume, world_seed, int(prof["rooms"]), true)
+		if AuthoredMap.is_authored(world_seed):
+			if not AuthoredMap.build(volume, generator, world_seed):
+				push_error("authored map missing: falling back to a generated cave")
+				generator.generate(volume, 1, int(TerrainGenerator.profile_for(1)["rooms"]), true)
+		else:
+			generator.generate(volume, world_seed, int(prof["rooms"]), true)
 	_build_pools()
-	_build_ruins()
+	if not AuthoredMap.is_authored(world_seed):
+		_build_ruins()
 	_material.albedo_color = Color(0.12, 0.12, 0.12)
 	_material.roughness = 1.0
 	terrain = TerrainWorld.new()
