@@ -15,6 +15,11 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var talking := VoiceChat.transmitting
 	var broken := VoiceChat.mic_failed and Input.is_physical_key_pressed(VoiceChat.PTT_KEY)
+	if VoiceChat.notice != "" and (talking or Input.is_physical_key_pressed(VoiceChat.PTT_KEY)):
+		var font := ThemeDB.fallback_font
+		draw_string(font, Vector2(30.0, size.y - 80.0), VoiceChat.notice, HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.6, 16, Color(1.0, 0.55, 0.4))
+	if Input.is_physical_key_pressed(VoiceChat.PTT_KEY) and not talking and not broken and VoiceChat.why_not() != "":
+		draw_string(ThemeDB.fallback_font, Vector2(30.0, size.y - 100.0), VoiceChat.why_not(), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.6, 16, Color(0.8, 0.82, 0.9))
 	if not talking and not broken:
 		return
 	var me = SensoryBus.entities.get(NetSession.my_slot())

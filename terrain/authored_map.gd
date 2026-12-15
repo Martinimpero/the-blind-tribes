@@ -4,12 +4,15 @@ extends RefCounted
 ## same data the generator would produce (signed density + material per sample) plus the rooms, tunnels and niches the rest of the
 ## game reads, so digging, collision, navigation, hardness, sound propagation and the sonar all work on it unchanged.
 ##
-## Seeds: 1000 * map id + variant. Map 1 = the Cathedral. Variant 0 is the map exactly as authored; any other variant seals some
+## Seeds: 1000 * map id + variant. Map 1 = the Cathedral, 2 = the Deep, 3 = the Warren, 4 = the Flooded Caverns. Variant 0 is the map exactly as authored; any other variant seals some
 ## secret passages and adds loose rubble (see vary), never touching the recognisable layout or the landmarks.
 
 const SEED_BASE := 1000
 const CATALOG := {
 	1: {"file": "res://maps/cathedral.btmap", "theme": "cathedral"},
+	2: {"file": "res://maps/deep.btmap", "theme": "authored_deep"},
+	3: {"file": "res://maps/warren.btmap", "theme": "authored_warren"},
+	4: {"file": "res://maps/flooded.btmap", "theme": "authored_flooded"},
 }
 const SEAL_MAX := 2
 const RUBBLE_MAX := 6
@@ -78,7 +81,7 @@ static func build(vol: TerrainVolume, gen: TerrainGenerator, seed: int) -> bool:
 		gen.niches.append(Vector3(n[0], n[1], n[2]))
 	gen.start_leaf = true
 	gen.flat_floor = true
-	gen.profile = {"name": "authored_" + String(CATALOG[map_id(seed)]["theme"]), "mat_bias": 0.0, "gw": int(meta["cells"][0]), "gh": int(meta["cells"][2])}
+	gen.profile = {"name": "authored_" + String(CATALOG[map_id(seed)]["theme"]), "mat_bias": 0.0, "gw": int(meta["cells"][0]), "gh": int(meta["cells"][2]), "pools": meta.get("pools", [])}
 	var v := variant_of(seed)
 	if v > 0:
 		vary(vol, gen, meta, v)

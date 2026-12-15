@@ -53,6 +53,14 @@ func is_terrain() -> bool:
 func _build_pools() -> void:
 	var T := Tuning.get_default() as Tuning
 	pools.clear()
+	if AuthoredMap.is_authored(world_seed):
+		for p in generator.profile.get("pools", []):
+			var gc := Vector3(float(p["pos"][0]), 0.0, float(p["pos"][1]))
+			_carve_basin(gc, float(p["r"]), T.pool_depth)
+			pools.append({"pos": gc, "r": float(p["r"]), "depth": T.pool_depth, "surface": T.pool_surface})
+		if not pools.is_empty():
+			_build_pool_surfaces()
+		return
 	var want: int = 4 if demo else int(TerrainGenerator.theme_of(world_seed)["pools"])
 	if want <= 0:
 		return

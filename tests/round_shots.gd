@@ -225,6 +225,13 @@ func _ready() -> void:
 			rendc.set_textured(true)
 		var views := [["c1_nave_east", Vector3(31.0, 0.3, 27.0), -PI * 0.5], ["c2_crossing", Vector3(44.0, 0.3, 27.0), -PI * 0.5],
 			["c3_apse", Vector3(58.0, 0.3, 27.0), -PI * 0.5], ["c4_transept", Vector3(46.0, 0.3, 18.0), 0.0], ["c5_gallery_stair", Vector3(27.0, 0.3, 26.0), -PI * 0.5]]
+		var sd: int = NetSession.terrain_seed
+		if sd >= 2000 and sd < 3000:
+			views = [["d1_hub", Vector3(34.0, 0.3, 36.0), 0.0], ["d2_hub_side", Vector3(29.0, 0.3, 30.0), -PI * 0.5], ["d3_ring_shaft", Vector3(20.0, 0.3, 17.5), 0.0], ["d4_tunnel", Vector3(27.0, 0.3, 21.0), PI * 0.8]]
+		elif sd >= 3000 and sd < 4000:
+			views = [["w1_mother", Vector3(26.0, 0.3, 30.0), -PI * 0.5], ["w2_burrow", Vector3(18.0, 0.3, 19.0), PI], ["w3_tunnel", Vector3(24.0, 0.3, 20.0), PI * 0.1], ["w4_den", Vector3(49.0, 0.3, 30.0), -PI * 0.5]]
+		elif sd >= 4000:
+			views = [["f1_great_hall", Vector3(30.0, 0.3, 32.0), -PI * 0.5], ["f2_alcove", Vector3(18.0, 0.3, 13.0), PI * 0.8], ["f3_hall", Vector3(20.0, 0.3, 20.0), PI], ["f4_east", Vector3(46.0, 0.3, 32.0), -PI * 0.5]]
 		for v in views:
 			pl.global_position = v[1]
 			pl.rotation.y = v[2]

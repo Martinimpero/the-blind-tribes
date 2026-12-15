@@ -1,6 +1,6 @@
 # Authored maps (Blender to terrain pipeline)
 
-Status: pipeline and ONE map (The Cathedral) built. The Deep is the next map and has not been started, as agreed.
+Status: pipeline and FOUR authored maps (the default set): The Cathedral, The Deep, The Warren, The Flooded Caverns.
 
 ## What it is
 
@@ -16,7 +16,7 @@ Blender meshes (art/maps/cathedral.blend, rebuilt by tools/blender/cathedral.py)
    -> terrain/authored_map.gd (AuthoredMap.build) fills TerrainVolume + the TerrainGenerator fields (rooms, tunnels, niches)
 ```
 
-Rebuild after editing the script: `./tools/build_map.ps1 -Name cathedral` (needs Blender; set `$env:BLENDER` if it is not under
+Rebuild after editing a script: `./tools/build_map.ps1 -Name cathedral` (or deep, warren, flooded). Shared helpers live in `tools/blender/maplib.py`; `python tools/map_plan.py <name> <level>` draws a plan view of a baked map to check it (needs Blender; set `$env:BLENDER` if it is not under
 `C:\Program Files\Blender Foundation`). The baked `.btmap` is committed, so nobody needs Blender to play or test.
 
 ## Authoring conventions
@@ -34,7 +34,7 @@ Rebuild after editing the script: `./tools/build_map.ps1 -Name cathedral` (needs
 
 ## Seeds and variation
 
-`seed = 1000 * map id + variant`. Map 1 is the Cathedral. **Variant 0 is exactly as authored.** Any other variant (same on every
+`seed = 1000 * map id + variant`. Map 1 = the Cathedral, 2 = the Deep, 3 = the Warren, 4 = the Flooded Caverns. **Variant 0 is exactly as authored.** Any other variant (same on every
 peer, from the seed) seals one or two of the four secret passages with earth plugs and drops up to six loose-earth mounds into
 the halls. It never touches the nest, the crypts, the pillars, the galleries or the apse, and if a variation would cut any room
 off from the nest it is discarded. So every variant is recognisably the same building (same landmarks) with different routes.
@@ -64,3 +64,21 @@ with the AI hunter runs on it (the hunter travels 45 m and stays on the floor).
   Whether it is *fun* (hiding places, sightlines, how long a hunt lasts, balance of the gallery routes) needs people.
 * Voxel size is 0.5 m, so fine detail (arches, carved edges) is lost; pillars and galleries survive, window tracery would not.
 * Build time for the cave nodes was 2.7 s headless for this map (80 x 55 m); check on a weaker PC.
+
+## The four default maps
+
+All four keep the same rules (nest = start leaf, spawns, deposit, markers derived from the rooms; hider crawl tunnels, hunter-size
+tunnels, hiding niches) and are selectable first in the lobby; the generated caves follow as "Generated: ...".
+
+| Map | Size | Idea |
+|---|---|---|
+| The Cathedral (1) | 80 x 55 m | masonry nave with two pillar arcades, galleries, apse, crypts, secret passages, collapsed earth bays |
+| The Deep (2) | 70 x 60 m | a great shaft and a ring of four tall shafts (14 m), hard-rock walls with sediment strata; 16 perches with stone ledges, a spiral of ledges up the great shaft, two skyway tunnels near the roof; floors stay level; two pool sumps |
+| The Warren (3) | 60 x 60 m | eleven low earth chambers joined by winding tunnels and four straight crawl shortcuts; all soft ground, so digging is cheap; one buried old masonry wall in the den |
+| The Flooded Caverns (4) | 65 x 65 m | five big domed halls with stalagmite columns, two grottos, four pool alcoves (ripples and splashes) and crawl shortcuts |
+
+Pools are authored as positions in the map file (`pools`) and dug and filled by the existing pool code, so the water, splashes and
+nav weights are the generated-cave ones. Checked by `tests/authored_maps_test` (all four) and one AI round per map.
+
+Not yet verified by people: that The Deep's vertical routes are fun (perch reach, skyways, ledge spiral) and that the hunter's
+reach into them is fair; the AI hunter only walks the floor of every map.

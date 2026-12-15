@@ -17,6 +17,7 @@ const CATEGORIES := {
 }
 
 var _vol: Dictionary = {}
+var mic_device := "Default"        # the microphone for voice chat (chosen in the audio panel, or found automatically)
 
 func _ready() -> void:
 	for k in CATEGORIES:
@@ -26,6 +27,7 @@ func _ready() -> void:
 		for k in CATEGORIES:
 			_vol[k] = clampf(float(cf.get_value("audio", k, _vol[k])), 0.0, 1.0)
 		_flags["memory"] = bool(cf.get_value("game", "memory", true))
+		mic_device = str(cf.get_value("voice", "mic_device", "Default"))
 		_flags["tex_terrain"] = bool(cf.get_value("game", "tex_terrain", false))
 	_apply_master()
 
@@ -57,6 +59,7 @@ func save() -> void:
 		cf.set_value("audio", k, _vol[k])
 	for fk in _flags:
 		cf.set_value("game", fk, _flags[fk])
+	cf.set_value("voice", "mic_device", mic_device)
 	cf.save(PATH)
 
 func _apply_master() -> void:

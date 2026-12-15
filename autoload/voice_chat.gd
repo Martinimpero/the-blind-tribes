@@ -30,6 +30,12 @@ var talk_override := false          # lab: transmit without holding the key
 var transmitting := false
 var level := 0.0                    # mic loudness while transmitting (drawn as a meter)
 var mic_failed := false
+var peak := 0.0                     # loudest microphone sample in the last half second (always, not only while talking)
+var silent_s := 0.0                 # how long the microphone has delivered nothing but digital silence
+var notice := ""                    # what to tell the player about the microphone ("" = all well)
+var stats := {"sent": 0, "received": 0}
+var _tried: Array = []              # devices already tried by the automatic search this session
+var _peak_hold := 0.0
 
 var _player: AudioStreamPlayer
 var _capture: AudioEffectCapture
@@ -88,6 +94,10 @@ func start_mic() -> bool:
 	if _capture == null:
 		mic_failed = true
 		return false
+	var devs := AudioServer.get_input_device_list()
+	AudioServer.input_device = AudioPrefs.mic_device if AudioPrefs.mic_device in devs else "Default"
+	silent_s = 0.0
+	peak = 0.0
 	_player = AudioStreamPlayer.new()
 	_player.stream = AudioStreamMicrophone.new()
 	_player.bus = BUS
@@ -95,6 +105,67 @@ func start_mic() -> bool:
 	_player.play()
 	_resampler = VoiceDsp.Resampler.new(AudioServer.get_mix_rate())
 	return true
+
+## The microphones this machine reports ("Default" first).
+func devices() -> PackedStringArray:
+	return AudioServer.get_input_device_list()
+
+func current_device() -> String:
+	return AudioServer.input_device
+
+## Switches the microphone (and remembers the choice).
+func set_device(name: String) -> void:
+	if not (name in devices()):
+		return
+	AudioServer.input_device = name
+	AudioPrefs.mic_device = name
+	silent_s = 0.0
+	peak = 0.0
+	notice = ""
+
+## The next microphone in the list (the lab's M key, and the automatic search).
+func next_device() -> String:
+	var d := devices()
+	if d.is_empty():
+		return ""
+	var i := d.find(AudioServer.input_device)
+	var nxt: String = d[(i + 1) % d.size()]
+	set_device(nxt)
+	return nxt
+
+## Some machines hand the game a microphone that is muted, unplugged or blocked by the system's privacy settings: the device
+## "works" but every sample is exactly zero. Watch for that, tell the player, and try the other microphones one by one.
+func _watch_signal(delta: float, frames: int, loud: float, trying: bool) -> void:
+	_peak_hold = maxf(_peak_hold - delta * 2.0, 0.0)
+	peak = maxf(loud, _peak_hold)
+	_peak_hold = peak
+	if loud > 0.00002:
+		silent_s = 0.0
+		if notice != "" or not _tried.is_empty():
+			if trying or not _tried.is_empty():
+				AudioPrefs.mic_device = AudioServer.input_device       # this one carries sound: keep it
+				AudioPrefs.save()
+			notice = ""
+			_tried.clear()
+		return
+	silent_s += delta
+	if not trying or silent_s < 1.5:
+		return
+	var cur := AudioServer.input_device
+	if not (cur in _tried):
+		_tried.append(cur)
+	var d := devices()
+	var untried: Array = []
+	for n in d:
+		if not (n in _tried) and n != "Default":
+			untried.append(n)
+	if untried.is_empty():
+		notice = "No sound from any microphone. Check the Windows microphone privacy settings and that the microphone is not muted, then pick it in Audio settings (F4)."
+		return
+	var nxt: String = untried[0]
+	notice = "No sound from \"%s\": trying \"%s\"..." % [cur, nxt]
+	set_device(nxt)
+	notice = "No sound from \"%s\": trying \"%s\"..." % [cur, nxt]
 
 func stop_mic() -> void:
 	if _player != null:
@@ -123,16 +194,44 @@ func _may_talk() -> bool:
 		return false
 	return not (me.is_hunter() and me.get("held") == true)
 
+## Why pressing the talk key does nothing right now ("" = it works).
+func why_not() -> String:
+	if lab_mode:
+		return ""
+	if not NetSession.in_game or not NetSession.is_round():
+		return "Voice chat only works in a multiplayer round."
+	if not NetSession.has_remote_peer():
+		return "Nobody else is connected, so there is nobody to talk to."
+	var me := _local()
+	if me == null or not is_instance_valid(me):
+		return ""
+	if me.get("dead") == true:
+		return "You were caught: the live round is closed to you."
+	if me.is_hunter() and me.get("held") == true:
+		return "The hunter cannot speak until the hunt starts."
+	return ""
+
+var _gain := 1.0                    # automatic gain: quiet microphones are lifted so speech reaches a normal level
+
 func _physics_process(delta: float) -> void:
 	var want := (talk_override or (Input.is_physical_key_pressed(PTT_KEY) and not _typing())) and _may_talk()
 	if want and _capture == null:
 		start_mic()
 	if _capture != null:
 		var n := _capture.get_frames_available()
+		var loud := 0.0
 		if n > 0:
 			var buf := _capture.get_buffer(n)
+			for fr in buf:
+				loud = maxf(loud, maxf(absf(fr.x), absf(fr.y)))
 			if want:
-				_pcm.append_array(_resampler.push(buf))     # not talking: the captured audio is dropped on the spot
+				var rs := _resampler.push(buf)               # not talking: the captured audio is dropped on the spot
+				if loud > 0.004:
+					_gain = lerpf(_gain, clampf(0.35 / loud, 1.0, 24.0), 0.08)
+				for i in rs.size():
+					rs[i] = clampf(rs[i] * _gain, -1.0, 1.0)
+				_pcm.append_array(rs)
+		_watch_signal(delta, n, loud, want or lab_mode)
 		if not want:
 			_pcm.clear()
 			transmitting = false
@@ -186,6 +285,7 @@ func feed_packet(chunk: PackedFloat32Array) -> void:
 	if lab_mode:
 		return
 	_seq = (_seq + 1) & 0xFFFF
+	stats["sent"] += 1
 	if multiplayer.is_server():
 		_host_route(1, _seq, code, voice)
 	elif NetSession.has_remote_peer():
@@ -260,6 +360,7 @@ func _play_voice(slot: int, seq: int, voice: PackedByteArray, hushed: bool) -> v
 	var me := _local()
 	if me == null or not is_instance_valid(me) or me.get("dead") == true or me.is_hunter():
 		return                      # the dead and the hunter hear no hider voice, whatever arrives
+	stats["received"] += 1
 	var rx: Dictionary = _rx.get(slot, {})
 	if rx.is_empty():
 		var p := AudioStreamPlayer3D.new()

@@ -29,6 +29,22 @@ func _ready() -> void:
 		h.add_child(s)
 		sliders[k] = s
 		box.add_child(h)
+	var mic_row := HBoxContainer.new()
+	var mic_l := Label.new()
+	mic_l.text = "Microphone (voice chat)"
+	mic_l.custom_minimum_size.x = 190
+	mic_row.add_child(mic_l)
+	var mic := OptionButton.new()
+	mic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mic.clip_text = true
+	var devs := VoiceChat.devices()
+	for i in devs.size():
+		mic.add_item(devs[i], i)
+		if devs[i] == AudioPrefs.mic_device:
+			mic.select(i)
+	mic.item_selected.connect(func(i: int) -> void: VoiceChat.set_device(devs[i]))
+	mic_row.add_child(mic)
+	box.add_child(mic_row)
 	var mem := CheckBox.new()
 	mem.text = "Remember explored areas (prototype, F6)"
 	mem.button_pressed = AudioPrefs.get_flag("memory", true)

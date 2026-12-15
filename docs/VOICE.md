@@ -41,3 +41,13 @@ All voice packets go through the **host's computer**. The host's game discards a
 5. Latency and quality over the internet (playit.gg adds delay).
 6. Echo and feedback without headphones.
 7. Whether players keep Discord on and talk there instead (that defeats the mechanic; the playtest instructions say to switch it off).
+
+## Troubleshooting (added after the first test)
+
+* Pressing the talk key shows the reason on screen when voice is not possible (solo, nobody connected, caught, hunter held).
+* If the microphone delivers digital silence (muted, unplugged, blocked by Windows privacy settings) the game tells you and tries
+  every other microphone in turn, then remembers the one that works (user://audio.cfg). Pick one by hand in Audio settings (F4) or
+  with M in the voice lab, where a level bar shows the microphone itself.
+* An automatic gain lifts quiet microphones (up to 24 times) so speech reaches a normal level; the loudness the hunter's chitter
+  reflects is measured after that.
+* Voice is asymmetric by design: with two players (one hunter, one hider) nobody hears the other's words.

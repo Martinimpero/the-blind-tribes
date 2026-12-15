@@ -28,7 +28,7 @@ func _ready() -> void:
 			seen[(m["material"] as PackedByteArray)[i]] = true
 	ok(seen.size() == 5, "all five materials exist in the rock (%d)" % seen.size())
 	ok(air > 50000, "a large open volume (%d samples)" % air)
-	ok(AuthoredMap.is_authored(1000) and AuthoredMap.is_authored(1007) and not AuthoredMap.is_authored(7) and not AuthoredMap.is_authored(2000), "seed 1000 to 1999 is the Cathedral")
+	ok(AuthoredMap.is_authored(1000) and AuthoredMap.is_authored(1007) and not AuthoredMap.is_authored(7) and not AuthoredMap.is_authored(5000), "seed 1000 to 1999 is the Cathedral")
 	ok(TerrainGenerator.theme_of(1003)["theme"] == "The Cathedral" and TerrainGenerator.profile_for(1003)["gw"] == 160, "theme and size come from the authored map")
 	# the real cave
 	var cave := TerrainCave.new()

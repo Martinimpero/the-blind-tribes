@@ -1,6 +1,7 @@
 extends Node
-## A real round on the Cathedral (seed 1000): the AI hunter leaves the den and travels the halls on the authored terrain, stays on
+## A real round on an authored map (the scene sets map_seed; the Cathedral is 1000): the AI hunter leaves the den and travels the halls on the authored terrain, stays on
 ## the floor, and the round can be won. Run: godot --headless --path . res://tests/cathedral_round_test.tscn
+@export var map_seed := 1000
 var failed := 0
 var t := 0.0
 var step := 0
@@ -17,7 +18,7 @@ func ok(c: bool, m: String) -> void:
 func _ready() -> void:
 	Telemetry.path = "user://telemetry/_cathedral_test.jsonl"
 	NetSession.round_flag = true
-	NetSession.terrain_seed = 1000
+	NetSession.terrain_seed = map_seed
 	add_child(load("res://scenes/main.tscn").instantiate())
 
 func _physics_process(delta: float) -> void:
@@ -36,7 +37,8 @@ func _physics_process(delta: float) -> void:
 	elif step == 1 and rm.state == rm.S.HUNT:
 		pred = get_tree().get_first_node_in_group("predator")
 		start_pos = pred.global_position
-		pl.global_position = Vector3(6.0, 0.3, 27.0)          # the nest: the hunter has to come and look
+		var nest: Node3D = get_tree().get_nodes_in_group("player_spawn")[0]
+		pl.global_position = nest.global_position + Vector3(0, 0.3, 0)          # the nest: the hunter has to come and look
 		step = 2
 		t = 0.0
 	elif step == 2:

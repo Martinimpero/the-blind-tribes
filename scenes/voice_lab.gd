@@ -52,6 +52,7 @@ func _ready() -> void:
 	_gen.play()
 	_pb = _gen.get_stream_playback() as AudioStreamGeneratorPlayback
 	_set_mode(1)
+	VoiceChat.start_mic()                # open it now so the meter works before the first key press
 
 func _exit_tree() -> void:
 	VoiceChat.lab_mode = false
@@ -73,6 +74,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			KEY_2: _set_mode(2)
 			KEY_3: _set_mode(3)
 			KEY_T: start_test_phrase()
+			KEY_M: VoiceChat.next_device()
 			KEY_ESCAPE: get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
 func start_test_phrase() -> void:
@@ -103,9 +105,9 @@ func _process(delta: float) -> void:
 	_code_idle += delta
 	if _codes != "" and _code_idle > 0.25:
 		_play_chitter()
-	_meter.size.x = clampf(VoiceChat.level * 4.0, 0.0, 1.0) * 400.0
+	_meter.size.x = clampf(VoiceChat.peak * 3.0, 0.0, 1.0) * 400.0          # the microphone itself, talking or not
 	var mic := "microphone ready" if VoiceChat._capture != null else ("no microphone available here" if DisplayServer.get_name() == "headless" or VoiceChat.mic_failed else "hold V to open the microphone")
-	_info.text = "VOICE LAB   (%s)\n\n1  hear yourself as another hider does\n2  hear yourself as the hunter does (chitter)\n3  hear yourself as the hunter's growl\n\nNow: %s\n\nHold V and talk, or press T for a test voice.   Esc: back.\nUse headphones. Nothing is recorded." % [mic, ["", "a hider's real voice", "chitter (what the hunter perceives)", "the hunter's growl"][mode]]
+	_info.text = "VOICE LAB   (%s)\n\n1  hear yourself as another hider does\n2  hear yourself as the hunter does (chitter)\n3  hear yourself as the hunter's growl\n\nNow: %s\n\nHold V and talk, or press T for a test voice.   Esc: back.\nUse headphones. Nothing is recorded.\n\nMicrophone: %s   (M: next microphone)\nThe bar below moves with your voice. %s" % [mic, ["", "a hider's real voice", "chitter (what the hunter perceives)", "the hunter's growl"][mode], VoiceChat.current_device(), VoiceChat.notice if VoiceChat.notice != "" else ("(no sound yet: speak, or press M)" if VoiceChat.silent_s > 1.5 else "")]
 
 func _on_packet(code: String, voice: PackedByteArray) -> void:
 	packets += 1
