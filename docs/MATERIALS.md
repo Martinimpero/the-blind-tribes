@@ -8,11 +8,11 @@ A pulse reveals the terrain it hits. With the prototype on, each material answer
 
 | Material | Colour | Pattern |
 |---|---|---|
-| Earth | brown-orange | granular soil: small bright grains over a dark body |
-| Sediment | ochre-yellow | horizontal layers of different brightness with dark seams |
-| Soft rock | green | rough, irregular lumps, pits and veins, no straight lines |
-| Hard rock | blue-grey | large angular facets of flat tone with sharp bright ridges |
-| Ancient masonry | purple-magenta | individual blocks in running bond, dark mortar, hairline cracks, chipped corners, missing blocks; flagstones on floors |
+| Earth | soil brown | granular soil: small bright grains over a dark body |
+| Sediment | sand | horizontal layers of different brightness with dark seams |
+| Soft rock | limestone grey-beige | rough, irregular lumps, pits and veins, no straight lines |
+| Hard rock | slate blue-grey | large angular facets of flat tone with sharp bright ridges |
+| Ancient masonry | weathered grey-lilac stone | individual blocks in running bond, dark mortar, hairline cracks, chipped corners, missing blocks; flagstones on floors |
 | Water | cyan | it still swallows the sonar (a dark pool), but a pulse that reaches it sets broken, drifting ripples and the waterline is outlined |
 
 What stays as before: the strong outline of silhouettes and creases, scan illumination and fading, contour lines (now fainter), white rings for sound events (so sounds and terrain are not confused), creature silhouettes, and the sensory memory.
@@ -49,3 +49,7 @@ What stays as before: the strong outline of silhouettes and creases, scan illumi
 ## Static texture (tester feedback)
 
 The dissolve patches and the water noise used to re-roll or drift with time, which tired the eyes. They are now fixed in the world: the same spot always dissolves first, so the only things that change over time are the sonar front and its fade. Water ripples still travel outward from the pulse.
+
+**Calmer look (after the second test):** colours are now natural ground tones (soil brown, sand, limestone grey-beige, slate blue-grey,
+grey-lilac stone) instead of saturated hues (the green soft rock was the worst), the texture has less contrast between its light and
+dark, fewer dissolve holes, and a lower weight, so surfaces read as a faint ground material rather than noise.

@@ -340,9 +340,9 @@ void fragment() {
 				float pat = mat_pattern(mj, world, n, aa);
 				// where the sensing is weak the texture comes in patches; the patches are fixed in the world (static, never animated:
 				// the same spot always dissolves first), so only the sonar front and its fade change over time
-				float gate = (vnoise(world * 2.4) * 0.7 + vnoise(world * 7.0 + vec3(5.2, 1.3, 9.1)) * 0.3) * 0.62;
+				float gate = (vnoise(world * 2.4) * 0.7 + vnoise(world * 7.0 + vec3(5.2, 1.3, 9.1)) * 0.3) * 0.42;   // subtle: few holes
 				float show = smoothstep(gate, gate + 0.18, clamp(tex_fill, 0.0, 1.0));
-				surf = show * pat;
+				surf = show * mix(0.3, pat, 0.5);     // a calmer texture: less contrast between its light and dark
 			}
 		} else if (mj == 1) {
 			mat_pat = 0.35 + 0.65 * step(0.45, fract(world.x * 2.1 + world.z * 3.3 + world.y * 2.7));    // dotted
@@ -353,7 +353,7 @@ void fragment() {
 	vec3 col;
 	if (tex_on > 0.5 && mat_on > 0.5) {
 		// the outline (silhouette and creases) stays strong; the texture fills the surface inside it; contour lines are fainter
-		col = map_col * (lines * edge * 1.1 + surf * 0.7) * mat_gain + map_col * sweep * 0.9 * mat_gain + ring_col * ring;   // no contour / grid lines: texture and outline only
+		col = map_col * (lines * edge * 1.1 + surf * 0.42) * mat_gain + map_col * sweep * 0.9 * mat_gain + ring_col * ring;   // no contour / grid lines: texture and outline only
 	} else if (tex_on > 0.5) {
 		col = map_col * lines * edge * mat_gain + map_col * sweep * 0.9 * mat_gain + ring_col * ring;     // textured look on a map without materials: outline only, no grid
 	} else {
