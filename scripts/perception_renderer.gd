@@ -34,6 +34,8 @@ var _ping_c := PackedVector4Array()
 var _next_ping: int = 0
 var _silhouettes: Array = []  # {node, start, fade}
 var _contacts: Dictionary = {}  # entity id -> MeshInstance3D
+var _close: Dictionary = {}     # entity id -> MeshInstance3D: another player seen at close range while it makes noise
+var _noise_t: Dictionary = {}   # entity id -> seconds (ticks) of the last sound from it that I heard or felt
 
 func _clock() -> float:
 	return Time.get_ticks_msec() / 1000.0
@@ -409,6 +411,7 @@ func _process(_delta: float) -> void:
 		else:
 			(mi.material_override as ShaderMaterial).set_shader_parameter("alpha", alpha)
 	_update_contacts()
+	_update_close_sight()
 
 ## While the pulse lasts the marker follows its creature, but only while the pulse origin
 ## still has line of sight within the reveal radius; otherwise it is hidden, never leaked.
@@ -422,6 +425,39 @@ func _follow(entry: Dictionary, mi: MeshInstance3D) -> void:
 	mi.global_position = pos + Vector3.UP * float(mi.get_meta("lift"))
 	_face(mi, e)
 	(mi.get_node("Tag") as Label3D).text = _tag_text(e, 0)
+
+func note_noise(id: int) -> void:
+	_noise_t[id] = Time.get_ticks_msec() / 1000.0
+
+## Close-range sight, both ways and for every role: another PLAYER within close_see_range, in line of sight, that is making noise right
+## now (steps, a sonar click, a call, its voice) is drawn live as its model. Silent and still, it stays unseen; behind rock it stays unseen.
+func _update_close_sight() -> void:
+	var seen := {}
+	var now := Time.get_ticks_msec() / 1000.0
+	if player != null and player.get("dead") != true and not player.get("held") == true:
+		for id in SensoryBus.entities:
+			var e: Node3D = SensoryBus.entities[id]
+			if e == player or not is_instance_valid(e) or not e.has_method("is_hunter") or e.get("dead") == true:
+				continue
+			if _contacts.has(id) or e.global_position.distance_to(player.global_position) > T.close_see_range:
+				continue
+			var t := maxf(float(_noise_t.get(id, -100.0)), float(VoiceChat.last_heard.get(id, -100.0)))
+			if now - t > T.close_see_hold:
+				continue
+			if not Propagation.has_los(player.get_ear_position(), e.global_position + Vector3.UP * 0.3):
+				continue
+			seen[id] = true
+			if not _close.has(id):
+				_close[id] = _make_silhouette(e.get("size_class"), 0.85, e.get("faction"), e.get("marker_color"))
+			var mi: MeshInstance3D = _close[id]
+			mi.global_position = e.global_position + Vector3.UP * float(mi.get_meta("lift"))
+			_face(mi, e)
+			_retint(mi)
+			(mi.get_node("Tag") as Label3D).text = _tag_text(e, e.get("faction"))
+	for id in _close.keys():
+		if not seen.has(id):
+			(_close[id] as Node).queue_free()
+			_close.erase(id)
 
 ## Contact sense: a creature within 1.0 m is drawn live, body only.
 func _update_contacts() -> void:

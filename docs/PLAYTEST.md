@@ -97,3 +97,10 @@ The digging/pursuit system (narrow hider tunnels, hunter pursuit dig, stomp coll
 The AI hunter now uses the same moves (stomp collapse, pursuit dig, exit interception) from what it hears only, so a solo run is a first impression, not a replacement for humans. Status: PENDING, recorded as an open requirement.
 
 Thank you. Please send your notes to the developer after the session.
+## Close-range sight (new)
+
+When two players are within 6 m of each other, in line of sight (not through rock), and one of them is **making noise right now** (steps
+you can hear, a sonar click, a call, talking), the other sees that player's model, live, for about a second after the last sound. It works
+both ways and for every role: hunter sees noisy hiders, hiders see the noisy hunter and each other. Standing still and silent, or creeping
+so quietly you are not heard, keeps you unseen. Worth checking: does it make hide-and-seek too easy up close, and is 6 m the right range
+(`close_see_range` and `close_see_hold` in `resources/tuning.gd`)?

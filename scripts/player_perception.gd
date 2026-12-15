@@ -216,6 +216,8 @@ func _on_event(ev) -> void:
 		T.k_air_player, player.get_k_ground())
 	var s_air: float = r["s_air"]
 	var s_ground: float = r["s_ground"]
+	if (s_air > 0.0 or s_ground > 0.0 or ev.is_pulse()) and renderer != null and renderer.has_method("note_noise"):
+		renderer.note_noise(ev.source_id)       # whoever I can hear or feel right now is making noise (close-range sight)
 	last_results.push_front({
 		"name": SE.Type.keys()[ev.type], "faction": SE.Faction.keys()[ev.faction],
 		"s_air": s_air, "s_ground": s_ground, "occluded": r["occluded"],

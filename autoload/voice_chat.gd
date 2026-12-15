@@ -32,6 +32,7 @@ var speaking := false               # sound is actually going out right now (the
 var level := 0.0                    # mic loudness while transmitting (drawn as a meter)
 var mic_failed := false
 var room_growl := false              # dev audio room (F8): process my voice as the hunter's growl
+var last_heard := {}                  # slot -> seconds (ticks) when its voice last reached me: speaking is "making noise" for the close-range sight
 var peak := 0.0                     # loudest microphone sample in the last half second (always, not only while talking)
 var silent_s := 0.0                 # how long the microphone has delivered nothing but digital silence
 var notice := ""                    # what to tell the player about the microphone ("" = all well)
@@ -378,6 +379,7 @@ func _play_voice(slot: int, seq: int, voice: PackedByteArray, hushed: bool) -> v
 	if me == null or not is_instance_valid(me) or me.get("dead") == true or me.is_hunter():
 		return                      # the dead and the hunter hear no hider voice, whatever arrives
 	stats["received"] += 1
+	last_heard[slot] = Time.get_ticks_msec() / 1000.0
 	var rx: Dictionary = _rx.get(slot, {})
 	if rx.is_empty():
 		var p := AudioStreamPlayer3D.new()

@@ -57,6 +57,8 @@ static func get_default() -> Resource:
 @export var ghost_opacity: float = 0.5
 @export var ghost_fade: float = 14.0
 @export var contact_range: float = 1.0
+@export var close_see_range: float = 6.0        # another player this close, in line of sight and making noise, is seen (any role)
+@export var close_see_hold: float = 0.9         # how long the model stays after the last sound it made
 @export var ripple_life: float = 0.6
 @export var indicator_life: float = 1.0
 @export var indicator_min_s: float = 0.3
