@@ -47,6 +47,7 @@ static func stream_for(ev) -> AudioStreamWAV:
 		SE.Type.STOMP: key = "stomp"
 		SE.Type.LAND: key = "land"
 		SE.Type.SLIP: key = "slip"
+		SE.Type.CHITTER: return VoiceDsp.to_stream(VoiceDsp.chitter(ev.mode, ev.id))     # the hunter hears a creature chittering, never the words
 		SE.Type.DIG: key = ["dig_earth", "dig_sediment", "dig_rock", "dig_fail", "burst"][clampi(ev.variant, 0, 4)]
 		SE.Type.AMBIENT:
 			match ev.signature:

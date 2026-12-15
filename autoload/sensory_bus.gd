@@ -150,7 +150,7 @@ func unregister_entity(id: int, node: Node = null) -> void:
 		entities.erase(id)
 
 ## Host only. Creates, delivers and broadcasts one event from a named preset.
-func emit_preset(preset: String, origin: Vector3, source_id: int, radius_mult: float = 1.0) -> RefCounted:
+func emit_preset(preset: String, origin: Vector3, source_id: int, radius_mult: float = 1.0, mode: String = "") -> RefCounted:
 	if not multiplayer.is_server():
 		return null
 	var T := Tuning.get_default() as Tuning
@@ -175,6 +175,8 @@ func emit_preset(preset: String, origin: Vector3, source_id: int, radius_mult: f
 		ev.mode = "carry"
 	elif preset == "push_drag":
 		ev.mode = "push"
+	if mode != "":
+		ev.mode = mode
 	ev.origin = origin
 	ev.source_id = source_id
 	ev.air_radius = r.x * radius_mult
@@ -289,7 +291,9 @@ func _host_action(entity_id: int, action: String) -> void:
 				return
 			_ready_at[key] = t + float(COOLDOWNS["decoy"])
 			_count_use(entity_id)
-			emit_preset("decoy_call", _decoy_origin(ent), entity_id)
+			var decoy_at := _decoy_origin(ent)
+			emit_preset("decoy_call", decoy_at, entity_id)
+			_fake_chatter(entity_id, decoy_at)
 		"burst":
 			if _is_hunter(ent) or ent.get("dead") == true:
 				return
@@ -375,6 +379,19 @@ func _hush_factor(preset: String, origin: Vector3, source_id: int) -> float:
 	if preset.begins_with("player_") or preset == "carry_drag" or preset == "prey_scrabble":
 		return HUSH_MULT
 	return 1.0
+
+## Host: is this hider hushed right now (its voice is then quiet and makes no chitter)?
+func is_hushed(id: int) -> bool:
+	return _hush.has(id) and now() <= float((_hush[id] as Dictionary)["until"])
+
+## Host: the false call also sounds like hiders chattering to the hunter (two bursts of made-up chitter codes).
+func _fake_chatter(source_id: int, at: Vector3) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	emit_preset("hider_chitter", at, source_id, 1.0, VoiceDsp.fake_codes(8, rng))
+	get_tree().create_timer(0.35).timeout.connect(func() -> void:
+		if multiplayer.multiplayer_peer != null and multiplayer.is_server():
+			emit_preset("hider_chitter", at, source_id, 1.0, VoiceDsp.fake_codes(8, rng)))
 
 func _count_use(eid: int) -> void:
 	uses[eid] = int(uses.get(eid, 0)) + 1

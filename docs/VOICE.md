@@ -1,0 +1,43 @@
+# Voice chat (asymmetric)
+
+Status: implemented, automated tests pass, **not yet judged by human ears**. See "What still needs people" at the end.
+
+## What it does
+
+- Hold **V** (push to talk) in a round. There is no open-mic mode yet.
+- **Hiders** hear each other's real voice, positioned in the cave, within 25 m. Rock muffles it and distance weakens it the way the game's own sounds do. A **hushed** hider reaches only hiders within 6 m.
+- **The hunter** never receives a hider's voice. A hider speaking makes a `hider_chitter` sensory event at their position (heard within 14 m through the usual sound model: direction hint, strength, occlusion). The event carries only *chitter codes*: for every 40 ms, a loudness (0 to 9) and one of four pitch bands. Words cannot be recovered from that (about 130 bits per second). The same chitter plays for every hider, so it says "someone is talking over there", not who or what.
+- **A hushed hider** makes no chitter. **False Call** also plays made-up chitter, so the hunter cannot tell a real conversation from a bluff.
+- **The hunter can talk.** Their machine turns the speech into a growl (a low rough carrier that follows the loudness, pitch contour and brightness of the speech) *before* sending. The original speech is never transmitted. Hiders within 25 m hear the growl at the hunter's position.
+- **Dead players** cannot speak and hear nothing of the round. A hunter held back during the hiding period cannot speak.
+- Voice uses its own network channel (unreliable, ENet channel 7), so it cannot delay game state.
+- **Nothing is recorded.** Audio exists in memory for a few tens of milliseconds. A test checks the voice code never writes audio to disk.
+- Not built, as decided: global voice-call mode.
+
+A drawn cue (a mouth with arcs that grow with your loudness, amber for hiders, red for the hunter) shows while you transmit. A crossed-out mouth shows if no microphone could be opened.
+
+## Try the voices without a network
+
+Menu: **Test your microphone and the voices**, or run `TheBlindTribes.exe --voice-lab` (in the editor: run `res://scenes/voice_lab.tscn`). Hold V and talk, or press T for a made-up test voice. Keys 1, 2 and 3 switch between: what another hider hears, what the hunter hears (chitter), and what hiders hear if you were the hunter (growl). Use headphones.
+
+## Privacy limitation (honest version)
+
+All voice packets go through the **host's computer**. The host's game discards a hider's voice instead of playing it to the hunter, and a hunter who is not the host never receives it at all. But if the **host is the hunter**, the hiders' raw voice does pass through the hunter's computer, and a modified game could keep or play it. We have not built encryption for this prototype. For a session with friends, assume the host could in principle listen in; if that matters, have a hider host. Voice is also not encrypted on the wire.
+
+## Technical notes
+
+- Capture: microphone on a muted audio bus with a capture effect, resampled to 12 kHz mono, sent as 8-bit mu-law in 40 ms packets (about 12 KB/s per talker, only while talking). The microphone is opened the first time you hold V, not at game start.
+- Hider voice: speaker to host, host to hiders in range. Chitter: the host collects the speaker's codes and publishes a chitter event about every 0.32 s while they talk.
+- Code: `autoload/voice_chat.gd` (capture, routing, playback), `scripts/voice_dsp.gd` (codes, chitter, growl, mu-law), `scripts/voice_hud.gd`, `scenes/voice_lab.*`.
+- Tests: `voice_dsp_test`, `voice_lab_test`, `voice_route_test`, `run_net_voice_test.ps1` (two real peers).
+- Needs the Windows microphone permission for desktop apps to be on (Settings, Privacy, Microphone).
+
+## What still needs people (automated tests cannot judge these)
+
+1. Does the chitter sound like a creature, is it unsettling and readable as "someone is talking there", and is it clearly different from the false call's origin? (voice lab, mode 2)
+2. Does the hunter's growl still work for calling and taunting, and is it unintelligible enough? (voice lab, mode 3)
+3. Is 25 m a good range, and 14 m for the chitter? Is the hush whisper (6 m) useful?
+4. Does real speech through a real microphone get detected well: noisy rooms, quiet voices, different microphones, pitch detection on real voices.
+5. Latency and quality over the internet (playit.gg adds delay).
+6. Echo and feedback without headphones.
+7. Whether players keep Discord on and talk there instead (that defeats the mechanic; the playtest instructions say to switch it off).

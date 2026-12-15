@@ -253,6 +253,7 @@ static func get_default() -> Resource:
 	"hider_burst": Vector2(14, 30),          # PROVISIONAL: the emergency burrow: much louder than a normal bite
 	"player_slip": Vector2(11, 20),          # PROVISIONAL: quieter than the landing that follows
 	"player_land": Vector2(14, 26),
+	"hider_chitter": Vector2(14, 0),         # PROVISIONAL: a hider talking: audible to the hunter within 14 m (a screech is 55)
 	"hunter_land": Vector2(22, 36),         # PROVISIONAL: the ground carries it further than the air
 	"ambient_drip": Vector2(5, 0),
 	"ambient_stream": Vector2(8, 0),

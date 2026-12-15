@@ -25,6 +25,7 @@ var terrain_seed: int = -1   # >= 0: play in a generated terrain cave (--terrain
 var sim_mode: bool = false   # bots play a whole session (scripts/sim_bot.gd)
 ## Lobby option (host decides, off by default): a hider who stays still for 30 s calls out by itself.
 var still_call: bool = false
+var voice_lab: bool = false      # --voice-lab: open the voice lab instead of the menu
 var round_flag: bool = false   # the hide-and-seek round: set by the menu and by --round
 
 ## The hide-and-seek round is the game. The old food-run session only survives for the scripted tests, which start scenes directly.
@@ -120,10 +121,14 @@ func _ready() -> void:
 			terrain_seed = int(a.trim_prefix("--terrain="))
 		elif a == "--round":
 			round_flag = true
+		elif a == "--voice-lab":
+			voice_lab = true
 		elif a == "--net-test":
 			test_mode = true
 		elif a.begins_with("--autoplay="):
 			autoplay = a.trim_prefix("--autoplay=")
+	if voice_lab:
+		get_tree().change_scene_to_file.call_deferred("res://scenes/voice_lab.tscn")
 	if host:
 		print("NET: hosting on port %d, simulated latency %d ms" % [port, simulated_latency_ms])
 		host_game(port)

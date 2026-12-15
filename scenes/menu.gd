@@ -126,6 +126,7 @@ func _build() -> void:
 		else:
 			audio.visible = true)
 	_main_box.add_child(audio)
+	_button(_main_box, "Test your microphone and the voices", func() -> void: get_tree().change_scene_to_file("res://scenes/voice_lab.tscn"))
 	var adv_toggle := CheckButton.new()
 	adv_toggle.text = "Advanced options"
 	adv_toggle.toggled.connect(func(on: bool) -> void: _advanced_box.visible = on)

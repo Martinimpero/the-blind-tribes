@@ -61,6 +61,7 @@ var _was_dead := false
 var _sting: AudioStreamPlayer
 var _hitfx := HitFx.new()             # strike results are drawn and heard, not written (see hit_fx.gd)
 var _hit_snd: AudioStreamPlayer
+var _voice := VoiceHud.new()          # the talk cue (voice_hud.gd)
 var _status := StatusFx.new()         # hush, nest and out-of-round cues (status_fx.gd)
 var _cue: AudioStreamPlayer           # status sounds: heartbeat, hush in/out, listening hum, nest alarm
 var _beat_t := 0.0
@@ -138,6 +139,7 @@ func _ready() -> void:
 	move_child(_listen_rect, 1)
 	add_child(_hitfx)
 	add_child(_status)
+	add_child(_voice)
 	_cue = AudioStreamPlayer.new()
 	add_child(_cue)
 	_hit_snd = AudioStreamPlayer.new()

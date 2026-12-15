@@ -1,7 +1,7 @@
 extends RefCounted
 ## One sensory event (Spec B). Created on the host, broadcast to peers as a Dictionary.
 
-enum Type { STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, CLICK, CALL, TRIBE_CALL, POUNCE, DODGE, SNIFF, PLANT, GROWL, DISTRESS, REVIVE, AMBIENT, DIG, CLING, GLIDE, STONE, BURROW, SCREECH, STOMP, LAND, SLIP }
+enum Type { STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, CLICK, CALL, TRIBE_CALL, POUNCE, DODGE, SNIFF, PLANT, GROWL, DISTRESS, REVIVE, AMBIENT, DIG, CLING, GLIDE, STONE, BURROW, SCREECH, STOMP, LAND, SLIP, CHITTER }
 enum Faction { TRIBE, PREY, PREDATOR, WORLD }
 enum Signature { TRIBE_RHYTHM, SMALL_QUICK, LARGE_HEAVY, WATER, DRIP, CRICKET }
 enum Size { S, M, L }
@@ -74,6 +74,8 @@ const PRESETS := {
 	"hider_burst": [Type.DIG, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 4],            # the emergency burrow starting: a loud tearing dig
 	"player_slip": [Type.SLIP, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],           # losing grip on a wall or ceiling: claws scrabbling on stone
 	"player_land": [Type.LAND, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],           # a hard landing (a drop from a wall or ceiling)
+	# Hider voice chat: what the hunter perceives of a hider talking. The words never leave the hider: `mode` carries chitter codes (voice_dsp.gd).
+	"hider_chitter": [Type.CHITTER, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.S, 0],
 	"hunter_land": [Type.LAND, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 0],
 	"burrower_dig": [Type.BURROW, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 0],
 	"burrower_surge": [Type.BURROW, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 1],
