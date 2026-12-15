@@ -264,9 +264,11 @@ func _host_action(entity_id: int, action: String) -> void:
 	match action:
 		"click":
 			_ready_at[key] = t + T.click_recovery
+			Telemetry.ability("hunter" if _is_hunter(ent) else "hider", "loud_sonar")
 			_emit_pulse(ent, entity_id, true)
 		"call":
 			_ready_at[key] = t + T.call_recovery
+			Telemetry.ability("hunter" if _is_hunter(ent) else "hider", "quiet_sonar")
 			_emit_pulse(ent, entity_id, false)
 		"tribe_here", "tribe_danger":
 			_ready_at[key] = t + T.tribe_call_cooldown
@@ -290,7 +292,7 @@ func _host_action(entity_id: int, action: String) -> void:
 			if _is_hunter(ent) or ent.get("dead") == true:
 				return
 			_ready_at[key] = t + float(COOLDOWNS["decoy"])
-			_count_use(entity_id)
+			_count_use(entity_id, action)
 			var decoy_at := _decoy_origin(ent)
 			emit_preset("decoy_call", decoy_at, entity_id)
 			_fake_chatter(entity_id, decoy_at)
@@ -298,14 +300,14 @@ func _host_action(entity_id: int, action: String) -> void:
 			if _is_hunter(ent) or ent.get("dead") == true:
 				return
 			_ready_at[key] = t + float(COOLDOWNS["burst"])
-			_count_use(entity_id)
+			_count_use(entity_id, action)
 			emit_preset("hider_burst", ent.global_position, entity_id)
 			apply_effect_to(ent, "burst", BURST_S)
 		"roar":
 			if not _is_hunter(ent):
 				return
 			_ready_at[key] = t + float(COOLDOWNS["roar"])
-			_count_use(entity_id)
+			_count_use(entity_id, action)
 			emit_preset("hunter_roar", ent.global_position, entity_id)
 			for eid in entities.keys():
 				var p: Node3D = entities[eid]
@@ -318,26 +320,26 @@ func _host_action(entity_id: int, action: String) -> void:
 			if not _is_hunter(ent):
 				return
 			_ready_at[key] = t + float(COOLDOWNS["listen"])
-			_count_use(entity_id)
+			_count_use(entity_id, action)
 			apply_effect_to(ent, "listen", LISTEN_S)
 		"trail":
 			if not _is_hunter(ent):
 				return
 			_ready_at[key] = t + float(COOLDOWNS["trail"])
-			_count_use(entity_id)
+			_count_use(entity_id, action)
 			_investigate_trail(ent)
 		"screech":
 			if _is_hunter(ent) or ent.get("dead") == true:
 				return
 			_ready_at[key] = t + SCREECH_COOLDOWN
-			_count_use(entity_id)
+			_count_use(entity_id, action)
 			var sev = emit_preset("hider_screech", ent.global_position, entity_id)
 			_overwhelm_hunters(sev)
 		"stomp":
 			if not _is_hunter(ent):
 				return
 			_ready_at[key] = t + STOMP_COOLDOWN
-			_count_use(entity_id)
+			_count_use(entity_id, action)
 			emit_preset("predator_plant", ent.global_position, entity_id)
 			get_tree().create_timer(STOMP_WINDUP).timeout.connect(_stomp_impact.bind(entity_id))
 		"dig_earth", "dig_sediment", "dig_rock", "dig_fail":
@@ -350,14 +352,14 @@ func _host_action(entity_id: int, action: String) -> void:
 			if _hush.has(entity_id) or float(ent.get("velocity").length() if ent.get("velocity") != null else 0.0) > 0.4 or float(ent.get("_dig_acc")) > 0.0:
 				return                # not while moving or digging
 			_ready_at[key] = t + float(COOLDOWNS["hush"])
-			_count_use(entity_id)
+			_count_use(entity_id, action)
 			_hush[entity_id] = {"until": t + HUSH_S, "anchor": ent.global_position}
 			apply_effect_to(ent, "hush", HUSH_S)
 		"charge":
 			if not _is_hunter(ent):
 				return
 			_ready_at[key] = t + float(COOLDOWNS["charge"])
-			_count_use(entity_id)
+			_count_use(entity_id, action)
 			emit_preset("predator_plant", ent.global_position, entity_id)       # the tell: a heavy plant, then the claws
 			if not ent.is_in_group("predator"):          # the AI runs its own rampage (apply_effect_to would blind it)
 				apply_effect_to(ent, "rampage", RAMPAGE_S)
@@ -393,8 +395,11 @@ func _fake_chatter(source_id: int, at: Vector3) -> void:
 		if multiplayer.multiplayer_peer != null and multiplayer.is_server():
 			emit_preset("hider_chitter", at, source_id, 1.0, VoiceDsp.fake_codes(8, rng)))
 
-func _count_use(eid: int) -> void:
+func _count_use(eid: int, action: String = "") -> void:
 	uses[eid] = int(uses.get(eid, 0)) + 1
+	var who = entities.get(eid)
+	if who != null and is_instance_valid(who):
+		Telemetry.ability("hunter" if _is_hunter(who) else "hider", action)
 
 ## Host: where a false call lands: along the hider's facing, up to DECOY_RANGE, stopping short of the first wall.
 func _decoy_origin(ent: Node3D) -> Vector3:
@@ -604,6 +609,8 @@ func _build_pulse(ent: Node3D, id: int, click: bool) -> RefCounted:
 			var dly := d / maxf(T.reveal_wave_speed, 1.0)      # the glimpse arrives with the wave
 			ev.revealed.append({"id": eid, "faction": e.get("faction"), "color": e.get("marker_color"), "pos": e.global_position,
 				"size": e.get("size_class"), "sig": e.get("signature"), "solid": SEEN_SOLID_S, "ghost": SEEN_GHOST_S, "delay": dly})
+			if _is_hunter(ent):
+				Telemetry.detected(eid, "sonar_glimpse")
 			continue
 		if Propagation.has_los(origin, e.global_position + Vector3.UP * 0.3):
 			ev.revealed.append({

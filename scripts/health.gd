@@ -60,6 +60,7 @@ func take_hit(_source: Node) -> void:
 		return
 	player.hits += 1
 	if NetSession.is_round() and player.role != "hunter":
+		Telemetry.outcome("hit_caught" if player.hits >= T.max_hits else "hit_taken")
 		SensoryBus.apply_effect_to(player, "hit_caught" if player.hits >= T.max_hits else "hit_taken", 1.5)   # the victim is told too
 	rest_progress = 0.0
 	if player.hits >= T.max_hits:

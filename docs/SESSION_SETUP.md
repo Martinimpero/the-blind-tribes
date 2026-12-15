@@ -53,6 +53,14 @@ If it fails: check the agent shows as connected and the tunnel is **UDP** with l
 - Several addresses listed: use the one shown on the "same home" line. Addresses that start with 192.168.137 or 172. are usually virtual adapters.
 - Voice chat: use Discord or similar, but please do not describe what you hear during a round; talk between rounds.
 
+## Voice chat and the microphone
+
+Hold **V** during a round to talk. Hiders hear each other (within 25 m); the hunter hears only creature chittering that gives away where someone is talking, never the words; if you are the hunter, hiders hear your speech turned into a growl. Try it first: main menu, **Test your microphone and the voices**. Use headphones, and switch Discord off during rounds, or the game's voice has no point. Windows must allow microphone access for desktop apps (Settings, Privacy, Microphone). Nothing is recorded. One honest limit: voice passes through the host's computer, so if the host is the hunter their game could in principle keep the hiders' voices; it does not, but if you care, let a hider host.
+
+## Round numbers (optional)
+
+The host's game writes one line of numbers per round (who won, how long, which abilities were used, what first gave each hider away; never voice or words) to `%APPDATA%\Godot\app_userdata\The Blind Tribes\telemetry\rounds.jsonl`. It stays on that PC. If you are happy to, send that file after the session.
+
 ## During the session
 
 - Do **not** call out what you hear during a round. The point is to work it out by ear.

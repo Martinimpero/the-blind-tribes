@@ -976,6 +976,7 @@ func _hunter_catch(from: Vector3, to: Vector3, report: bool = false) -> void:
 			elif result != "strike_caught":
 				result = "strike_hit"
 	if report and NetSession.is_round():
+		Telemetry.outcome(result)
 		SensoryBus.apply_effect_to(self, result, 1.3)      # the striker is told what the strike did: a hit, a catch or a miss
 
 func _check_pounce_hit(from: Vector3) -> void:

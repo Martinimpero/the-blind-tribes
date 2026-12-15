@@ -54,6 +54,7 @@ Run-Scene "Sonar glimpses: moving creatures seen briefly, still ones not" "res:/
 Run-Scene "voice DSP (chitter carries no words, growl, mu-law, no recording)" "res://tests/voice_dsp_test.tscn" "VOICEDSP DONE failed=0"
 Run-Scene "voice lab (three voices, headless)" "res://tests/voice_lab_test.tscn" "VOICELAB DONE failed=0"
 Run-Scene "voice routing and the chitter event" "res://tests/voice_route_test.tscn" "VOICEROUTE DONE failed=0"
+Run-Scene "round telemetry (record, first detection, file, a real round)" "res://tests/telemetry_test.tscn" "TELEMETRY DONE failed=0"
 Run-Scene "optional stillness rule (lobby option)" "res://tests/round_still_test.tscn" "STILLTEST DONE failed=0"
 Run-Scene "sounds of different sources are distinct" "res://tests/sound_distinct_test.tscn" "SOUNDDISTINCT DONE failed=0"
 Run-Scene "digging cannot open the world edge" "res://tests/dig_bounds_test.tscn" "BOUNDSTEST DONE failed=0"

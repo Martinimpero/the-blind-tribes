@@ -15,6 +15,7 @@ class_name RoundManager
 const SoundBank = preload("res://scripts/sound_bank.gd")
 const Tuning = preload("res://resources/tuning.gd")
 const SE = preload("res://scripts/sensory_event.gd")
+const Propagation = preload("res://scripts/propagation.gd")
 
 enum S { HIDING, HUNT, ENDED }
 
@@ -251,6 +252,10 @@ func _begin(players: Array) -> void:
 			_rm_roles.rpc(hunter_slot)
 	var hiders := _hiders(players)
 	total = hiders.size()
+	var hider_slots: Array = []
+	for h in hiders:
+		hider_slots.append(h.entity_id)
+	Telemetry.begin(NetSession.round_no, NetSession.terrain_seed, TerrainGenerator.theme_of(NetSession.terrain_seed)["theme"] if NetSession.terrain_seed >= 0 else "", hunter_slot if _human_round else 0, not _human_round, hide_s, hunt_s, hider_slots)
 	_hold(true)
 	var hunter: Node = _hunter()
 	var hunter_pos := Vector3.ZERO
@@ -335,6 +340,7 @@ func _physics_process(delta: float) -> void:
 		if p.dead:
 			if not _caught_at.has(p.entity_id):
 				_caught_at[p.entity_id] = _elapsed
+				Telemetry.caught(p.entity_id)
 			continue
 		if p.hits >= 2 or p.downed:
 			p.health.catch_now()
@@ -355,6 +361,7 @@ func _physics_process(delta: float) -> void:
 			state = S.HUNT
 			t_left = hunt_s
 			_hold(false)
+			Telemetry.hunt_started()
 	elif _human_round and _hunter_player() == null:
 		_end(false)                       # the hunter left: the hiders win the round
 	elif alive.is_empty():
@@ -402,6 +409,7 @@ func _bonus_of(slot: int) -> Dictionary:
 func _score_event(ev) -> void:
 	if not multiplayer.is_server() or state != S.HUNT:
 		return
+	_note_detection(ev)
 	var now_t := Time.get_ticks_msec() / 1000.0
 	if ev.type == SE.Type.TRIBE_CALL and ev.variant == 2:
 		_decoys.append({"pos": ev.origin, "owner": ev.source_id, "t_end": now_t + DECOY_FOLLOW_S})
@@ -412,6 +420,26 @@ func _score_event(ev) -> void:
 		for p in _hiders(get_tree().get_nodes_in_group("players")):
 			if not p.dead and p.global_position.distance_to(src.global_position) <= CLOSE_CALL_M:
 				_pending_calls.append({"id": p.entity_id, "hits": -1, "t_snap": now_t + 0.3, "t_end": now_t + CLOSE_CALL_S})
+
+## Telemetry: the first sound of a hider's that the hunter could hear is what "revealed" it (see autoload/telemetry.gd).
+func _note_detection(ev) -> void:
+	if ev.faction != SE.Faction.TRIBE or not Telemetry.is_undetected(ev.source_id):
+		return
+	var src: Node = SensoryBus.entities.get(ev.source_id)
+	if src == null or not is_instance_valid(src) or src.get("role") == "hunter" or src.get("dead") == true:
+		return
+	var hp := _hunter_player()
+	var T := Tuning.get_default() as Tuning
+	var r: Dictionary
+	if hp != null:
+		r = Propagation.evaluate(ev, hp.get_ear_position(), hp.listen_ground_position(), T.k_air_player, hp.get_k_ground())
+	elif _hunter() != null:
+		var h: Node3D = _hunter()
+		r = Propagation.evaluate(ev, h.global_position + Vector3.UP, h.global_position, 1.0, 1.0)
+	else:
+		return
+	if float(r["s_air"]) > 0.0 or float(r["s_ground"]) > 0.0:
+		Telemetry.detected(ev.source_id, SE.Type.keys()[ev.type].to_lower())
 
 func _tick_bonus() -> void:
 	if state != S.HUNT:
@@ -437,11 +465,13 @@ func _tick_bonus() -> void:
 			if p.entity_id == int(c["id"]) and not p.dead and int(p.hits) <= int(c["hits"]):
 				var b := _bonus_of(p.entity_id)
 				b["escape"] = mini(int(b["escape"]) + 1, BONUS_CAP)
+				Telemetry.outcome("close_call_escape")
 	for i in range(_decoys.size() - 1, -1, -1):
 		var d: Dictionary = _decoys[i]
 		if hpos != null and (hpos as Vector3).distance_to(d["pos"]) <= DECOY_FOLLOW_M:
 			var b := _bonus_of(int(d["owner"]))
 			b["decoy"] = mini(int(b["decoy"]) + 1, BONUS_CAP)
+			Telemetry.outcome("decoy_followed")
 			_decoys.remove_at(i)
 		elif now_t > float(d["t_end"]):
 			_decoys.remove_at(i)
@@ -449,6 +479,7 @@ func _tick_bonus() -> void:
 func _end(hunter_wins: bool) -> void:
 	state = S.ENDED
 	hunter_won = hunter_wins
+	Telemetry.end(hunter_wins, caught, total)
 	# scoring (PROVISIONAL): 1 per catch for the hunter, 2 for every hider that is still free
 	var sc: Dictionary = NetSession.scores
 	var rep_: Array = []
