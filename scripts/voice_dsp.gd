@@ -188,7 +188,7 @@ class Creature extends RefCounted:
 	const BANDS := 9
 	const LOW_HZ := 180.0
 	const HIGH_HZ := 4800.0
-	const RATE_SCALE := 0.9                 # the growl plays a little slower than recorded: a bigger animal
+	const RATE_SCALE := 0.6                 # the growl plays much slower than recorded: lower, bigger, throatier
 	static var _loops: Array = []            # per band: PackedFloat32Array of the carrier, shared by every instance
 
 	var an := Analyzer.new()
@@ -288,12 +288,12 @@ class Creature extends RefCounted:
 				var loop: PackedFloat32Array = _loops[b]
 				var c: float = lerpf(loop[pi_ % n], loop[(pi_ + 1) % n], fr)
 				# compress the band loudness (a power law) so quiet bands and soft words still come through the growl
-				acc += c * pow(_env[b] * 4.0, 0.6) * (0.7 + 0.3 * float(b))      # a tilt towards the mids and highs: not muffled
+				acc += c * pow(_env[b] * 4.0, 0.6) * (1.15 - 0.07 * float(b))      # a slight tilt towards the low-mids: guttural, not hissy
 			_pos += RATE_SCALE
 			if _pos >= float(n):
 				_pos -= float(n)
 			_gain += ((1.0 if talking else 0.0) - _gain) * 0.05
-			out[i] = clampf(tanh(acc * _gain * 1.6) * 0.4, -1.0, 1.0)
+			out[i] = clampf(tanh(acc * _gain * 2.3) * 0.4, -1.0, 1.0)
 		return out
 
 # ---------------------------------------------------------------- microphone clean-up

@@ -96,3 +96,7 @@ each band of the growl is, 12 ms at a time, so the rhythm, stress and coarse sha
 understandable behind the growl**, while the sound itself (pitch, texture) is the animal's. The knob is `Creature.BANDS` in
 `scripts/voice_dsp.gd`: 5 is an unintelligible rumble, 9 is "barely", 12 is nearly clear. Cost: about 2 ms of CPU per 20 ms of voice.
 The speech waveform and pitch are not transmitted: the hunter's machine does this before sending, as before.
+
+**Growl lower and throatier (sixth test):** the carrier now plays at 0.6 speed (was 0.9), about 9 semitones lower, so the animal sounds
+bigger and the grit moves down (spectral centroid about 670 Hz to about 420 Hz), and the band tilt now favours the low mids instead of
+the highs. Knobs: `Creature.RATE_SCALE` (lower = deeper and slower) and the tilt in `Creature.process`.
