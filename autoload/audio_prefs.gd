@@ -29,6 +29,7 @@ func _ready() -> void:
 		_flags["memory"] = bool(cf.get_value("game", "memory", true))
 		mic_device = str(cf.get_value("voice", "mic_device", "Default"))
 		_flags["tex_terrain"] = bool(cf.get_value("game", "tex_terrain", false))
+		_flags["voice_ptt"] = bool(cf.get_value("game", "voice_ptt", false))
 	_apply_master()
 
 ## Game switches kept beside the volumes (M6): name -> bool, saved in the same file.

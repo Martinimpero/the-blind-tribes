@@ -1,5 +1,5 @@
 extends Control
-## Voice lab: hear the three voices of the voice chat on this machine, with no network. Hold V and talk (headphones, or it
+## Voice lab: hear the three voices of the voice chat on this machine, with no network. Just talk, the microphone is open (headphones, or it
 ## will feed back), or press T for a made-up test voice.
 ##   1  what another hider hears of you (your real voice)
 ##   2  what the hunter hears of you (chitter: only loudness and a coarse pitch band survive)
@@ -106,8 +106,8 @@ func _process(delta: float) -> void:
 	if _codes != "" and _code_idle > 0.25:
 		_play_chitter()
 	_meter.size.x = clampf(VoiceChat.peak * 3.0, 0.0, 1.0) * 400.0          # the microphone itself, talking or not
-	var mic := "microphone ready" if VoiceChat._capture != null else ("no microphone available here" if DisplayServer.get_name() == "headless" or VoiceChat.mic_failed else "hold V to open the microphone")
-	_info.text = "VOICE LAB   (%s)\n\n1  hear yourself as another hider does\n2  hear yourself as the hunter does (chitter)\n3  hear yourself as the hunter's growl\n\nNow: %s\n\nHold V and talk, or press T for a test voice.   Esc: back.\nUse headphones. Nothing is recorded.\n\nMicrophone: %s   (M: next microphone)\nThe bar below moves with your voice. %s" % [mic, ["", "a hider's real voice", "chitter (what the hunter perceives)", "the hunter's growl"][mode], VoiceChat.current_device(), VoiceChat.notice if VoiceChat.notice != "" else ("(no sound yet: speak, or press M)" if VoiceChat.silent_s > 1.5 else "")]
+	var mic := "microphone ready" if VoiceChat._capture != null else ("no microphone available here" if DisplayServer.get_name() == "headless" or VoiceChat.mic_failed else "opening the microphone...")
+	_info.text = "VOICE LAB   (%s)\n\n1  hear yourself as another hider does\n2  hear yourself as the hunter does (chitter)\n3  hear yourself as the hunter's growl\n\nNow: %s\n\nJust talk (open mic), or press T for a test voice.   Esc: back.\nUse headphones. Nothing is recorded.\n\nMicrophone: %s   (M: next microphone)\nThe bar below moves with your voice. %s" % [mic, ["", "a hider's real voice", "chitter (what the hunter perceives)", "the hunter's growl"][mode], VoiceChat.current_device(), VoiceChat.notice if VoiceChat.notice != "" else ("(no sound yet: speak, or press M)" if VoiceChat.silent_s > 1.5 else "")]
 
 func _on_packet(code: String, voice: PackedByteArray) -> void:
 	packets += 1

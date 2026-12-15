@@ -27,7 +27,8 @@ signal packet_made(code: String, voice: PackedByteArray)     # every packet this
 var lab_mode := false               # the voice lab: no game state needed, nothing is sent
 var hunter_voice := false           # lab: process the voice as the hunter's growl
 var talk_override := false          # lab: transmit without holding the key
-var transmitting := false
+var transmitting := false           # the microphone is live (open mic: whenever voice is possible)
+var speaking := false               # sound is actually going out right now (the mouth icon)
 var level := 0.0                    # mic loudness while transmitting (drawn as a meter)
 var mic_failed := false
 var room_growl := false              # dev audio room (F8): process my voice as the hunter's growl
@@ -192,6 +193,8 @@ func _typing() -> bool:
 func _may_talk() -> bool:
 	if lab_mode:
 		return true
+	if NetSession.audio_room and not DisplayServer.window_is_focused():
+		return false          # two copies on one PC share one microphone: only the window you are in transmits
 	if not (NetSession.in_game and NetSession.is_round() and NetSession.has_remote_peer()):
 		return false
 	var me := _local()
@@ -199,7 +202,7 @@ func _may_talk() -> bool:
 		return false
 	return not (me.is_hunter() and me.get("held") == true)
 
-## Why pressing the talk key does nothing right now ("" = it works).
+## Why voice is not working right now ("" = it works).
 func why_not() -> String:
 	if lab_mode:
 		return ""
@@ -219,7 +222,9 @@ func why_not() -> String:
 var _gain := 1.0                    # automatic gain: quiet microphones are lifted so speech reaches a normal level
 
 func _physics_process(delta: float) -> void:
-	var want := (talk_override or (Input.is_physical_key_pressed(PTT_KEY) and not _typing())) and _may_talk()
+	# open mic by default: the microphone is live whenever voice is possible and only speech is sent; optionally hold V instead
+	var ptt := AudioPrefs.get_flag("voice_ptt", false)
+	var want := (talk_override or ((Input.is_physical_key_pressed(PTT_KEY) if ptt else true) and not _typing())) and _may_talk()
 	if want and _capture == null:
 		start_mic()
 	if _capture != null:
@@ -231,8 +236,8 @@ func _physics_process(delta: float) -> void:
 				loud = maxf(loud, maxf(absf(fr.x), absf(fr.y)))
 			if want:
 				var rs := _resampler.push(buf)               # not talking: the captured audio is dropped on the spot
-				if loud > 0.004:
-					_gain = lerpf(_gain, clampf(0.35 / loud, 1.0, 24.0), 0.08)
+				if loud > 0.03:                              # only real speech sets the gain, never background noise (open mic)
+					_gain = lerpf(_gain, clampf(0.35 / loud, 1.0, 6.0), 0.08)
 				for i in rs.size():
 					rs[i] = clampf(rs[i] * _gain, -1.0, 1.0)
 				_pcm.append_array(rs)
@@ -240,6 +245,7 @@ func _physics_process(delta: float) -> void:
 		if not want:
 			_pcm.clear()
 			transmitting = false
+			speaking = false
 			level = lerpf(level, 0.0, 0.5)
 			_hang = 0.0
 		else:
@@ -273,6 +279,7 @@ func feed_packet(chunk: PackedFloat32Array) -> void:
 		_hang = 0.3
 	else:
 		_hang -= 0.04
+	speaking = loud or _hang > 0.0
 	if not loud and _hang <= 0.0:
 		return
 	var hunter_role := hunter_voice

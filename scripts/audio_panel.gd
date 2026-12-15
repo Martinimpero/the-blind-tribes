@@ -29,6 +29,11 @@ func _ready() -> void:
 		h.add_child(s)
 		sliders[k] = s
 		box.add_child(h)
+	var ptt := CheckBox.new()
+	ptt.text = "Voice chat: push to talk (hold V) instead of open mic"
+	ptt.button_pressed = AudioPrefs.get_flag("voice_ptt", false)
+	ptt.toggled.connect(func(on: bool) -> void: AudioPrefs.set_flag("voice_ptt", on))
+	box.add_child(ptt)
 	var mic_row := HBoxContainer.new()
 	var mic_l := Label.new()
 	mic_l.text = "Microphone (voice chat)"

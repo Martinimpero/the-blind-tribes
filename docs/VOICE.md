@@ -4,7 +4,7 @@ Status: implemented, automated tests pass, **not yet judged by human ears**. See
 
 ## What it does
 
-- Hold **V** (push to talk) in a round. There is no open-mic mode yet.
+- **Open mic**: in a multiplayer round the microphone is live and only speech is sent (silence sends nothing). Push to talk (hold **V**) is an option in Audio settings (F4).
 - **Hiders** hear each other's real voice, positioned in the cave, within 25 m. Rock muffles it and distance weakens it the way the game's own sounds do. A **hushed** hider reaches only hiders within 6 m.
 - **The hunter** never receives a hider's voice. A hider speaking makes a `hider_chitter` sensory event at their position (heard within 14 m through the usual sound model: direction hint, strength, occlusion). The event carries only *chitter codes*: for every 40 ms, a loudness (0 to 9) and one of four pitch bands. Words cannot be recovered from that (about 130 bits per second). The same chitter plays for every hider, so it says "someone is talking over there", not who or what.
 - **A hushed hider** makes no chitter. **False Call** also plays made-up chitter, so the hunter cannot tell a real conversation from a bluff.
@@ -18,7 +18,7 @@ A drawn cue (a mouth with arcs that grow with your loudness, amber for hiders, r
 
 ## Try the voices without a network
 
-Menu: **Test your microphone and the voices**, or run `TheBlindTribes.exe --voice-lab` (in the editor: run `res://scenes/voice_lab.tscn`). Hold V and talk, or press T for a made-up test voice. Keys 1, 2 and 3 switch between: what another hider hears, what the hunter hears (chitter), and what hiders hear if you were the hunter (growl). Use headphones.
+Menu: **Test your microphone and the voices**, or run `TheBlindTribes.exe --voice-lab` (in the editor: run `res://scenes/voice_lab.tscn`). Just talk, or press T for a made-up test voice. Keys 1, 2 and 3 switch between: what another hider hears, what the hunter hears (chitter), and what hiders hear if you were the hunter (growl). Use headphones.
 
 ## Privacy limitation (honest version)
 
@@ -44,7 +44,7 @@ All voice packets go through the **host's computer**. The host's game discards a
 
 ## Troubleshooting (added after the first test)
 
-* Pressing the talk key shows the reason on screen when voice is not possible (solo, nobody connected, caught, hunter held).
+* With push to talk, pressing the key shows the reason on screen when voice is not possible (solo, nobody connected, caught, hunter held).
 * If the microphone delivers digital silence (muted, unplugged, blocked by Windows privacy settings) the game tells you and tries
   every other microphone in turn, then remembers the one that works (user://audio.cfg). Pick one by hand in Audio settings (F4) or
   with M in the voice lab, where a level bar shows the microphone itself.
@@ -60,7 +60,7 @@ A round with no hunter, no AI predator and no timer where everybody is a hider, 
   `./tools/audio_room.ps1 -Exe path\to\TheBlindTribes.exe`.
 * Or by hand: start a copy, press **Audio test room (dev ...)** in the menu, start a second copy, **Join a game** with `127.0.0.1`,
   ready up in both, start.
-* Use headphones. Hold **V** in the window you talk from (only the focused window sees the key); the other window is the listener:
+* Use headphones. Open mic: only the window you are in transmits (two copies share one microphone); the other window is the listener:
   click it to move that player away and test the 25 m range, rock occlusion, Hush and False Call.
 * **F8** processes your voice as the hunter's growl, so the other copy hears what hiders would hear of a hunter that talks.
 * Chittering (what a hunter would perceive of the speaker) is also heard by the listener in this room, so you can judge both at once.
