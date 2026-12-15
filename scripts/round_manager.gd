@@ -61,6 +61,12 @@ var _was_dead := false
 var _sting: AudioStreamPlayer
 var _hitfx := HitFx.new()             # strike results are drawn and heard, not written (see hit_fx.gd)
 var _hit_snd: AudioStreamPlayer
+var _status := StatusFx.new()         # hush, nest and out-of-round cues (status_fx.gd)
+var _cue: AudioStreamPlayer           # status sounds: heartbeat, hush in/out, listening hum, nest alarm
+var _beat_t := 0.0
+var _nest_t := 0.0
+var _hush_prev := false
+var _listen_prev := false
 var _hit_prev: float = 0.0
 const HIT_SOUNDS := {"hit_taken": "hit_flesh", "hit_caught": "caught_boom", "strike_hit": "strike_connect", "strike_caught": "caught_boom", "strike_miss": "whoosh_short"}
 const VIGNETTE_SHADER := """shader_type canvas_item;
@@ -131,6 +137,9 @@ func _ready() -> void:
 	add_child(_listen_rect)
 	move_child(_listen_rect, 1)
 	add_child(_hitfx)
+	add_child(_status)
+	_cue = AudioStreamPlayer.new()
+	add_child(_cue)
 	_hit_snd = AudioStreamPlayer.new()
 	add_child(_hit_snd)
 	_sting = AudioStreamPlayer.new()
@@ -558,21 +567,51 @@ func _rm_sync(st: int, tl: float, hw: bool, c: int, tot: int) -> void:
 	caught = c
 	total = tot
 
+func _status_sounds(me: Node, nest: bool, hushed: bool, delta: float) -> void:
+	if me == null:
+		return
+	if wounded_amount(me) > 0.0:
+		_beat_t -= delta
+		if _beat_t <= 0.0:
+			_beat_t = 0.85
+			_cue.stream = SoundBank.get_stream("heartbeat")
+			_cue.play()
+	else:
+		_beat_t = 0.0
+	if nest and state != S.ENDED:
+		_nest_t -= delta
+		if _nest_t <= 0.0:
+			_nest_t = 1.8
+			_cue.stream = SoundBank.get_stream("nest_warn")
+			_cue.play()
+	else:
+		_nest_t = 0.0
+	if hushed != _hush_prev:
+		_cue.stream = SoundBank.get_stream("hush_in" if hushed else "hush_out")
+		_cue.play()
+		_hush_prev = hushed
+	var listening: bool = me.listening_left > 0.0
+	if listening and not _listen_prev:
+		_cue.stream = SoundBank.get_stream("listen_hum")
+		_cue.play()
+	_listen_prev = listening
+
 func _process(_delta: float) -> void:
 	var secs := int(ceil(maxf(t_left, 0.0)))
 	match state:
 		S.HIDING:
-			_top.text = "HIDE  %d s      the hunter is held back: get away and stay quiet" % secs
+			_top.text = "HIDE  %d s" % secs
 		S.HUNT:
 			_top.text = "HUNT  %d:%02d      caught %d / %d" % [secs / 60, secs % 60, caught, total]
 		S.ENDED:
 			_top.text = result_title
 	_warn.text = ""
 	var me := NetSync._local_player()
-	if me != null and cave != null and state != S.ENDED and cave.in_start_chamber(me.global_position):
-		_warn.text = "Leave the nest: hiding here counts as caught"
-	if me != null and me.dead and state != S.ENDED:
-		_warn.text = "You were caught. You are out for this round: the cave goes quiet for you, so there is nothing to tell your friends. The result comes when the round ends."
+	var nest: bool = me != null and cave != null and state != S.ENDED and not me.dead and me.role != "hunter" and cave.in_start_chamber(me.global_position)
+	var out: bool = me != null and me.dead and state != S.ENDED
+	var hushed: bool = me != null and me._hush_left > 0.0 and not me.dead
+	_status.set_state(hushed, nest, out)
+	_status_sounds(me, nest, hushed, _delta)
 	_vignette.material.set_shader_parameter("amount", wounded_amount(me))
 	if me != null and me.hit_fx_left > _hit_prev + 0.2 and HIT_SOUNDS.has(me.hit_fx_kind) and state != S.ENDED:
 		_hitfx.play(me.hit_fx_kind)                    # a fresh result: its picture and its sound
@@ -607,21 +646,10 @@ func _process(_delta: float) -> void:
 			var cd: float = me.cooldown_of(i)
 			lines.append("%s   %s   %s" % [keys[i], SensoryBus.ABILITY_LABELS[list[i]], "ready" if cd <= 0.0 else "%d s" % int(ceil(cd))])
 		_ability.text = ""
-		if me.overload_left > 0.0:
-			_ability.text = "SENSES OVERWHELMED"
-		elif me.listening_left > 0.0:
-			_ability.text = "LISTENING TO THE GROUND"
-		elif me._hush_left > 0.0:
-			_ability.text = "HUSHED: keep still"
 	if me != null:
-		if me.role == "hunter":
-			_role.text = "You are the HUNTER      two hits catch a hider      left mouse: loud sonar      right mouse: dig"
-		else:
-			_role.text = "You are a HIDER      stay quiet, cling to walls and ceilings (Space twice)      right mouse: dig"
-			if me.hits >= 1 and not me.dead:
-				_role.text += "      WOUNDED: one more hit catches you"
+		_role.text = "You are the HUNTER" if me.role == "hunter" else "You are a HIDER"       # everything else is shown or heard; controls are on the pause page
 		if me.role == "hunter" and state == S.HIDING:
-			_top.text = "HIDING PERIOD  %d s      you are held back and cannot hear: the hunt starts soon" % secs
+			_top.text = "HIDE  %d s" % secs
 	# first rounds: one tip at a time, advancing with the round's own clock; the third round introduces the last abilities, then it stops
 	_coach.text = ""
 	if me != null and not me.dead and state != S.ENDED and not me.held:

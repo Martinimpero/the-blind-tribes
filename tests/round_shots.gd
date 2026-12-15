@@ -220,6 +220,34 @@ func _ready() -> void:
 		await snap("e1_result.png")
 		get_tree().quit()
 		return
+	if OS.get_environment("MODE") == "status":
+		NetSession.round_flag = true
+		NetSession.terrain_seed = 1
+		world = load("res://scenes/main.tscn").instantiate()
+		add_child(world)
+		await frames(60)
+		var rm7: Node = get_tree().get_first_node_in_group("round")
+		var me7 = get_tree().get_first_node_in_group("players")
+		var cv7: Node = rm7.cave
+		var r07: Vector3 = cv7.generator.rooms[0]["pos"]
+		me7.global_position = cv7._world(Vector3(r07.x, 0.05, r07.z))
+		await frames(20)
+		await snap("s_nest.png")                 # in the nest
+		me7.global_position += Vector3(60, 0, 0)
+		await frames(40)
+		SensoryBus._ready_at.clear()
+		me7._hush_left = 5.0
+		await frames(30)
+		print("HUSHLEFT ", me7._hush_left)
+		await snap("s_hush_wounded.png")
+		me7.hits = 1
+		await frames(10)
+		await snap("s_wounded.png")
+		me7.dead = true
+		await frames(30)
+		await snap("s_out.png")
+		get_tree().quit()
+		return
 	if OS.get_environment("MODE") == "hitfx":
 		NetSession.round_flag = true
 		world = load("res://scenes/main.tscn").instantiate()

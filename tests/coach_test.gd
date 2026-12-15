@@ -8,7 +8,7 @@ func ok(c: bool, m: String) -> void:
 		failed += 1
 func _ready() -> void:
 	ok(UiText.coach_tip("hider", 0, 0.0, true).begins_with("FIRST ROUND"), "round 1, hiding: the first tip")
-	ok(UiText.coach_tip("hider", 0, 30.0, false).contains("loud sonar"), "round 1, 30 s in: the sonar tip")
+	ok(UiText.coach_tip("hider", 0, 50.0, false).contains("loud sonar"), "round 1, 30 s in: the sonar tip")
 	ok(UiText.coach_tip("hider", 0, 200.0, false) == "", "round 1, late in the hunt: tips are used up")
 	ok(UiText.coach_tip("hider", 1, 0.0, true).contains("FALSE CALL"), "round 2 introduces the false call")
 	ok(UiText.coach_tip("hider", 2, 0.0, true).contains("HUSH"), "round 3 introduces hush")

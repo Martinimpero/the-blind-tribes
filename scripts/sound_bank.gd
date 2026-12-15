@@ -121,7 +121,7 @@ static func playback_for(ev) -> Dictionary:
 const ALL_KEYS := ["tribe_step", "prey_step", "predator_step", "drag", "breath", "prey_breath", "predator_breath", "prey_feed",
 	"prey_scrabble", "prey_chirp", "click", "call", "here", "danger", "distress", "revive", "whoosh", "whoosh_short",
 	"dig_earth", "dig_sediment", "dig_rock", "dig_fail", "cling", "glide", "predator_sniff", "predator_plant",
-	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble", "stone_clack", "burrow", "burrow_surge", "screech", "stomp", "land", "slip", "decoy", "burst", "roar", "capture", "hit_flesh", "strike_connect", "caught_boom"]
+	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble", "stone_clack", "burrow", "burrow_surge", "screech", "stomp", "land", "slip", "decoy", "burst", "roar", "capture", "heartbeat", "hush_in", "hush_out", "listen_hum", "nest_warn", "hit_flesh", "strike_connect", "caught_boom"]
 const REAL_FILES := ["stone01.ogg", "mud02.ogg", "leaves01.ogg", "leaves02.ogg", "gravel.ogg", "crickets_1.mp3",
 	"bfh1_rock_falling_04.ogg", "bfh1_rock_falling_05.ogg", "bfh1_rock_falling_06.ogg", "bfh1_rock_falling_07.ogg",
 	"bfh1_rock_falling_08.ogg", "bfh1_rock_hit_01.ogg", "bfh1_rock_breaking_01.ogg", "bfh1_rock_breaking_03.ogg",
@@ -449,6 +449,29 @@ static func _build(key: String) -> AudioStreamWAV:
 			_add(a, _burst(0.05, 1500.0, 6500.0, 60.0, 0.001), 0.6, 0.17)
 			_add(a, _burst(0.22, 400.0, 2400.0, 9.0, 0.01), 0.55, 0.22)
 			return _out(a, 0.6, 5000.0)
+		"heartbeat":
+			# lub-dub: two soft low thumps
+			var a := _thump(0.16, 70.0, 46.0, 22.0)
+			_add(a, _thump(0.14, 62.0, 40.0, 24.0), 0.7, 0.2)
+			return _out(a, 0.8, 400.0)
+		"hush_in":
+			# holding your breath: soft air sweeping down and away
+			var a := _bp(_arr(0.7, func(t): return _noise()), 900.0, 2600.0)
+			_mul(a, func(t): return pow(sin(PI * t / 0.7), 1.5) * (1.0 - 0.6 * t / 0.7))
+			return _out(a, 0.3, 3000.0)
+		"hush_out":
+			# letting it go: a short exhale
+			var a := _bp(_arr(0.5, func(t): return _noise()), 500.0, 2000.0)
+			_mul(a, func(t): return pow(sin(PI * t / 0.5), 1.2))
+			return _out(a, 0.35, 2400.0)
+		"listen_hum":
+			# the ground carrying sound: a deep hum that swells and pulses slowly
+			var a := _arr(2.4, func(t): return (sin(TAU * 52.0 * t) * 0.8 + sin(TAU * 104.0 * t) * 0.25) * pow(sin(PI * t / 2.4), 1.4) * (0.7 + 0.3 * sin(TAU * 4.0 * t)))
+			return _out(a, 0.7, 500.0)
+		"nest_warn":
+			# an alarm tick: two falling low tones
+			var a := _arr(0.5, func(t): return (_tone(t, 0.0, 440.0, 9.0) + _tone(t, 0.2, 330.0, 9.0)) * 0.6)
+			return _out(a, 0.5, 1800.0)
 		"hit_flesh":
 			# you are hit: a tearing slash, a dull blow, and a short pained yelp
 			var a := _burst(0.14, 1400.0, 6500.0, 30.0, 0.001)

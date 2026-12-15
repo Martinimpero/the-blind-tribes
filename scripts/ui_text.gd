@@ -42,7 +42,7 @@ const COACH_ROUNDS := 3
 const COACH_STEP_S := 22.0
 const COACH := {
 	"hider": [
-		["FIRST ROUND  Move quietly. Everything you do is heard.", "Left mouse: loud sonar lights the walls, and everyone nearby hears it.", "Right mouse digs a hole to hide in: it is loud while you dig.", "Cling to a wall or ceiling: press Space twice in the air.", "Press 2 if the hunter is close: a SCREECH deafens it for a while."],
+		["FIRST ROUND  Leave the starting nest (an amber pulse and a ticking tell you that you are still in it). Move quietly: everything you do is heard.", "Red edges and a heartbeat mean you are wounded: one more hit catches you. A cool blue glow is HUSH: you are nearly silent.", "Left mouse: loud sonar lights the walls, and everyone nearby hears it.", "Right mouse digs a hole to hide in: it is loud while you dig.", "Cling to a wall or ceiling: press Space twice in the air.", "Press 2 if the hunter is close: a SCREECH deafens it for a while."],
 		["Press 3: a FALSE CALL plants a fake sound ahead of you, for the hunter to follow.", "Press 4: BURROW digs a quick escape, but loudly."],
 		["Press 5: HUSH when the hunter is passing. Stand still and you become almost silent."],
 	],

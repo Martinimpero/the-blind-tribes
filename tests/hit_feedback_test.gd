@@ -32,8 +32,12 @@ func _physics_process(delta: float) -> void:
 	pl.hit_fx_left = 0.0
 	pl._hunter_catch(pl.global_position, pl.global_position + Vector3(0, 0, 3), true)
 	ok(pl.hit_fx_kind == "strike_miss", "a strike on nothing says MISSED: " + pl.hit_fx_kind)
-	for k in ["hit_flesh", "strike_connect", "caught_boom"]:
+	for k in ["hit_flesh", "strike_connect", "caught_boom", "heartbeat", "hush_in", "hush_out", "listen_hum", "nest_warn"]:
 		ok(SoundBank.get_stream(k).get_length() > 0.2, "sound exists: " + k)
+	var sfx := StatusFx.new()
+	add_child(sfx)
+	sfx.set_state(true, true, true)
+	ok(sfx.hushed and sfx.in_nest and sfx.out, "status cues can be set (hush, nest, out)")
 	var hf := HitFx.new()
 	add_child(hf)
 	for k in HitFx.LEN:

@@ -59,8 +59,7 @@ func _process(delta: float) -> void:
 			_flash_total = left
 			_start_ring()
 		_flash.color.a = clampf(left / (_flash_total * 0.4), 0.0, 1.0)
-		_flash_label.visible = true
-		_flash_label.modulate.a = _flash.color.a
+		_flash_label.visible = false          # the white-out and the ringing are the message; no words
 	elif _flash_total > 0.0:
 		_flash_total = 0.0
 		_flash.color.a = 0.0
