@@ -181,66 +181,119 @@ static func _hash(n: int) -> float:
 ## Streaming speech to growl. Feed 20 ms frames; get 20 ms frames. Keeps loudness, pitch contour and brightness
 ## (so it is still good for calling, taunting and laughing) but replaces the voice with a rough low carrier.
 class Creature extends RefCounted:
-	## The hunter's voice. It is NOT a processed voice: only the loudness and rhythm of the speech survive (when you speak, it
-	## roars; how loud and when). The pitch contour and vowels are thrown away, because those are what make a voice sound like one.
-	## What comes out: a sub-bass rumble with wide, wandering pitch, noise through slowly moving low resonances (the roar) and a
-	## rolling throat growl. Nothing here has a formant that follows the mouth.
+	## The hunter's voice: a channel vocoder. The carrier is a REAL animal growl (assets/audio/voice/growl_carrier.wav, CC0, split
+	## into BANDS frequency bands once); the speech only decides how loud each band is, 20 ms at a time. So the rhythm, the stress
+	## and the coarse "shape" of the words come through (you can barely make out what is said) while the sound itself is the
+	## growl, with its own pitch and texture. Fewer bands = harder to understand (BANDS 5 is a pure rumble, 12 is nearly clear).
+	const BANDS := 9
+	const LOW_HZ := 180.0
+	const HIGH_HZ := 4800.0
+	const RATE_SCALE := 0.9                 # the growl plays a little slower than recorded: a bigger animal
+	static var _loops: Array = []            # per band: PackedFloat32Array of the carrier, shared by every instance
+
 	var an := Analyzer.new()
-	var _p1 := 0.0
-	var _p2 := 0.0
-	var _f := 48.0
-	var _env := 0.0
-	var _roll := 0.0
-	var _wander := 0.0
-	var _wander2 := 0.0
-	var _rough := 0.0
+	var _sp: Array = []                     # speech band-pass states
+	var _env: Array = []
+	var _pos := 0.0
+	var _gain := 0.0
+	var _hp := [0.0, 0.0]
 	var _rng := RandomNumberGenerator.new()
-	var _b1 := [0.0, 0.0]
-	var _b2 := [0.0, 0.0]
-	var _b3 := [0.0, 0.0]
-	var _lp := 0.0
-	var _lp2 := 0.0
-	var _t := 0.0
 
 	func _init() -> void:
 		_rng.seed = 7
+		for i in BANDS:
+			_sp.append([0.0, 0.0])
+			_env.append(0.0)
+		if _loops.is_empty():
+			_build_loops()
+		if not _loops.is_empty():
+			_pos = _rng.randf() * float((_loops[0] as PackedFloat32Array).size())
 
+	static func _edge(i: int) -> float:
+		return LOW_HZ * pow(HIGH_HZ / LOW_HZ, float(i) / BANDS)
+
+	static func _band_fc(i: int) -> float:
+		return sqrt(_edge(i) * _edge(i + 1))
+
+	## Band-pass of a trapezoidal (TPT) state-variable filter: stable at any frequency below Nyquist.
 	static func _svf(st: Array, x: float, fc: float, q: float) -> float:
-		var f := 2.0 * sin(PI * minf(fc, 4000.0) / VoiceDsp.RATE)
-		var low: float = st[1] + f * st[0]
-		var high: float = x - low - st[0] / q
-		var band: float = f * high + st[0]
-		st[0] = band
-		st[1] = low
-		return band
+		var g := tan(PI * minf(fc, 5500.0) / VoiceDsp.RATE)
+		var k := 1.0 / q
+		var a1 := 1.0 / (1.0 + g * (g + k))
+		var hp: float = (x - (g + k) * st[0] - st[1]) * a1
+		var bp: float = g * hp + st[0]
+		st[0] = g * hp + bp
+		var lp: float = g * bp + st[1]
+		st[1] = g * bp + lp
+		return bp * k
+
+	static func carrier() -> PackedFloat32Array:
+		var out := PackedFloat32Array()
+		var st = load("res://assets/audio/voice/growl_carrier.wav")
+		if st is AudioStreamWAV and (st as AudioStreamWAV).format == AudioStreamWAV.FORMAT_16_BITS:
+			var d: PackedByteArray = (st as AudioStreamWAV).data
+			out.resize(d.size() / 2)
+			for i in out.size():
+				var v := int(d[i * 2]) | (int(d[i * 2 + 1]) << 8)
+				out[i] = float(v - 65536 if v >= 32768 else v) / 32768.0
+		return out
+
+	static func _build_loops() -> void:
+		var src := carrier()
+		if src.is_empty():                       # no asset (should not happen): a noise carrier is better than silence
+			var r := RandomNumberGenerator.new()
+			r.seed = 3
+			src.resize(24000)
+			for i in src.size():
+				src[i] = (r.randf() - 0.5) * 0.6
+		for i in BANDS:
+			var st := [0.0, 0.0]
+			var out := PackedFloat32Array()
+			out.resize(src.size())
+			var fc := _band_fc(i)
+			# run the loop twice so the filter state is settled at the join, keep the second pass
+			for pass_i in 2:
+				for k in src.size():
+					var y := _svf(st, src[k], fc, 3.0)
+					if pass_i == 1:
+						out[k] = y
+			# even out each band's loudness, so a band carries speech at its own level and not the growl's spectrum
+			var e := 0.0
+			for k in out.size():
+				e += out[k] * out[k]
+			var g := 0.1 / maxf(sqrt(e / out.size()), 0.0001)
+			for k in out.size():
+				out[k] *= g
+			_loops.append(out)
 
 	func process(frame: PackedFloat32Array) -> PackedFloat32Array:
 		var a: Dictionary = an.push(frame)
 		var out := PackedFloat32Array()
 		out.resize(frame.size())
-		var target := clampf(sqrt(float(a["rms"])) * 1.8, 0.0, 1.0) if int(a["level"]) > 0 else 0.0
+		if _loops.is_empty():
+			return out
+		var n: int = (_loops[0] as PackedFloat32Array).size()
+		var talking := int(a["level"]) > 0
+		var smooth := 1.0 - exp(-1.0 / (0.012 * VoiceDsp.RATE))
 		for i in frame.size():
-			_t += 1.0 / VoiceDsp.RATE
-			# slow random walks: the pitch of the rumble and the position of the two low resonances drift on their own
-			_wander += ((_rng.randf() - 0.5) * 2.0 - _wander) * 0.0009
-			_wander2 += ((_rng.randf() - 0.5) * 2.0 - _wander2) * 0.0006
-			_rough += ((_rng.randf() - 0.5) - _rough) * 0.03
-			_f = 46.0 + 22.0 * _wander + 10.0 * _env
-			_p1 = fmod(_p1 + _f / VoiceDsp.RATE, 1.0)
-			_p2 = fmod(_p2 + _f * 2.03 / VoiceDsp.RATE, 1.0)
-			_roll = fmod(_roll + (17.0 + 9.0 * _wander2) / VoiceDsp.RATE, 1.0)
-			var rumble := sin(TAU * _p1) + 0.5 * sin(TAU * _p2) * (0.6 + 0.4 * sin(TAU * _roll))
-			var white := _rng.randf() - 0.5
-			var fa := 300.0 + 160.0 * _wander2
-			var fb := 800.0 + 350.0 * _wander
-			var fc := 1700.0 + 500.0 * _wander2 * _wander
-			var rasp: float = _svf(_b1, white * 2.0, fa, 1.6) * 0.8 + _svf(_b2, white * 2.0, fb, 1.8) * 1.1 + _svf(_b3, white * 2.0, fc, 2.0) * 0.8
-			var roll_am := 0.62 + 0.38 * sin(TAU * _roll) + 0.6 * _rough
-			_env += (target - _env) * (0.03 if target > _env else 0.01)
-			var x: float = (rumble * 0.18 + rasp * 1.5 * roll_am) * _env
-			_lp += (x - _lp) * 0.55                    # two gentle low-pass stages at about 1.7 kHz: mids, no hiss
-			_lp2 += (_lp - _lp2) * 0.55
-			out[i] = clampf(tanh(_lp2 * 1.3) * 0.38, -1.0, 1.0)
+			var x := frame[i]
+			_hp[1] += (x - _hp[1]) * 0.04               # a little DC / rumble removal before the bands
+			x -= _hp[1]
+			var pi_ := int(_pos)
+			var fr := _pos - float(pi_)
+			var acc := 0.0
+			for b in BANDS:
+				var sb := _svf(_sp[b], x, _band_fc(b), 3.0)
+				_env[b] += (absf(sb) - _env[b]) * smooth
+				var loop: PackedFloat32Array = _loops[b]
+				var c: float = lerpf(loop[pi_ % n], loop[(pi_ + 1) % n], fr)
+				# compress the band loudness (a power law) so quiet bands and soft words still come through the growl
+				acc += c * pow(_env[b] * 4.0, 0.6) * (0.7 + 0.3 * float(b))      # a tilt towards the mids and highs: not muffled
+			_pos += RATE_SCALE
+			if _pos >= float(n):
+				_pos -= float(n)
+			_gain += ((1.0 if talking else 0.0) - _gain) * 0.05
+			out[i] = clampf(tanh(acc * _gain * 1.6) * 0.4, -1.0, 1.0)
 		return out
 
 # ---------------------------------------------------------------- microphone clean-up

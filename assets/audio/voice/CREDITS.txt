@@ -1,0 +1,6 @@
+growl_carrier.wav
+  Made from "Monster snarls" (monster-snarls-2.ogg) by Darsycho, OpenGameArt, CC0
+  https://opengameart.org/content/monster-snarls
+  Modified: a 2.8 s sustained part cut out, partly spectrally flattened, sub-bass removed, looped with a crossfade, 12 kHz mono.
+  Used as the carrier of the hunter's voice (scripts/voice_dsp.gd, Creature): the speech only sets how loud each frequency band of
+  this real growl is.

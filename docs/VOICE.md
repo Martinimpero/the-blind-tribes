@@ -86,3 +86,13 @@ A round with no hunter, no AI predator and no timer where everybody is a hider, 
 **Growl, mids (fourth test):** it was too muffled (energy mostly under 200 Hz). The sub-bass is now much quieter against three noise
 resonances at about 300, 800 and 1700 Hz, with a low-pass at roughly 1.7 kHz to keep out hiss. About 58% of the energy is now
 between 500 Hz and 2 kHz (centroid about 1.1 kHz; before: 12% under 200 Hz and mostly low), at about the same overall loudness as before.
+
+## The hunter's voice is a real growl (fifth test)
+
+The synthetic growls all sounded wrong, so the hunter's voice is now a **channel vocoder on a real animal growl**:
+`assets/audio/voice/growl_carrier.wav` is cut and looped from the CC0 "Monster snarls" by Darsycho (OpenGameArt; credit in
+`assets/audio/voice/CREDITS.txt`), partly spectrally flattened and split into 9 frequency bands. The hunter's speech only sets how loud
+each band of the growl is, 12 ms at a time, so the rhythm, stress and coarse shape of the words survive and **the speech is barely
+understandable behind the growl**, while the sound itself (pitch, texture) is the animal's. The knob is `Creature.BANDS` in
+`scripts/voice_dsp.gd`: 5 is an unintelligible rumble, 9 is "barely", 12 is nearly clear. Cost: about 2 ms of CPU per 20 ms of voice.
+The speech waveform and pitch are not transmitted: the hunter's machine does this before sending, as before.
