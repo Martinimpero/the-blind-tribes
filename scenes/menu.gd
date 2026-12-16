@@ -79,6 +79,7 @@ func _note(parent: Control, text: String) -> Label:
 
 var _help_box: VBoxContainer
 var _nav_box: VBoxContainer
+var _frame: PanelContainer
 var _settings_box: VBoxContainer
 var _credits_box: VBoxContainer
 var _quit_box: VBoxContainer
@@ -87,19 +88,18 @@ var _quit_box: VBoxContainer
 func _nav_button(parent: Control, text: String, lit: bool) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(300, 52)
-	b.add_theme_font_size_override("font_size", 24)
-	var flat := StyleBoxFlat.new()
-	flat.bg_color = Color(0.3, 0.22, 0.14, 0.55) if lit else Color(0.05, 0.04, 0.04, 0.35)
-	flat.border_color = UiTheme.EARTH if lit else Color(0.2, 0.16, 0.12, 0.6)
-	flat.set_border_width_all(1)
-	flat.content_margin_left = 22
-	b.add_theme_stylebox_override("normal", flat)
+	b.custom_minimum_size = Vector2(340, 54)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.add_theme_font_override("font", UiTheme.title_font())
+	b.add_theme_font_size_override("font_size", 22)
+	if lit:
+		b.add_theme_stylebox_override("normal", UiTheme.slab(Color(0.26, 0.18, 0.11, 0.95), UiTheme.ACCENT * 0.85, 2, 8))
+		b.add_theme_color_override("font_color", Color(1.0, 0.92, 0.76))
 	parent.add_child(b)
 	return b
 
 func _nav_to(page: String) -> void:
+	_frame.add_theme_stylebox_override("panel", StyleBoxEmpty.new() if page == "main" else UiTheme.panel_box())
 	_nav_box.visible = page == "main"
 	_main_box.visible = page == "play"
 	_settings_box.visible = page == "settings"
@@ -125,38 +125,57 @@ func _build() -> void:
 	scroll_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	scroll_root.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll_root)
-	var center := CenterContainer.new()
+	var center := CenterContainer.new()              # centred when there is room, scrolls when the window is short
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll_root.add_child(center)
-	var pad := MarginContainer.new()                 # the column hugs the left edge, as in the design sketches
-	pad.add_theme_constant_override("margin_left", 90)
-	pad.add_theme_constant_override("margin_right", 24)
-	pad.add_theme_constant_override("margin_top", 30)
-	pad.add_theme_constant_override("margin_bottom", 30)
-	pad.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	scroll_root.remove_child(center)
-	scroll_root.add_child(pad)
-	center.queue_free()
-	var box := VBoxContainer.new()
-	pad.add_child(box)
-	box.custom_minimum_size.x = 520
-	box.add_theme_constant_override("separation", 10)
+	var pad := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		pad.add_theme_constant_override("margin_" + side, 28)
+	center.add_child(pad)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	column.custom_minimum_size.x = 520
+	pad.add_child(column)
+	# the title block: emblem, small THE, big carved name, divider, tagline
+	column.add_child(UiOrnament.new(true))
+	var the := Label.new()
+	the.text = "THE"
+	the.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	the.add_theme_font_override("font", UiTheme.title_font())
+	the.add_theme_font_size_override("font_size", 26)
+	the.add_theme_color_override("font_color", Color(0.80, 0.66, 0.46))
+	column.add_child(the)
 	var title := Label.new()
-	title.text = "THE\nBLIND TRIBES"
-	title.add_theme_font_size_override("font_size", 52)
-	title.add_theme_constant_override("line_spacing", -8)
-	title.add_theme_color_override("font_color", UiTheme.ACCENT)
-	box.add_child(title)
+	title.text = "BLIND TRIBES"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", UiTheme.title_font())
+	title.add_theme_font_size_override("font_size", 64)
+	title.add_theme_color_override("font_color", Color(0.93, 0.80, 0.60))
+	title.add_theme_color_override("font_outline_color", Color(0.22, 0.13, 0.06))
+	title.add_theme_constant_override("outline_size", 6)
+	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	title.add_theme_constant_override("shadow_offset_x", 3)
+	title.add_theme_constant_override("shadow_offset_y", 5)
+	column.add_child(title)
+	column.add_child(UiOrnament.new(false))
 	var tagline := Label.new()
-	tagline.text = "Hide. Hunt. Survive.\nOne hunts, the rest hide. Nobody can see: listen, dig, stay silent."
-	tagline.add_theme_color_override("font_color", Color(0.62, 0.66, 0.74))
-	tagline.add_theme_font_size_override("font_size", 15)
-	box.add_child(tagline)
+	tagline.text = "Hide. Hunt. Survive."
+	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tagline.add_theme_color_override("font_color", Color(0.70, 0.66, 0.60))
+	tagline.add_theme_font_size_override("font_size", 17)
+	column.add_child(tagline)
+	_frame = PanelContainer.new()                    # the pages live on a carved slab (see _nav_to); the top level has none
+	_frame.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	column.add_child(_frame)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	_frame.add_child(box)
+	var status_holder := column
 
 	# --- top level: Play / Settings / Credits / Quit ---
 	_nav_box = VBoxContainer.new()
-	_nav_box.add_theme_constant_override("separation", 4)
+	_nav_box.add_theme_constant_override("separation", 10)
 	box.add_child(_nav_box)
 	var sp := Control.new()
 	sp.custom_minimum_size.y = 24
@@ -203,11 +222,7 @@ func _build() -> void:
 	_settings_box.visible = false
 	_settings_box.add_theme_constant_override("separation", 10)
 	box.add_child(_settings_box)
-	var st := Label.new()
-	st.text = "SETTINGS"
-	st.add_theme_font_size_override("font_size", 24)
-	st.add_theme_color_override("font_color", UiTheme.ACCENT)
-	_settings_box.add_child(st)
+	_settings_box.add_child(UiTheme.heading("Settings", 28))
 	audio.visible = true
 	_settings_box.add_child(audio)
 	_button(_settings_box, "Back", func() -> void: _nav_to("main"))
@@ -252,11 +267,7 @@ func _build() -> void:
 	_credits_box.visible = false
 	_credits_box.add_theme_constant_override("separation", 8)
 	box.add_child(_credits_box)
-	var ct := Label.new()
-	ct.text = "CREDITS"
-	ct.add_theme_font_size_override("font_size", 24)
-	ct.add_theme_color_override("font_color", UiTheme.ACCENT)
-	_credits_box.add_child(ct)
+	_credits_box.add_child(UiTheme.heading("Credits", 28))
 	_note(_credits_box, "THE BLIND TRIBES is a prototype by the development team.\nSound recordings: see assets/audio/real/CREDITS.txt (CC0).\nThanks to our playtesters.")
 	_button(_credits_box, "Back", func() -> void: _nav_to("main"))
 	# --- quit confirmation ---
@@ -264,11 +275,7 @@ func _build() -> void:
 	_quit_box.visible = false
 	_quit_box.add_theme_constant_override("separation", 10)
 	box.add_child(_quit_box)
-	var qt := Label.new()
-	qt.text = "QUIT GAME"
-	qt.add_theme_font_size_override("font_size", 24)
-	qt.add_theme_color_override("font_color", UiTheme.ACCENT)
-	_quit_box.add_child(qt)
+	_quit_box.add_child(UiTheme.heading("Quit Game", 28))
 	_note(_quit_box, "Are you sure you want to quit?")
 	_button(_quit_box, "Yes, quit", func() -> void: get_tree().quit())
 	_button(_quit_box, "Cancel", func() -> void: _nav_to("main"))
@@ -313,8 +320,9 @@ func _build() -> void:
 
 	_status = Label.new()
 	_status.modulate = Color(1, 0.6, 0.5)
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(_status)
+	column.add_child(_status)
 
 func _show_join(on: bool) -> void:
 	_nav_box.visible = false
@@ -381,13 +389,48 @@ func _start() -> void:
 
 ## A slow sonar backdrop: faint rings spreading from a point below the menu, like the game's own pulses.
 const BACKDROP_SHADER := """shader_type canvas_item;
+float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+}
 void fragment() {
-	vec2 uv = UV - vec2(0.5, 1.05);
-	uv.x *= 1.8;
-	float r = length(uv);
+	vec2 uv = UV;
+	float asp = 16.0 / 9.0;
+	vec2 p = vec2((uv.x - 0.5) * asp, uv.y - 0.5);
+	// ancient masonry wall: courses of blocks with dark mortar, broken up by noise
+	vec2 bp = vec2(p.x * 5.0, p.y * 9.0);
+	float row = floor(bp.y);
+	bp.x += mod(row, 2.0) * 0.5 + h21(vec2(row, 1.0)) * 3.0;
+	vec2 bf = fract(bp);
+	float mortar = 1.0 - smoothstep(0.02, 0.07, min(min(bf.x, 1.0 - bf.x) * 0.5, min(bf.y, 1.0 - bf.y) * 0.45));
+	float tone = 0.5 + 0.5 * h21(floor(bp));
+	float wall = (0.10 + 0.07 * tone) * (1.0 - 0.7 * mortar) * (0.7 + 0.5 * vn(p * 9.0));
+	// a great arched opening behind the menu, with light falling in from the upper right
+	vec2 q = p - vec2(0.0, 0.0);
+	float ad = length(vec2(q.x, max(-q.y - 0.10, 0.0)));          // distance from the arch's spine: a round top, straight sides
+	float inside = (1.0 - smoothstep(0.335, 0.345, ad)) * step(q.y, 0.7);
+	float rim = smoothstep(0.30, 0.345, ad) * (1.0 - smoothstep(0.345, 0.37, ad));
+	float depth = smoothstep(0.45, -0.45, p.y);
+	vec3 haze = mix(vec3(0.03, 0.025, 0.025), vec3(0.30, 0.19, 0.10), depth * (0.45 + 0.55 * vn(p * 3.0 + TIME * 0.02)));
+	// light shafts
+	float shaft = smoothstep(0.0, 0.5, sin((p.x * 1.0 + p.y * 1.6) * 7.0 + 1.0) * 0.5 + 0.5);
+	haze += vec3(0.30, 0.19, 0.09) * shaft * smoothstep(0.1, -0.5, p.y) * 0.35 * smoothstep(-0.4, 0.4, p.x);
+	// dust
+	vec2 dp = p * 26.0 + vec2(TIME * 0.35, -TIME * 0.2);
+	float dust = step(0.9, h21(floor(dp))) * (1.0 - smoothstep(0.05, 0.16, length(fract(dp) - 0.5))) * (0.5 + 0.5 * sin(TIME * 2.0 + h21(floor(dp)) * 20.0));
+	vec3 col = mix(vec3(wall) * vec3(1.0, 0.82, 0.65) * 0.8, haze, inside);
+	col += vec3(0.8, 0.55, 0.3) * dust * 0.3 * inside;
+	col += vec3(0.55, 0.36, 0.18) * rim * 0.5;
+	// slow sonar rings from below, as before
+	vec2 ru = uv - vec2(0.5, 1.05);
+	ru.x *= 1.8;
+	float r = length(ru);
 	float ring = smoothstep(0.035, 0.0, abs(fract(r * 3.0 - TIME * 0.12) - 0.5) - 0.47);
-	float fade = smoothstep(1.2, 0.2, r);
-	COLOR = vec4(0.78, 0.46, 0.2, ring * fade * 0.16);
+	col += vec3(0.78, 0.46, 0.2) * ring * smoothstep(1.2, 0.2, r) * 0.12;
+	// vignette
+	float vig = smoothstep(1.05, 0.25, length((uv - 0.5) * vec2(1.25, 1.0)));
+	COLOR = vec4(col * (0.35 + 0.65 * vig), 1.0);
 }"""
 func _make_backdrop() -> ColorRect:
 	var rect := ColorRect.new()

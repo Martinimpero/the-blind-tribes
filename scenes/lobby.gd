@@ -53,6 +53,15 @@ func _build() -> void:
 	bg.color = Color(0.03, 0.03, 0.05)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	var back := ColorRect.new()                        # the same masonry-and-arch backdrop as the main menu
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bsh := Shader.new()
+	bsh.code = preload("res://scenes/menu.gd").BACKDROP_SHADER
+	var bmat := ShaderMaterial.new()
+	bmat.shader = bsh
+	back.material = bmat
+	add_child(back)
 	get_window().min_size = Vector2i(800, 450)
 	var scroll_root := ScrollContainer.new()          # a short window scrolls the lobby instead of cutting it off
 	scroll_root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -66,14 +75,13 @@ func _build() -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		pad.add_theme_constant_override("margin_" + side, 20)
 	center.add_child(pad)
+	var panel := PanelContainer.new()
+	pad.add_child(panel)
 	var box := VBoxContainer.new()
-	pad.add_child(box)
+	panel.add_child(box)
 	box.custom_minimum_size.x = 520
 	box.add_theme_constant_override("separation", 6)
-	var title := Label.new()
-	title.text = "THE BLIND TRIBES  -  lobby"
-	title.add_theme_font_size_override("font_size", 26)
-	box.add_child(title)
+	box.add_child(UiTheme.heading("Lobby", 32, true))
 	_addr = Label.new()
 	_addr.modulate = Color(0.7, 0.8, 0.9)
 	_addr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -88,11 +96,24 @@ func _build() -> void:
 				DisplayServer.clipboard_set(txt)
 				_copy_btn.text = "Copied: " + txt)
 		box.add_child(_copy_btn)
-	box.add_child(HSeparator.new())
+	box.add_child(UiOrnament.new(false))
+	var outer := box                                   # two columns like the design sketch: the players on the left, the match settings on the right
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 28)
+	outer.add_child(cols)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size.x = 400
+	left.add_theme_constant_override("separation", 6)
+	cols.add_child(left)
+	var right := VBoxContainer.new()
+	right.custom_minimum_size.x = 400
+	right.add_theme_constant_override("separation", 6)
+	cols.add_child(right)
+	box = left
 	var name_row := HBoxContainer.new()
 	var name_l := Label.new()
 	name_l.text = "Your name"
-	name_l.custom_minimum_size.x = 150
+	name_l.custom_minimum_size.x = 100
 	name_row.add_child(name_l)
 	_name_edit = LineEdit.new()
 	_name_edit.max_length = 14
@@ -120,7 +141,7 @@ func _build() -> void:
 	_role_note.modulate = Color(0.7, 0.8, 0.9)
 	_role_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_role_note)
-	box.add_child(HSeparator.new())
+	box = right
 	_cave_label = Label.new()
 	box.add_child(_cave_label)
 	if NetSession.is_host():
@@ -175,6 +196,8 @@ func _build() -> void:
 		_am_ready = not _am_ready
 		NetSession.set_ready(_am_ready)
 		_refresh())
+	box = outer
+	box.add_child(UiOrnament.new(false))
 	box.add_child(_ready_btn)
 	if NetSession.is_host():
 		_start_btn = Button.new()

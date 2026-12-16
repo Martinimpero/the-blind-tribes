@@ -71,10 +71,12 @@ func _modal(parent: Node) -> VBoxContainer:
 	for side in ["left", "right", "top", "bottom"]:
 		pad.add_theme_constant_override("margin_" + side, 20)
 	center.add_child(pad)
+	var panel := PanelContainer.new()
+	pad.add_child(panel)
 	var box := VBoxContainer.new()
 	box.custom_minimum_size.x = 640
 	box.add_theme_constant_override("separation", 10)
-	pad.add_child(box)
+	panel.add_child(box)
 	parent.add_child(root)
 	box.set_meta("root", root)
 	return box
@@ -90,6 +92,9 @@ func _button(parent: Control, text: String, cb: Callable) -> Button:
 func _title(parent: Control, size: int = 28) -> Label:
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", size)
+	if size >= 28:
+		l.add_theme_font_override("font", UiTheme.title_font())         # the big headings use the carved face
+		l.add_theme_color_override("font_color", Color(0.93, 0.80, 0.60))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	parent.add_child(l)
 	return l
