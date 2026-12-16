@@ -11,6 +11,7 @@ var wait_t := 0.0
 var failed := 0
 
 func _ready() -> void:
+	NetSession.my_loadout = NetSession.DEFAULT_LOADOUT.duplicate(true)      # in memory only: the test must not depend on the picks saved in the player's own profile
 	if not has_meta("driver"):
 		var d := Node.new()
 		d.set_script(get_script())
