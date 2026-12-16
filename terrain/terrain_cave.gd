@@ -57,8 +57,8 @@ func _build_pools() -> void:
 	if AuthoredMap.is_authored(world_seed):
 		for p in generator.profile.get("pools", []):
 			var gc := Vector3(float(p["pos"][0]), 0.0, float(p["pos"][1]))
-			_carve_basin(gc, float(p["r"]), T.pool_depth)
-			pools.append({"pos": gc, "r": float(p["r"]), "depth": T.pool_depth, "surface": T.pool_surface})
+			_carve_basin(gc, float(p["r"]), safe_depth(float(p["r"]), T.pool_depth))
+			pools.append({"pos": gc, "r": float(p["r"]), "depth": safe_depth(float(p["r"]), T.pool_depth), "surface": T.pool_surface})
 		if not pools.is_empty():
 			_shape_water()
 			_build_pool_surfaces()
@@ -122,8 +122,8 @@ func _build_pools() -> void:
 				continue
 			_carve_grotto(c, gc, g_r)
 			var rc := g_r * 0.82
-			_carve_basin(gc, rc, T.pool_depth)
-			pools.append({"pos": Vector3(gc.x, 0.0, gc.z), "r": rc, "depth": T.pool_depth, "surface": T.pool_surface})
+			_carve_basin(gc, rc, safe_depth(rc, T.pool_depth))
+			pools.append({"pos": Vector3(gc.x, 0.0, gc.z), "r": rc, "depth": safe_depth(rc, T.pool_depth), "surface": T.pool_surface})
 			break
 	_shape_water()
 	_build_pool_surfaces()
@@ -211,9 +211,15 @@ func _add_lobe(p: Vector3, r: float, depth: float) -> bool:
 	if open < 6 or volume.sample(Vector3(p.x, 2.6, p.z)) >= 0.0:
 		return false
 	var T := Tuning.get_default() as Tuning
+	depth = safe_depth(r, depth)
 	_carve_basin(p, r, depth)
 	extra_water.append({"pos": Vector3(p.x, 0.0, p.z), "r": r, "depth": depth, "surface": T.pool_surface})
 	return true
+
+## A basin must never be a trap: its sides stay gentler than about 28 degrees (the steepest slope of the cosine profile is
+## depth * PI / (2 * r)), so anyone standing in the deepest water can simply walk out.
+static func safe_depth(r: float, depth: float) -> float:
+	return minf(depth, 0.34 * r)
 
 ## Ruins: a stretch of a room's wall is old masonry (the fifth material: magenta on the map, cannot be dug, a failed strike
 ## when you try). Only the material of cells that are already rock changes, so the cave's shape, its paths and its digging

@@ -22,6 +22,11 @@ func _ready() -> void:
 		total += n
 		ok(n >= 1, "seed %d (%s): %d pool(s)" % [seed_v, style, n])
 		var start: Vector3 = cave._room_pos(0)
+		var steep := 0
+		for w in cave.all_water():
+			if rad_to_deg(atan(float(w["depth"]) * PI / (2.0 * float(w["r"])))) > 30.0:
+				steep += 1
+		ok(steep == 0, "  no basin side is steeper than 30 degrees, so nobody is trapped in the water (%d too steep)" % steep)
 		for p in cave.pools:
 			var pos: Vector3 = p["pos"]
 			var r: float = p["r"]

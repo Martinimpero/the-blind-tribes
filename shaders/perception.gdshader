@@ -439,7 +439,9 @@ void fragment() {
 		col = vec3(0.0);
 	}
 	col += water_col * pool_ring + water_col * water_glow * 0.85;
-	col = mix(col, ring_col * ring * 0.7 + col * 0.3, blind);       // under water: the known map only faintly, and the hearing rings
+	// under water: no sight at all (the map was forgotten when you went under), only the hearing rings over a dim, drifting blue that says "water"
+	vec3 under_col = ring_col * ring * 0.7 + water_col * 0.09 * (0.55 + 0.45 * vnoise(vec3(world.xz * 0.7, now * 0.35)));
+	col = mix(col, under_col, blind);
 	ALBEDO = col * brightness;
 	ALPHA = 1.0;
 }

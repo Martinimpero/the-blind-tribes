@@ -239,6 +239,30 @@ func _physics_process(delta: float) -> void:
 		S.SEARCH: _search(delta)
 		S.HUNT: _hunt(delta)
 		S.ATTACK: _attack(delta)
+	_climb(delta)
+
+## The hunter clings too: when a hider hangs on a wall or the ceiling close by, it climbs the rock after it (claws on stone, loud)
+## and drops back to the floor once nobody is up there. Its strike already ignores height; this is the visible, audible side.
+const CLIMB_SPEED := 2.6          # m/s up the wall
+const CLIMB_RANGE := 4.0          # m on the floor plan: how far it will go for a clinger
+var climb_y: float = 0.0
+
+func _climb(delta: float) -> void:
+	var want := 0.0
+	if state == S.HUNT or state == S.ATTACK:
+		var best := CLIMB_RANGE
+		for p in get_tree().get_nodes_in_group("players"):
+			if p.get("dead") == true or not (p.get("clinging") == true or p.get("net_clinging") == true):
+				continue
+			var d := Vector2(p.global_position.x - global_position.x, p.global_position.z - global_position.z).length()
+			if d < best and p.global_position.y > 0.8:
+				best = d
+				want = p.global_position.y - 0.3
+	var before := climb_y
+	climb_y = move_toward(climb_y, want, (CLIMB_SPEED if want > climb_y else 9.0) * delta)
+	global_position.y = climb_y
+	if climb_y > 0.3 and want > 0.0 and climb_y != before:
+		_tick("hunter_cling", delta, 0.45)
 
 func _patrol(delta: float) -> void:
 	if _waypoints.is_empty():

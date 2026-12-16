@@ -34,6 +34,8 @@ func _physics_process(delta: float) -> void:
 	if pl == null:
 		pl = get_tree().get_first_node_in_group("players")
 		cave = get_tree().get_first_node_in_group("cave")
+		if pl != null and OS.get_environment("JUMP_HUNTER") == "1":
+			pl.set_role("hunter")
 		return
 	pl.test_capture = true
 	match step:

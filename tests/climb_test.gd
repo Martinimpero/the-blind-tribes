@@ -22,7 +22,9 @@ func ok(cond: bool, what: String) -> void:
 	print("CLIMBTEST %s: %s" % ["ok  " if cond else "FAIL", what])
 
 func _ready() -> void:
-	NetSession.terrain_seed = 1
+	NetSession.terrain_seed = int(OS.get_environment("CLIMB_SEED")) if OS.get_environment("CLIMB_SEED") != "" else 1
+	if OS.get_environment("CLIMB_ROUND") == "1":
+		NetSession.round_flag = true
 	add_child(load("res://scenes/main.tscn").instantiate())
 
 func _inside(p: Vector3) -> bool:
@@ -48,6 +50,9 @@ func _physics_process(delta: float) -> void:
 		0:
 			if t > 1.5:
 				pl.test_drive = true
+				if OS.get_environment("CLIMB_HUNTER") == "1":
+					pl.set_role("hunter")
+					pl.held = false
 				var c: Vector3 = cave.get_node("deposit").global_position
 				pl.global_position = c + Vector3(0, 0.05, 0)
 				pl.rotation.y = TAU * yaw_i / 8.0
