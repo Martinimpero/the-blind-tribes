@@ -389,8 +389,7 @@ func _update_underwater() -> bool:
 		_under = under
 		_mat.set_shader_parameter("blind", 1.0 if under else 0.0)
 		if under:
-			clear_marks()
-			clear_memory()
+			# the map you already know stays (dimmed by the shader); you only stop learning more, and lose the creatures you were sensing
 			for id in _contacts.keys():
 				(_contacts[id] as Node).queue_free()
 			_contacts.clear()

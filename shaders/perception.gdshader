@@ -52,8 +52,8 @@ uniform vec3 water_col : source_color = vec3(0.1, 0.85, 1.0);
 // from its texture: grains (earth), layers (sediment), rough lumps and pits (soft rock), sharp facets (hard rock), blocks with
 // mortar, cracks and chipped corners (masonry). Nothing is permanently visible: the texture exists only where a pulse reached
 // (or memory remembers), it dissolves into patches as it fades, and it shimmers a little (imperfect, temporary, incomplete).
-uniform float brightness = 0.78;  // the whole picture is a notch dimmer: a dark cave, not a lit screen
-uniform float blind = 0.0;        // 1 = under water: no outline, no texture, no memory, no sweep; only what is heard (the sound rings) remains
+uniform float brightness = 0.9;  // the whole picture is a notch dimmer: a dark cave, not a lit screen
+uniform float blind = 0.0;        // 1 = under water: no new sight; the map you know is kept only faintly and the sound rings remain
 uniform float tex_on = 0.0;       // 1 = the textured look (a player setting while it is a prototype); 0 = the outline-only look
 
 float h13(vec3 p) {
@@ -80,7 +80,7 @@ float detail_fade(float size, float aa) {
 
 // earth: granular soil, small bright grains over a soft dark body
 float pat_earth(vec3 w, float aa) {
-	float body = 0.28 + 0.32 * vnoise(w * 3.0);
+	float body = 0.5 + 0.18 * vnoise(w * 3.0);                        // an even body: no large dark patches
 	float g = vnoise(w * 13.0) * 0.6 + vnoise(w * 29.0 + 7.3) * 0.55;
 	float grains = smoothstep(0.52, 0.8, g);
 	return clamp(mix(body + 0.15, body * 0.7 + grains * 0.85, detail_fade(0.07, aa)), 0.0, 1.0);
@@ -91,7 +91,7 @@ float pat_sediment(vec3 w, float aa) {
 	float y = w.y * 3.0 + 2.2 * vnoise(vec3(w.x * 0.45, 0.0, w.z * 0.45)) + 0.1 * vnoise(w * 5.0);
 	float id = floor(y);
 	float f = fract(y);
-	float tone = 0.35 + 0.6 * h13(vec3(id, 1.7, 4.1));
+	float tone = 0.5 + 0.45 * h13(vec3(id, 1.7, 4.1));
 	float seam = smoothstep(0.0, 0.1, f) * (1.0 - smoothstep(0.9, 1.0, f));
 	float grain = vnoise(vec3(w.x * 12.0, w.y * 38.0, w.z * 12.0));
 	float fine = mix(1.0, 0.75 + 0.5 * grain, detail_fade(0.03, aa));
@@ -103,7 +103,7 @@ float pat_soft(vec3 w, float aa) {
 	float lumps = smoothstep(0.3, 0.7, fbm3(w * 2.4));
 	float pits = smoothstep(0.64, 0.76, vnoise(w * 8.5 + 3.1));
 	float vein = 1.0 - smoothstep(0.0, 0.07, abs(vnoise(w * 4.6 + 9.0) - 0.5));
-	float v = 0.25 + 0.6 * lumps - 0.45 * pits + 0.3 * vein;
+	float v = 0.42 + 0.4 * lumps - 0.18 * pits + 0.2 * vein;
 	return clamp(mix(0.45, v, detail_fade(0.1, aa)), 0.0, 1.0);
 }
 
@@ -153,15 +153,14 @@ float pat_masonry(vec3 w, vec3 n, float aa) {
 	float bh = h13(vec3(col, row, wall ? 1.0 : 2.0));
 	float de = min(min(f.x, 1.0 - f.x) * bw, min(f.y, 1.0 - f.y) * ch);
 	float chip = vnoise(w * 16.0) * (bh > 0.55 ? 1.0 : 0.25);
-	float mw = 0.03 + 0.04 * chip;
-	float mortar = 1.0 - smoothstep(mw, mw + 0.025, de);
+	float mw = 0.045 + 0.03 * chip;                                    // clear mortar joints between the blocks
+	float mortar = 1.0 - smoothstep(mw, mw + 0.02, de);
+	float bevel = smoothstep(mw, mw + 0.12, de) * (1.0 - smoothstep(mw + 0.12, mw + 0.3, de)) * 0.18;   // a lit edge on each block
 	float ridged = 1.0 - abs(vnoise(vec3(f * vec2(7.0, 4.0), bh * 17.0)) * 2.0 - 1.0);
 	float crack = smoothstep(0.955, 0.99, ridged) * step(0.62, bh);
-	float face = 0.5 + 0.4 * bh + 0.12 * (vnoise(w * 9.0) - 0.5);
-	float missing = step(bh, 0.05);
-	float v_out = face * (1.0 - 0.85 * crack) * (1.0 - mortar * 0.95);
-	v_out = mix(v_out, 0.04, missing);
-	return clamp(mix(0.5, v_out, detail_fade(0.04, aa)), 0.0, 1.0);
+	float face = 0.68 + 0.25 * bh + 0.1 * (vnoise(w * 9.0) - 0.5) + bevel;   // each block its own tone, never black
+	float v_out = face * (1.0 - 0.6 * crack) * (1.0 - mortar * 0.88);
+	return clamp(mix(0.55, v_out, detail_fade(0.07, aa)), 0.0, 1.0);
 }
 
 float mat_pattern(int m, vec3 w, vec3 n, float aa) {
@@ -370,9 +369,9 @@ void fragment() {
 				float pat = mat_pattern(mj, world, n, aa);
 				// where the sensing is weak the texture comes in patches; the patches are fixed in the world (static, never animated:
 				// the same spot always dissolves first), so only the sonar front and its fade change over time
-				float gate = (vnoise(world * 2.4) * 0.7 + vnoise(world * 7.0 + vec3(5.2, 1.3, 9.1)) * 0.3) * 0.42;   // subtle: few holes
+				float gate = (vnoise(world * 2.4) * 0.7 + vnoise(world * 7.0 + vec3(5.2, 1.3, 9.1)) * 0.3) * 0.1;   // nearly no holes: the picture fades with time and distance, it does not break into dark patches
 				float show = smoothstep(gate, gate + 0.18, clamp(tex_fill, 0.0, 1.0));
-				surf = show * mix(0.3, pat, 0.5) * smoothstep(0.3, 0.7, mat_dom);       // the texture fades where two materials meet     // a calmer texture: less contrast between its light and dark
+				surf = show * mix(mj == 4 ? 0.12 : 0.3, pat, mj == 4 ? 0.9 : 0.5) * smoothstep(0.3, 0.7, mat_dom);       // the texture fades where two materials meet     // a calmer texture: less contrast between its light and dark
 			}
 		} else if (mj == 1) {
 			mat_pat = 0.35 + 0.65 * step(0.45, fract(world.x * 2.1 + world.z * 3.3 + world.y * 2.7));    // dotted
@@ -440,7 +439,7 @@ void fragment() {
 		col = vec3(0.0);
 	}
 	col += water_col * pool_ring + water_col * water_glow * 0.85;
-	col = mix(col, ring_col * ring * 0.7, blind);
+	col = mix(col, ring_col * ring * 0.7 + col * 0.3, blind);       // under water: the known map only faintly, and the hearing rings
 	ALBEDO = col * brightness;
 	ALPHA = 1.0;
 }

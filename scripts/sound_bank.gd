@@ -45,6 +45,7 @@ static func stream_for(ev) -> AudioStreamWAV:
 		SE.Type.BURROW: key = "burrow_surge" if ev.variant == 1 else "burrow"
 		SE.Type.SCREECH: key = "screech"
 		SE.Type.STOMP: key = "stomp"
+		SE.Type.TONGUE: key = ["tongue_launch", "tongue_hit", "tongue_pull"][clampi(ev.variant, 0, 2)]
 		SE.Type.LAND: key = "land"
 		SE.Type.SLIP: key = "slip"
 		SE.Type.CHITTER: return VoiceDsp.to_stream(VoiceDsp.chitter(ev.mode, ev.id))     # the hunter hears a creature chittering, never the words
@@ -122,7 +123,7 @@ static func playback_for(ev) -> Dictionary:
 const ALL_KEYS := ["tribe_step", "prey_step", "predator_step", "drag", "breath", "prey_breath", "predator_breath", "prey_feed",
 	"prey_scrabble", "prey_chirp", "click", "call", "here", "danger", "distress", "revive", "whoosh", "whoosh_short",
 	"dig_earth", "dig_sediment", "dig_rock", "dig_fail", "cling", "glide", "predator_sniff", "predator_plant",
-	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble", "stone_clack", "burrow", "burrow_surge", "screech", "stomp", "land", "slip", "decoy", "burst", "roar", "capture", "heartbeat", "hush_in", "hush_out", "listen_hum", "nest_warn", "hit_flesh", "strike_connect", "caught_boom"]
+	"predator_growl", "drip", "cricket", "wade", "splash", "lap", "stream", "rumble", "stone_clack", "burrow", "burrow_surge", "screech", "stomp", "land", "slip", "decoy", "burst", "roar", "capture", "heartbeat", "hush_in", "hush_out", "listen_hum", "nest_warn", "hit_flesh", "strike_connect", "caught_boom", "tongue_launch", "tongue_hit", "tongue_pull"]
 const REAL_FILES := ["stone01.ogg", "mud02.ogg", "leaves01.ogg", "leaves02.ogg", "gravel.ogg", "crickets_1.mp3",
 	"bfh1_rock_falling_04.ogg", "bfh1_rock_falling_05.ogg", "bfh1_rock_falling_06.ogg", "bfh1_rock_falling_07.ogg",
 	"bfh1_rock_falling_08.ogg", "bfh1_rock_hit_01.ogg", "bfh1_rock_breaking_01.ogg", "bfh1_rock_breaking_03.ogg",
@@ -504,6 +505,28 @@ static func _build(key: String) -> AudioStreamWAV:
 				ph[0] += TAU * lerpf(420.0, 90.0, minf(t / 0.9, 1.0)) / RATE
 				return sin(ph[0]) * exp(-t * 3.0) * minf(t / 0.01, 1.0)), 0.5, 0.05)
 			return _out(a, 0.85, 2200.0)
+		"tongue_launch":
+			# fired: a sharp wet crack with a falling snap, like a whip
+			var ph := [0.0]
+			var a := _burst(0.14, 1400.0, 6000.0, 34.0, 0.001)
+			_add(a, _arr(0.12, func(t):
+				ph[0] += TAU * lerpf(3400.0, 900.0, minf(t / 0.1, 1.0)) / RATE
+				return sin(ph[0]) * exp(-t * 28.0) * minf(t / 0.002, 1.0)), 0.6, 0.0)
+			return _out(a, 0.85, 7000.0)
+		"tongue_hit":
+			# stuck: a heavy wet slap and a short squelch
+			var a := _thump(0.3, 160.0, 55.0, 11.0)
+			_add(a, _burst(0.14, 300.0, 2600.0, 26.0, 0.001), 0.7, 0.0)
+			return _out(a, 0.9, 3000.0)
+		"tongue_pull":
+			# reeling in: a stretched rubbery creak that rises under strain
+			var ph := [0.0]
+			var a := _burst(1.0, 220.0, 1700.0, 1.2, 0.03)
+			_mul(a, func(t): return 0.45 + 0.55 * absf(sin(TAU * 8.0 * t)))
+			_add(a, _arr(1.0, func(t):
+				ph[0] += TAU * lerpf(170.0, 430.0, minf(t / 1.0, 1.0)) / RATE
+				return sin(ph[0]) * minf(t / 0.05, 1.0) * (1.0 - t * 0.5)), 0.35, 0.0)
+			return _out(a, 0.7, 2400.0)
 		"decoy":
 			# a hollow, flat imitation of a call: no vibrato, no breath, a little too even
 			var a := _voice(0.4, 520.0, 500.0, 0.0, 0.0, [1.0, 0.12], 0.0)

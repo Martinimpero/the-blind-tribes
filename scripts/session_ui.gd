@@ -59,13 +59,22 @@ func _modal(parent: Node) -> VBoxContainer:
 	dim.color = Color(0, 0, 0, 0.72)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(dim)
+	var sc := ScrollContainer.new()                    # a short window scrolls the panel instead of cutting it off
+	sc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root.add_child(sc)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.add_child(center)
+	var pad := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		pad.add_theme_constant_override("margin_" + side, 20)
+	center.add_child(pad)
 	var box := VBoxContainer.new()
 	box.custom_minimum_size.x = 640
 	box.add_theme_constant_override("separation", 10)
-	center.add_child(box)
+	pad.add_child(box)
 	parent.add_child(root)
 	box.set_meta("root", root)
 	return box
@@ -90,6 +99,7 @@ func _build_pause() -> void:
 	_pause_root = box.get_meta("root")
 	_pause_title = _title(box)
 	_button(box, "Resume", _resume)
+
 	var help_btn := _button(box, "Controls and abilities", func() -> void:
 		_help_scroll.visible = not _help_scroll.visible
 		_audio_panel.visible = not _help_scroll.visible          # the page and the sliders take turns: both do not fit on screen
@@ -111,7 +121,12 @@ func _build_pause() -> void:
 	var panel := AudioPanel.new()
 	_audio_panel = panel
 	box.add_child(panel)
-	_button(box, "Leave the session (back to the menu)", func() -> void: NetSession.leave_to_menu())
+	_button(box, "Quit to menu", func() -> void: NetSession.leave_to_menu())
+	var esc_hint := Label.new()
+	esc_hint.text = "Press Esc to resume"
+	esc_hint.modulate = Color(0.7, 0.68, 0.62)
+	esc_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(esc_hint)
 
 func _build_end() -> void:
 	var box := _modal(self)

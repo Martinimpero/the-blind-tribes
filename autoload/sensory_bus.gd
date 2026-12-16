@@ -142,6 +142,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if not _walkers.is_empty():
 		_tick_walkers(delta)
+	if not _reels.is_empty():
+		_tick_reels(delta)
 	_hist_t += delta
 	if _hist_t < 0.1:
 		return
@@ -184,6 +186,7 @@ func reset() -> void:
 	_trail.clear()
 	_hush.clear()
 	_walkers.clear()
+	_reels.clear()
 	uses.clear()
 	_predicted.clear()
 
@@ -507,9 +510,41 @@ func _in_loadout(eid: int, ent: Node3D, action: String) -> bool:
 const TONGUE_RANGE := 10.0
 const TONGUE_CONE := 0.93
 const TONGUE_REEL_S := 1.1
+const TONGUE_SENSE_M := 3.0           # closer than this the hunter feels the hider even if it is perfectly still
+
+## While a hider is reeled in: a creak the hunter hears coming from the hider (its feedback for the pull), and the line goes slack the
+## moment anything solid comes between them (a pillar, a wall, a corner): cover breaks the pull.
+func _tick_reels(delta: float) -> void:
+	for i in range(_reels.size() - 1, -1, -1):
+		var r: Dictionary = _reels[i]
+		var h = entities.get(int(r["hider"]))
+		var hu = entities.get(int(r["hunter"]))
+		if h == null or hu == null or not is_instance_valid(h) or not is_instance_valid(hu) or now() >= float(r["t_end"]):
+			_reels.remove_at(i)
+			continue
+		var from: Vector3 = hu.global_position + Vector3.UP * 0.5
+		var q := PhysicsRayQueryParameters3D.create(from, h.global_position + Vector3.UP * 0.4)
+		var ex: Array[RID] = []
+		if hu is CollisionObject3D:
+			ex.append(hu.get_rid())
+		if h is CollisionObject3D:
+			ex.append(h.get_rid())
+		q.exclude = ex
+		if not hu.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			apply_effect_to(h, "reel:%d" % int(r["hunter"]), 0.0)         # snapped: the hider is free
+			emit_preset("tongue_launch", h.global_position, int(r["hunter"]))
+			Telemetry.outcome("tongue_broken")
+			_reels.remove_at(i)
+			continue
+		r["pull_in"] = float(r["pull_in"]) - delta
+		if float(r["pull_in"]) <= 0.0:
+			r["pull_in"] = 0.5
+			emit_preset("tongue_pull", h.global_position, int(r["hunter"]))
+
+var _reels: Array = []                # host: {hider, hunter, t_end, pull_in}
 
 func _tongue(ent: Node3D, hunter_id: int) -> void:
-	emit_preset("melee", ent.global_position, hunter_id)
+	emit_preset("tongue_launch", ent.global_position, hunter_id)
 	var fwd := -ent.global_transform.basis.z
 	fwd.y = 0.0
 	fwd = fwd.normalized() if fwd.length() > 0.05 else Vector3.FORWARD
@@ -524,6 +559,9 @@ func _tongue(ent: Node3D, hunter_id: int) -> void:
 		var d := to.length()
 		if d > TONGUE_RANGE or d < 0.5 or fwd.dot(Vector3(to.x, 0.0, to.z).normalized()) < TONGUE_CONE or d >= best_d:
 			continue
+		# no conventional sight: the tongue only finds what the hunter can sense (something moving or digging, or right next to it)
+		if d > TONGUE_SENSE_M and not is_active(eid):
+			continue
 		var q := PhysicsRayQueryParameters3D.create(from, from + to)
 		q.exclude = [ent.get_rid()] if ent is CollisionObject3D else []
 		var hit := ent.get_world_3d().direct_space_state.intersect_ray(q)
@@ -533,7 +571,9 @@ func _tongue(ent: Node3D, hunter_id: int) -> void:
 		best_d = d
 	if best != null:
 		apply_effect_to(best, "reel:%d" % hunter_id, TONGUE_REEL_S)
+		emit_preset("tongue_hit", best.global_position, hunter_id)
 		emit_preset("tribe_danger", best.global_position, int(best.get("entity_id")))       # caught: an involuntary cry
+		_reels.append({"hider": int(best.get("entity_id")), "hunter": hunter_id, "t_end": now() + TONGUE_REEL_S, "pull_in": 0.25})
 		Telemetry.outcome("tongue_hit")
 
 func _count_use(eid: int, action: String = "") -> void:

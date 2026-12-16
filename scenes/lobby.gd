@@ -53,13 +53,23 @@ func _build() -> void:
 	bg.color = Color(0.03, 0.03, 0.05)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	get_window().min_size = Vector2i(800, 450)
+	var scroll_root := ScrollContainer.new()          # a short window scrolls the lobby instead of cutting it off
+	scroll_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll_root.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll_root)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll_root.add_child(center)
+	var pad := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		pad.add_theme_constant_override("margin_" + side, 20)
+	center.add_child(pad)
 	var box := VBoxContainer.new()
-	box.custom_minimum_size.x = 460
+	pad.add_child(box)
+	box.custom_minimum_size.x = 520
 	box.add_theme_constant_override("separation", 6)
-	center.add_child(box)
 	var title := Label.new()
 	title.text = "THE BLIND TRIBES  -  lobby"
 	title.add_theme_font_size_override("font_size", 26)

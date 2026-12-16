@@ -59,7 +59,7 @@ func _physics_process(delta: float) -> void:
 			if t > 0.5:
 				ok(p1.is_submerged(), "in the middle of the pool a hider is under the surface (depth %.2f)" % p1.water_depth)
 				ok(renderer.is_blind(), "and blind")
-				ok(renderer._mem_image.get_pixel(0, 0).r < 0.01, "the map is forgotten")
+				ok(renderer._mem_image.get_pixel(0, 0).r > 0.4, "the map already explored is kept (only dimmed), not forgotten")
 				ok(VoiceChat.why_not() != "" or not NetSession.in_game, "and cannot talk")
 				SensoryBus._ready_at.clear()
 				SensoryBus.request_action(1, "click")

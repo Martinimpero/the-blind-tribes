@@ -1,7 +1,7 @@
 extends RefCounted
 ## One sensory event (Spec B). Created on the host, broadcast to peers as a Dictionary.
 
-enum Type { STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, CLICK, CALL, TRIBE_CALL, POUNCE, DODGE, SNIFF, PLANT, GROWL, DISTRESS, REVIVE, AMBIENT, DIG, CLING, GLIDE, STONE, BURROW, SCREECH, STOMP, LAND, SLIP, CHITTER }
+enum Type { STEP, CARRY_DRAG, BREATH, FEED, SCRABBLE, CLICK, CALL, TRIBE_CALL, POUNCE, DODGE, SNIFF, PLANT, GROWL, DISTRESS, REVIVE, AMBIENT, DIG, CLING, GLIDE, STONE, BURROW, SCREECH, STOMP, LAND, SLIP, CHITTER, TONGUE }
 enum Faction { TRIBE, PREY, PREDATOR, WORLD }
 enum Signature { TRIBE_RHYTHM, SMALL_QUICK, LARGE_HEAVY, WATER, DRIP, CRICKET }
 enum Size { S, M, L }
@@ -68,6 +68,10 @@ const PRESETS := {
 	# The burrower (M9): a grind inside the rock (variant 0) and the crack of surging up at someone (variant 1).
 	# Countermeasures (Gameplay Expansion): the hider's screech (very loud in the air, a high shriek) and the hunter's stomp (a blow into the ground).
 	"hider_screech": [Type.SCREECH, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 0],
+	# The hunter's tongue: a wet crack when it is fired (variant 0), a slap when it sticks (1), a stretching creak while it reels (2).
+	"tongue_launch": [Type.TONGUE, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.M, 0],
+	"tongue_hit": [Type.TONGUE, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.M, 1],
+	"tongue_pull": [Type.TONGUE, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.M, 2],
 	"hunter_stomp": [Type.STOMP, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 0],
 	"hunter_roar": [Type.GROWL, Faction.PREDATOR, Signature.LARGE_HEAVY, Size.L, 1],
 	"decoy_call": [Type.TRIBE_CALL, Faction.TRIBE, Signature.TRIBE_RHYTHM, Size.M, 2],     # a false signal: a call that sounds hollow (variant 2)

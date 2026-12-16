@@ -78,6 +78,36 @@ func _note(parent: Control, text: String) -> Label:
 	return l
 
 var _help_box: VBoxContainer
+var _nav_box: VBoxContainer
+var _settings_box: VBoxContainer
+var _credits_box: VBoxContainer
+var _quit_box: VBoxContainer
+
+## A big, flat navigation entry (the main menu column of the design sketches); the first one is lit.
+func _nav_button(parent: Control, text: String, lit: bool) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(300, 52)
+	b.add_theme_font_size_override("font_size", 24)
+	var flat := StyleBoxFlat.new()
+	flat.bg_color = Color(0.3, 0.22, 0.14, 0.55) if lit else Color(0.05, 0.04, 0.04, 0.35)
+	flat.border_color = UiTheme.EARTH if lit else Color(0.2, 0.16, 0.12, 0.6)
+	flat.set_border_width_all(1)
+	flat.content_margin_left = 22
+	b.add_theme_stylebox_override("normal", flat)
+	parent.add_child(b)
+	return b
+
+func _nav_to(page: String) -> void:
+	_nav_box.visible = page == "main"
+	_main_box.visible = page == "play"
+	_settings_box.visible = page == "settings"
+	_credits_box.visible = page == "credits"
+	_quit_box.visible = page == "quit"
+	_help_box.visible = false
+	_join_box.visible = false
+	_status.text = ""
 
 func _build() -> void:
 	theme = UiTheme.make()
@@ -87,62 +117,108 @@ func _build() -> void:
 	bg.color = Color(0.03, 0.03, 0.05)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	get_window().min_size = Vector2i(800, 450)
 	move_child(_make_backdrop(), 1)
+	# everything sits in a scroll area: when the window is too short for the page it scrolls instead of being cut off,
+	# and when there is room the page stays centred (the CenterContainer fills the scroll area)
+	var scroll_root := ScrollContainer.new()
+	scroll_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scroll_root.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll_root)
+	var center := CenterContainer.new()
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll_root.add_child(center)
+	var pad := MarginContainer.new()                 # the column hugs the left edge, as in the design sketches
+	pad.add_theme_constant_override("margin_left", 90)
+	pad.add_theme_constant_override("margin_right", 24)
+	pad.add_theme_constant_override("margin_top", 30)
+	pad.add_theme_constant_override("margin_bottom", 30)
+	pad.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	scroll_root.remove_child(center)
+	scroll_root.add_child(pad)
+	center.queue_free()
 	var box := VBoxContainer.new()
-	box.custom_minimum_size.x = 460
+	pad.add_child(box)
+	box.custom_minimum_size.x = 520
 	box.add_theme_constant_override("separation", 10)
-	center.add_child(box)
 	var title := Label.new()
-	title.text = "THE BLIND TRIBES"
-	title.add_theme_font_size_override("font_size", 40)
+	title.text = "THE\nBLIND TRIBES"
+	title.add_theme_font_size_override("font_size", 52)
+	title.add_theme_constant_override("line_spacing", -8)
 	title.add_theme_color_override("font_color", UiTheme.ACCENT)
 	box.add_child(title)
 	var tagline := Label.new()
-	tagline.text = "One hunts. The rest hide. Nobody can see.\nListen, dig, and do not make a sound."
+	tagline.text = "Hide. Hunt. Survive.\nOne hunts, the rest hide. Nobody can see: listen, dig, stay silent."
 	tagline.add_theme_color_override("font_color", Color(0.62, 0.66, 0.74))
 	tagline.add_theme_font_size_override("font_size", 15)
 	box.add_child(tagline)
 
-	# --- main page ---
+	# --- top level: Play / Settings / Credits / Quit ---
+	_nav_box = VBoxContainer.new()
+	_nav_box.add_theme_constant_override("separation", 4)
+	box.add_child(_nav_box)
+	var sp := Control.new()
+	sp.custom_minimum_size.y = 24
+	_nav_box.add_child(sp)
+	for entry in [["Play", "play"], ["Settings", "settings"], ["Credits", "credits"], ["Quit", "quit"]]:
+		var nb := _nav_button(_nav_box, entry[0], entry[0] == "Play")
+		nb.pressed.connect(_nav_to.bind(entry[1]))
+	# --- Play page ---
 	_main_box = VBoxContainer.new()
+	_main_box.visible = false
 	_main_box.add_theme_constant_override("separation", 10)
 	box.add_child(_main_box)
 	_button(_main_box, "Host a game", func() -> void: _go("host"), true)
 	_note(_main_box, "You open a lobby and get an address to give your friends.")
 	_button(_main_box, "Join a game", func() -> void: _show_join(true), true)
 	_note(_main_box, "Your friend gives you their address.")
-	_button(_main_box, "Play solo against the AI hunter", func() -> void: _go("solo"))
-	_button(_main_box, "How to play", func() -> void:
-		_main_box.visible = false
-		_help_box.visible = true)
+	_button(_main_box, "Play solo against the AI hunter", func() -> void: _go("solo"), true)
 	var loadout := LoadoutPanel.new()
 	loadout.visible = false
-	_button(_main_box, "Choose your abilities (2 per role)", func() -> void: loadout.visible = not loadout.visible)
-	_main_box.add_child(loadout)
 	var audio := preload("res://scripts/audio_panel.gd").new()
 	audio.visible = false
-	_button(_main_box, "Audio settings", func() -> void:
+	var grid := GridContainer.new()                  # the secondary buttons sit two to a row, so the page stays short
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	_main_box.add_child(grid)
+	var half := func(text: String, cb: Callable) -> void:
+		var b := _button(grid, text, cb)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	half.call("How to play", func() -> void:
+		_main_box.visible = false
+		_help_box.visible = true)
+	half.call("Abilities (2 per role)", func() -> void: loadout.visible = not loadout.visible)
+	half.call("Audio settings", func() -> void:
 		if audio.visible:
 			audio.close_panel()
 		else:
 			audio.visible = true)
-	_main_box.add_child(audio)
-	_button(_main_box, "Test your microphone and the voices", func() -> void: get_tree().change_scene_to_file("res://scenes/voice_lab.tscn"))
-	_button(_main_box, "Audio test room (dev: everyone is a hider; join it with a second copy)", func() -> void:
-		NetSession.audio_room = true
-		_go("host"))
-	_button(_main_box, "Material lab (textured sonar prototype)", func() -> void: get_tree().change_scene_to_file("res://scenes/material_lab.tscn"))
+	half.call("Test your microphone", func() -> void: get_tree().change_scene_to_file("res://scenes/voice_lab.tscn"))
+	_main_box.add_child(loadout)
+	_button(_main_box, "Back", func() -> void: _nav_to("main"))
+	# --- Settings page ---
+	_settings_box = VBoxContainer.new()
+	_settings_box.visible = false
+	_settings_box.add_theme_constant_override("separation", 10)
+	box.add_child(_settings_box)
+	var st := Label.new()
+	st.text = "SETTINGS"
+	st.add_theme_font_size_override("font_size", 24)
+	st.add_theme_color_override("font_color", UiTheme.ACCENT)
+	_settings_box.add_child(st)
+	audio.visible = true
+	_settings_box.add_child(audio)
+	_button(_settings_box, "Back", func() -> void: _nav_to("main"))
 	var adv_toggle := CheckButton.new()
 	adv_toggle.text = "Advanced options"
 	adv_toggle.toggled.connect(func(on: bool) -> void: _advanced_box.visible = on)
-	_main_box.add_child(adv_toggle)
+	_settings_box.add_child(adv_toggle)
 	_advanced_box = VBoxContainer.new()
 	_advanced_box.visible = false
 	_advanced_box.add_theme_constant_override("separation", 8)
-	_main_box.add_child(_advanced_box)
+	_settings_box.add_child(_advanced_box)
 	_terrain = CheckBox.new()
 	_terrain.text = "Generated cave (untick = handcrafted reference cave)"
 	_terrain.button_pressed = true
@@ -163,10 +239,39 @@ func _build() -> void:
 	_latency.max_value = 500
 	_latency.value = 0
 	_row(_advanced_box, "Simulated latency ms", _latency)
+	_button(_advanced_box, "Audio test room (everyone is a hider; join it with a second copy)", func() -> void:
+		NetSession.audio_room = true
+		_go("host"))
+	_button(_advanced_box, "Material lab (textured sonar prototype)", func() -> void: get_tree().change_scene_to_file("res://scenes/material_lab.tscn"))
 	_button(_advanced_box, "Demo level: every cave style, outlined, no creatures", func() -> void: _go("demo"))
 	_button(_advanced_box, "Art prototype: models next to what a creature perceives", func() -> void:
 		get_tree().change_scene_to_file("res://scenes/art_prototype.tscn"))
-	_button(_main_box, "Quit", func() -> void: get_tree().quit())
+
+	# --- credits page ---
+	_credits_box = VBoxContainer.new()
+	_credits_box.visible = false
+	_credits_box.add_theme_constant_override("separation", 8)
+	box.add_child(_credits_box)
+	var ct := Label.new()
+	ct.text = "CREDITS"
+	ct.add_theme_font_size_override("font_size", 24)
+	ct.add_theme_color_override("font_color", UiTheme.ACCENT)
+	_credits_box.add_child(ct)
+	_note(_credits_box, "THE BLIND TRIBES is a prototype by the development team.\nSound recordings: see assets/audio/real/CREDITS.txt (CC0).\nThanks to our playtesters.")
+	_button(_credits_box, "Back", func() -> void: _nav_to("main"))
+	# --- quit confirmation ---
+	_quit_box = VBoxContainer.new()
+	_quit_box.visible = false
+	_quit_box.add_theme_constant_override("separation", 10)
+	box.add_child(_quit_box)
+	var qt := Label.new()
+	qt.text = "QUIT GAME"
+	qt.add_theme_font_size_override("font_size", 24)
+	qt.add_theme_color_override("font_color", UiTheme.ACCENT)
+	_quit_box.add_child(qt)
+	_note(_quit_box, "Are you sure you want to quit?")
+	_button(_quit_box, "Yes, quit", func() -> void: get_tree().quit())
+	_button(_quit_box, "Cancel", func() -> void: _nav_to("main"))
 
 	# --- how to play page ---
 	_help_box = VBoxContainer.new()
@@ -174,12 +279,13 @@ func _build() -> void:
 	_help_box.add_theme_constant_override("separation", 10)
 	box.add_child(_help_box)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 430)
+	scroll.custom_minimum_size = Vector2(0, 380)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_help_box.add_child(scroll)
 	var help := Label.new()
 	help.text = UiText.HELP
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	help.custom_minimum_size.x = 440
+	help.custom_minimum_size.x = 500
 	scroll.add_child(help)
 	_button(_help_box, "Back", func() -> void:
 		_help_box.visible = false
@@ -211,6 +317,7 @@ func _build() -> void:
 	box.add_child(_status)
 
 func _show_join(on: bool) -> void:
+	_nav_box.visible = false
 	_main_box.visible = not on
 	_join_box.visible = on
 	_status.text = ""

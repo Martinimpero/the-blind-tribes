@@ -313,6 +313,10 @@ func _hunt(delta: float) -> void:
 	# a hider within tongue range and about in front: flick the tongue to reel it in
 	if _t >= _tongue_ready_at and has_target and NetSession.is_round() and global_position.distance_to(target) < 8.0 and global_position.distance_to(target) > 2.2:
 		_tongue_ready_at = _t + SensoryBus.COOLDOWNS["tongue"]
+		var aim := target - global_position            # aim at what it heard (the sensed position), not at where it is walking
+		aim.y = 0.0
+		if aim.length() > 0.1:
+			rotation.y = atan2(-aim.x, -aim.z)
 		SensoryBus.request_action(entity_id, "tongue")
 	if NetSession.is_round() and has_target and _tunnel_tactics(delta):
 		return

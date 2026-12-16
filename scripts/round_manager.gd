@@ -49,6 +49,8 @@ var still_period_s := 5.0           # while it stays still, it calls this often
 var _still := {}                    # hider -> {anchor, t, next_call}
 var _sync_acc := 0.0
 var _top := Label.new()
+var _intro := Label.new()               # who brought what: shown while the hiders hide (loadouts are fixed once the round starts)
+var _intro_t := 0.0
 var _role := Label.new()
 var _warn := Label.new()
 var _coach := Label.new()             # first-rounds coaching: one short tip at a time, only until the abilities are known
@@ -99,6 +101,14 @@ func _ready() -> void:
 		hide_s = 3.0                    # unattended smoke run: a very short round
 		hunt_s = 8.0
 		_smoke_watch()
+	_intro.add_theme_stylebox_override("normal", UiTheme.hud_box())
+	_intro.add_theme_color_override("font_color", UiTheme.TEXT)
+	_intro.add_theme_font_size_override("font_size", 15)
+	_intro.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_intro.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_intro.offset_top = 64
+	_intro.visible = false
+	add_child(_intro)
 	for l in [_top, _role, _warn, _ability]:
 		l.add_theme_color_override("font_color", UiTheme.TEXT)
 		l.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -674,7 +684,33 @@ func _status_sounds(me: Node, nest: bool, hushed: bool, delta: float) -> void:
 		_cue.play()
 	_listen_prev = listening
 
+## The line-up shown at the start of a round: every player and the two abilities they brought for their role.
+func _intro_text() -> String:
+	var lines: Array[String] = ["LINE-UP: abilities brought (fixed for this round)"]
+	var hunters: Array[String] = []
+	var hiders: Array[String] = []
+	for p in get_tree().get_nodes_in_group("players"):
+		if not is_instance_valid(p):
+			continue
+		var role: String = "hunter" if p.get("role") == "hunter" else "hider"
+		var picks: Array = NetSession.loadout_for(int(p.get("entity_id")), role)
+		var names: Array[String] = []
+		for a in picks:
+			names.append(String(SensoryBus.ABILITY_LABELS[a]))
+		var line := "%s: %s" % [NetSession.name_of(int(p.get("entity_id"))), " + ".join(names)]
+		(hunters if role == "hunter" else hiders).append(line)
+	if get_tree().get_nodes_in_group("predator").size() > 0 and hunters.is_empty():
+		hunters.append("The hunter (AI): the full set")
+	lines.append("HUNTER   " + "   ".join(hunters))
+	lines.append("HIDERS   " + "   ".join(hiders))
+	return "\n".join(lines)
+
 func _process(_delta: float) -> void:
+	_intro_t += _delta
+	_intro.visible = state == S.HIDING and not NetSession.audio_room
+	if _intro.visible and _intro_t >= 0.5:
+		_intro_t = 0.0
+		_intro.text = _intro_text()
 	var secs := int(ceil(maxf(t_left, 0.0)))
 	match state:
 		S.HIDING:

@@ -194,6 +194,8 @@ func _shape_water() -> void:
 		for st in range(start, start + best_len):
 			var f := float(st - start) / float(maxi(best_len, 1))
 			var p := c + best_dir * float(st) + side_v * sin(f * TAU * 1.2 + phase) * wob
+			if (st - start) % 10 >= 3 and (st - start) % 10 <= 6 and st - start > 2:
+				continue                                    # a deliberate dry crossing: the stream is broken here every ten metres
 			if not _add_lobe(p, rr * (1.0 + 0.25 * sin(float(st) * 0.9)), T.pool_depth * 0.3):          # a ford: shallow enough to walk across (one nav step), never a trench
 				break
 

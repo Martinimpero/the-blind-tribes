@@ -65,6 +65,10 @@ func _physics_process(delta: float) -> void:
 			if t > 0.6:
 				d0 = h.global_position.distance_to(v.global_position)
 				SensoryBus.request_action(2, "tongue")
+				ok(h._reel_left <= 0.0, "a perfectly still hider 6 m away is not sensed, so the tongue finds nothing")
+				SensoryBus._ready_at.clear()
+				SensoryBus._busy_at[1] = SensoryBus.now()          # it digs (a sound the hunter can sense)
+				SensoryBus.request_action(2, "tongue")
 				ok(h._reel_left > 0.5, "the tongue sticks to a hider in line and reels it in (%.1f s)" % h._reel_left)
 				_next(2)
 		2:
@@ -73,6 +77,32 @@ func _physics_process(delta: float) -> void:
 				ok(d1 < d0 - 2.0, "the hider is pulled toward the hunter (%.1f m to %.1f m)" % [d0, d1])
 				_next(3)
 		3:
+			if t > 0.2:
+				_next(99)                                          # (awaits below: do not re-enter this step)
+				# cover breaks the pull: a pillar appears between them
+				SensoryBus._ready_at.clear()
+				v.global_position = h.global_position + Vector3(0, 0, 5)
+				v.look_at(Vector3(h.global_position.x, v.global_position.y, h.global_position.z), Vector3.UP)
+				SensoryBus._busy_at[1] = SensoryBus.now()
+				SensoryBus.request_action(2, "tongue")
+				ok(h._reel_left > 0.5 and SensoryBus._reels.size() >= 1, "a fresh tongue sticks (reel running)")
+				var wall := StaticBody3D.new()
+				var cs := CollisionShape3D.new()
+				var bx := BoxShape3D.new()
+				bx.size = Vector3(4, 3, 0.4)
+				cs.shape = bx
+				wall.add_child(cs)
+				world.add_child(wall)
+				wall.global_position = (h.global_position + v.global_position) * 0.5 + Vector3(0, 1, 0)
+				await get_tree().physics_frame
+				await get_tree().physics_frame
+				SensoryBus._tick_reels(0.1)
+				ok(h._reel_left <= 0.0 and SensoryBus._reels.is_empty(), "something solid between them snaps the tongue: cover breaks the pull")
+				wall.queue_free()
+				_next(4)
+		99:
+			pass
+		4:
 			if t > 0.2:
 				SensoryBus._ready_at.clear()
 				h._reel_left = 0.0
