@@ -189,12 +189,12 @@ func _shape_water() -> void:
 		var side_v := Vector3(-best_dir.z, 0.0, best_dir.x)
 		var phase := rng.randf() * TAU
 		var wob := rng.randf_range(0.8, 1.6)
-		var rr := rng.randf_range(1.0, 1.3)
+		var rr := rng.randf_range(1.3, 1.8)
 		var start := int(float(base["r"]) * 1.2)
 		for st in range(start, start + best_len):
 			var f := float(st - start) / float(maxi(best_len, 1))
 			var p := c + best_dir * float(st) + side_v * sin(f * TAU * 1.2 + phase) * wob
-			if not _add_lobe(p, rr * (1.0 + 0.25 * sin(float(st) * 0.9)), T.pool_depth * 0.5):
+			if not _add_lobe(p, rr * (1.0 + 0.25 * sin(float(st) * 0.9)), T.pool_depth * 0.3):          # a ford: shallow enough to walk across (one nav step), never a trench
 				break
 
 ## Dig one more basin of water if there is room: its centre and ring must be open floor (never cut into a wall).

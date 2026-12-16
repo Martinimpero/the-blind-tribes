@@ -133,7 +133,7 @@ stay. Audio settings (F4) can switch the texture off again (outline-only look).
 * **False call = a moving decoy.** It scuttles away along the floor for 9 s making footsteps and chitters, turning at walls, ends if the hunter
   walks into it.
 * **Undiggable cube.** Every map is a closed block: 3 m of bedrock on the sides (1 m above and below) that nothing can dig into.
-* **Water has natural shapes.** Lakes are bent chains of lobes (never circles), with bays, and rivers wind out of them across the hall until a
+* **Water has natural shapes.** Lakes are bent chains of lobes (never circles), with bays, and rivers (shallow fords you can walk across, about 0.4 m deep) wind out of them across the hall until a
   wall. No text appears when you are under water.
 * **The Cathedral is built, not dug:** square vestry, crypts with columns, an arcade of pillars with stone beams and ribs across the nave,
   square corridors. The other maps keep their burrow/cave look.
