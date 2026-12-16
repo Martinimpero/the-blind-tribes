@@ -467,7 +467,7 @@ func _physics_process(delta: float) -> void:
 	# the speed flickers between the wish and nothing (and with it the footsteps and the moving state). Start from the speed the body
 	# actually achieved instead, so a blocked body settles at rest.
 	var real_h := Vector3(get_real_velocity().x, 0.0, get_real_velocity().z)
-	if is_on_floor() and hv.length() > 0.3 and real_h.length() < hv.length() * 0.4 and _reel_left <= 0.0 and _lunge_time <= 0.0 and _dash_time <= 0.0:
+	if is_on_floor() and get_floor_normal().y > 0.9 and hv.length() > 0.3 and real_h.length() < hv.length() * 0.4 and _reel_left <= 0.0 and _lunge_time <= 0.0 and _dash_time <= 0.0:
 		hv = real_h
 	if _reel_left > 0.0:
 		var puller = SensoryBus.entities.get(_reel_id)
