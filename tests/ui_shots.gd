@@ -14,6 +14,7 @@ func _ready() -> void:
 			else:
 				if multiplayer.multiplayer_peer == null or not NetSession.is_host():
 					NetSession.host_game(24681)
+				NetSession.terrain_seed = 1000
 				scene = load("res://scenes/lobby.tscn").instantiate()
 			add_child(scene)
 			for i in 8:

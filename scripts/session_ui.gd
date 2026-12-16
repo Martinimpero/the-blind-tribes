@@ -18,6 +18,10 @@ var _end_title: Label
 var _end_stats: Label
 var _end_table: RichTextLabel
 var _end_buttons: VBoxContainer
+var _score_hiders: Label
+var _score_hunter: Label
+var _card_hiders: PanelContainer
+var _card_hunter: PanelContainer
 var _next_btn: Button
 var _ready_btn: Button
 var _lost_root: Control
@@ -136,7 +140,38 @@ func _build_pause() -> void:
 func _build_end() -> void:
 	var box := _modal(self)
 	_end_root = box.get_meta("root")
+	box.add_child(UiOrnament.new(true))
 	_end_title = _title(box, 40)
+	box.add_child(UiOrnament.new(false))
+	var cards := HBoxContainer.new()                 # the two sides' scores, the winner's card lit
+	cards.add_theme_constant_override("separation", 16)
+	box.add_child(cards)
+	for side in ["hiders", "hunter"]:
+		var blue: bool = side == "hiders"
+		var tone := Color(0.42, 0.55, 0.85) if blue else Color(0.92, 0.55, 0.25)
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", UiTheme.slab(Color(0.05, 0.05, 0.08, 0.9) if blue else Color(0.08, 0.05, 0.035, 0.9), tone * 0.6, 2, 4))
+		var cv := VBoxContainer.new()
+		card.add_child(cv)
+		var cn := Label.new()
+		cn.text = side.to_upper()
+		cn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cn.add_theme_font_override("font", UiTheme.title_font())
+		cn.add_theme_color_override("font_color", tone)
+		cv.add_child(cn)
+		var sc := Label.new()
+		sc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sc.add_theme_font_override("font", UiTheme.title_font())
+		sc.add_theme_font_size_override("font_size", 34)
+		cv.add_child(sc)
+		cards.add_child(card)
+		if blue:
+			_score_hiders = sc
+			_card_hiders = card
+		else:
+			_score_hunter = sc
+			_card_hunter = card
 	_end_stats = _title(box, 16)
 	_end_title.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_end_stats.add_theme_stylebox_override("normal", UiTheme.hud_box())
@@ -218,6 +253,13 @@ func _show_end() -> void:
 	if chamber.get("is_round") == true:
 		_end_title.text = chamber.result_title
 		_end_stats.text = chamber.result_stats
+		var tot := int(chamber.total)
+		var got := int(chamber.caught)
+		_score_hiders.text = "%d / %d" % [tot - got, tot]
+		_score_hunter.text = "%d / %d" % [got, tot]
+		_card_hiders.get_parent().visible = true
+		(_card_hunter if chamber.hunter_won else _card_hiders).modulate = Color(1.25, 1.15, 1.0)
+		(_card_hiders if chamber.hunter_won else _card_hunter).modulate = Color(0.75, 0.75, 0.75)
 		_end_table.visible = true
 		_end_table.text = chamber.summary_bbcode()
 	else:
@@ -225,6 +267,7 @@ func _show_end() -> void:
 		var m := int(_elapsed) / 60
 		var s := int(_elapsed) % 60
 		_end_stats.text = "Time %d:%02d      Food %d / %d" % [m, s, chamber.count, chamber.T.session_goal_food]
+		_card_hiders.get_parent().visible = false
 		_end_table.visible = false
 	for c in _end_buttons.get_children():
 		c.queue_free()

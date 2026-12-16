@@ -4,6 +4,8 @@ extends Control
 
 var _status: Label
 var _rows: Array = []
+var _glyphs: Array = []        # per player card: the ability icons (the two they bring as hider, then as hunter)
+var _map_pic: TextureRect
 var _ready_btn: Button
 var _start_btn: Button
 var _seed: SpinBox
@@ -102,11 +104,11 @@ func _build() -> void:
 	cols.add_theme_constant_override("separation", 28)
 	outer.add_child(cols)
 	var left := VBoxContainer.new()
-	left.custom_minimum_size.x = 400
+	left.custom_minimum_size.x = 470
 	left.add_theme_constant_override("separation", 6)
 	cols.add_child(left)
 	var right := VBoxContainer.new()
-	right.custom_minimum_size.x = 400
+	right.custom_minimum_size.x = 380
 	right.add_theme_constant_override("separation", 6)
 	cols.add_child(right)
 	box = left
@@ -125,10 +127,22 @@ func _build() -> void:
 	box.add_child(name_row)
 	if NetSession.my_name != "":
 		NetSession.set_my_name(NetSession.my_name)
-	for i in NetSession.MAX_PLAYERS:
+	for i in NetSession.MAX_PLAYERS:                   # one card per player: name and ready state, then the abilities they bring
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UiTheme.slab(Color(0.07, 0.058, 0.052, 0.9), UiTheme.BRONZE * 0.5, 1, 3))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		card.add_child(row)
 		var l := Label.new()
-		l.add_theme_font_size_override("font_size", 18)
-		box.add_child(l)
+		l.add_theme_font_size_override("font_size", 15)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.clip_text = true
+		row.add_child(l)
+		var gl := HBoxContainer.new()
+		gl.add_theme_constant_override("separation", 4)
+		row.add_child(gl)
+		_glyphs.append(gl)
+		box.add_child(card)
 		_rows.append(l)
 	var loadout_btn := Button.new()
 	loadout_btn.text = "Your abilities (2 per role)"
@@ -142,7 +156,23 @@ func _build() -> void:
 	_role_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_role_note)
 	box = right
+	var map_title := Label.new()
+	map_title.text = "Map"
+	map_title.add_theme_font_override("font", UiTheme.title_font())
+	map_title.add_theme_font_size_override("font_size", 18)
+	map_title.add_theme_color_override("font_color", UiTheme.ACCENT)
+	box.add_child(map_title)
+	var pic_frame := PanelContainer.new()
+	pic_frame.add_theme_stylebox_override("panel", UiTheme.slab(Color(0.03, 0.025, 0.025), UiTheme.BRONZE * 0.8, 2, 4))
+	_map_pic = TextureRect.new()
+	_map_pic.custom_minimum_size = Vector2(0, 150)
+	_map_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_map_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic_frame.add_child(_map_pic)
+	box.add_child(pic_frame)
 	_cave_label = Label.new()
+	_cave_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART           # the map blurb is long: wrap it, or the whole lobby grows wider than the window
+	_cave_label.custom_minimum_size.x = 340
 	box.add_child(_cave_label)
 	if NetSession.is_host():
 		var theme_row := HBoxContainer.new()
@@ -251,12 +281,22 @@ func _refresh() -> void:
 		var slot := i + 1
 		var who := NetSession.name_of(slot)
 		if slot == 1:
-			who += " (host" + (", you)" if host else ")")
+			who += " (host)" + (" - you" if host else "")
 		elif slot == mine:
 			who += " (you)"
 		var present: bool = slot in NetSession.slots()
 		(_rows[i] as Label).text = "%s:  %s" % [who, _flag(NetSession.ready_flags.get(slot, false)) if present else "waiting for someone to join"]
 		(_rows[i] as Label).modulate = Color(1, 1, 1, 1.0 if present else 0.45)
+		var gl: HBoxContainer = _glyphs[i]
+		for c in gl.get_children():
+			c.queue_free()
+		if present:
+			for role in ["hider", "hunter"]:
+				for act in NetSession.loadout_for(slot, role):
+					gl.add_child(AbilityGlyph.new().setup(act, 28.0))
+				if role == "hider":
+					var sep := VSeparator.new()
+					gl.add_child(sep)
 	_role_note.text = "Each round one player is picked at random to be the hunter; everybody else hides." if NetSession.slots().size() > 1 else "Waiting for friends. If you start alone, an AI hunter hunts you."
 	if host:
 		var ips := NetSession.local_addresses()
@@ -282,6 +322,11 @@ func _refresh() -> void:
 		_cave_label.text = "Map: %s (seed %d)\n%s" % [th["theme"], NetSession.terrain_seed, th["gimmick"]]
 	else:
 		_cave_label.text = "Cave: handcrafted reference cave (developer map)"
+	if _map_pic != null:
+		var mid := AuthoredMap.map_id(NetSession.terrain_seed) if AuthoredMap.is_authored(NetSession.terrain_seed) else 0
+		var tp := "res://assets/ui/map_%d.png" % mid
+		_map_pic.texture = load(tp) if mid > 0 and ResourceLoader.exists(tp) else null
+		_map_pic.visible = _map_pic.texture != null
 	if _theme_pick != null and NetSession.terrain_seed >= 0:
 		_theme_pick.select(_theme_pick.get_item_index(49 + AuthoredMap.map_id(NetSession.terrain_seed)) if AuthoredMap.is_authored(NetSession.terrain_seed) else _theme_pick.get_item_index(posmod(NetSession.terrain_seed - 1, TerrainGenerator.PROFILES.size())))
 	if _start_btn != null:
