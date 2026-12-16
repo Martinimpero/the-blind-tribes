@@ -24,6 +24,8 @@ var signature: int = SE.Signature.TRIBE_RHYTHM
 var is_local: bool = true
 var camera: Camera3D
 var current_mode: String = "walk"
+var _real_speed := 0.0
+var _curr_prev_pos := Vector3.ZERO
 var is_moving: bool = false
 var still_time: float = 0.0
 var crawling: bool = false
@@ -461,6 +463,12 @@ func _physics_process(delta: float) -> void:
 	gliding = _glide_wanted(captured) and not is_on_floor() and _lunge_time <= 0.0 and _dash_time <= 0.0
 	var lunging := _lunge_time > 0.0
 	var hv := Vector3(velocity.x, 0.0, velocity.z)
+	# Pushing into a wall: the slide keeps handing back a velocity the body did not really have, so the next tick accelerates again and
+	# the speed flickers between the wish and nothing (and with it the footsteps and the moving state). Start from the speed the body
+	# actually achieved instead, so a blocked body settles at rest.
+	var real_h := Vector3(get_real_velocity().x, 0.0, get_real_velocity().z)
+	if is_on_floor() and hv.length() > 0.3 and real_h.length() < hv.length() * 0.4 and _reel_left <= 0.0 and _lunge_time <= 0.0 and _dash_time <= 0.0:
+		hv = real_h
 	if _reel_left > 0.0:
 		var puller = SensoryBus.entities.get(_reel_id)
 		if puller != null and is_instance_valid(puller):
@@ -568,7 +576,12 @@ func _after_move(delta: float, input_dir: Vector2) -> void:
 	else:
 		still_time = 0.0
 	var along := velocity - up_direction * velocity.dot(up_direction)     # speed along the surface (ignores gravity and the stick)
-	is_moving = input_dir.length() >= 0.1 and along.length() > 0.15 and not gliding
+	# the speed the body really covered, smoothed: a body pressed into a wall is not walking, however hard the slide tries
+	var covered := (global_position - _curr_prev_pos).length() / maxf(delta, 0.0001)
+	_real_speed = lerpf(_real_speed, covered, 1.0 - exp(-delta / 0.1))
+	_curr_prev_pos = global_position
+	var walking := _real_speed > (0.2 if is_moving else 0.35)           # hysteresis: starts above 0.35 m/s, stops below 0.2
+	is_moving = input_dir.length() >= 0.1 and along.length() > 0.15 and walking and not gliding
 
 ## Clinging. Returns true on a tick spent clinging (the body has been moved here).
 func _cling_step(delta: float, captured: bool, input_dir: Vector2) -> bool:

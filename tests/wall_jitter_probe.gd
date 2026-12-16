@@ -12,6 +12,9 @@ const TICKS_PER := 240
 var pos: Array = []
 var ys: Array = []
 var floor_flips := 0
+var move_flips := 0
+var was_moving := false
+var speed_flip_total := 0
 var was_floor := true
 var report: Array = []
 
@@ -33,17 +36,22 @@ func _physics_process(_d: float) -> void:
 		return
 	if tick == 0:
 		pl.test_drive = true
+		if OS.get_environment("FMA") != "":
+			pl.T.max_slope_deg = float(OS.get_environment("FMA"))
 		pl.rotation.y = TAU * yaw_i / YAWS
 		pl.test_dir = Vector2(0, -1)
 		pos.clear()
 	pos.append(pl.global_position)
-	if yaw_i == 4 and tick % 6 == 0:
+	if yaw_i == int(OS.get_environment("YAW") if OS.get_environment("YAW") != "" else "4") and tick % 6 == 0:
 		var nn := Vector3.ZERO
 		for k in pl.get_slide_collision_count():
 			nn = pl.get_slide_collision(k).get_normal()
 		print("T%3d p(%.2f %.2f %.2f) floor %s n(%.2f %.2f %.2f) v(%.2f %.2f %.2f)" % [tick, pl.global_position.x, pl.global_position.y, pl.global_position.z, pl.is_on_floor(), nn.x, nn.y, nn.z, pl.velocity.x, pl.velocity.y, pl.velocity.z])
 	if pl.is_on_floor() != was_floor:
 		floor_flips += 1
+	if pl.is_moving != was_moving:
+		move_flips += 1
+	was_moving = pl.is_moving
 	was_floor = pl.is_on_floor()
 	tick += 1
 	if tick >= TICKS_PER:
@@ -86,5 +94,6 @@ func _analyse() -> void:
 		fprev = fd
 		cf = nf
 	report.append("yaw %2d  cam-accel-sum %.3f" % [yaw_i, fjit])
-	report.append("yaw %2d  moved %.3f m  y-range %.4f  reversals %d  accel-sum %.3f floor-flips %d" % [yaw_i, moved, ymax - ymin, flips, jit, floor_flips])
+	report.append("yaw %2d  moved %.3f m  y-range %.4f  reversals %d  accel-sum %.3f floor-flips %d moving-flips %d" % [yaw_i, moved, ymax - ymin, flips, jit, floor_flips, move_flips])
+	move_flips = 0
 	floor_flips = 0
