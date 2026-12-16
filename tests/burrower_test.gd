@@ -167,14 +167,16 @@ func _physics_process(delta: float) -> void:
 				break
 		ok(pp != null, "the player's perception is there")
 		if pp != null:
-			pp.last_results.clear()
-			b.global_position = player.global_position + Vector3(9, 0, 0)
-			SensoryBus.emit_preset("burrower_dig", b.global_position, 0)
 			var got := false
-			print("BURROWER debug results: ", pp.last_results)
-			for r in pp.last_results:
-				if r["name"] == "BURROW" and r["s_ground"] > 0.0:
-					got = true
+			for off in [Vector3(9, 0, 0), Vector3(-9, 0, 0), Vector3(0, 0, 9), Vector3(0, 0, -9)]:      # a stream or lake in the way cuts the ground path: try each side
+				pp.last_results.clear()
+				b.global_position = player.global_position + off
+				SensoryBus.emit_preset("burrower_dig", b.global_position, 0)
+				for r in pp.last_results:
+					if r["name"] == "BURROW" and r["s_ground"] > 0.0:
+						got = true
+				if got:
+					break
 			ok(got, "from 9 m away the player feels the tremor of its digging")
 		step = 4
 	elif step == 4:

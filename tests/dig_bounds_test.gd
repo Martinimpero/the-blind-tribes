@@ -10,12 +10,12 @@ func ok(cond: bool, what: String) -> void:
 	print("BOUNDSTEST %s: %s" % ["ok  " if cond else "FAIL", what])
 
 ## Number of samples within `shell` samples of a volume face that are empty.
-func _shell_holes(vol: TerrainVolume, shell: int) -> int:
+func _shell_holes(vol: TerrainVolume, shell: int, shell_y: int = TerrainVolume.SHELL_Y) -> int:
 	var n := 0
 	for z in range(0, vol.nz + 1):
 		for y in range(0, vol.ny + 1):
 			for x in range(0, vol.nx + 1):
-				if x < shell or y < shell or z < shell or x > vol.nx - shell or y > vol.ny - shell or z > vol.nz - shell:
+				if x < shell or y < shell_y or z < shell or x > vol.nx - shell or y > vol.ny - shell_y or z > vol.nz - shell:
 					if vol.get_d(x, y, z) < 0.0:
 						n += 1
 	return n
@@ -54,7 +54,7 @@ func _ready() -> void:
 		var v := TerrainVolume.new(Vector3i(80, 32, 80), 0.5)
 		var g := TerrainGenerator.new()
 		g.generate(v, seed)
-		print("BOUNDSTEST   generated seed %d checksum %d density %d shell holes %d" % [seed, v.checksum(), hash(v.density), _shell_holes(v, shell)])
-		ok(_shell_holes(v, shell) == 0 and hash(v.density) == expect[seed], "generated cave seed %d is unchanged by the shell and has a closed outer shell" % seed)
+		print("BOUNDSTEST   generated seed %d checksum %d density %d shell holes %d" % [seed, v.checksum(), hash(v.density), _shell_holes(v, 2, 2)])
+		ok(_shell_holes(v, 2, 2) == 0 and hash(v.density) == expect[seed], "generated cave seed %d is unchanged by the shell and has a closed outer shell" % seed)
 	print("BOUNDSTEST DONE failed=%d" % failed)
 	get_tree().quit(1 if failed > 0 else 0)

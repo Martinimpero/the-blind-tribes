@@ -61,7 +61,11 @@ const DIG_RADIUS := 0.55        # m: a hider's bite: a narrow tunnel about 1.1 m
 const HUNTER_RADIUS := 0.42
 const HUNTER_HEIGHT := 1.25
 const HUNTER_DIG_RADIUS := 0.95
-const HUNTER_BITE_SECONDS := 1.8    # per bite in earth, the hunter's own digging (a hider: DIG_SECONDS)
+const HUNTER_BITE_SECONDS := 0.4    # per bite in earth, the hunter's own digging: faster than a hider (DIG_SECONDS 0.6)
+const HUNTER_CLING_MULT := 1.6      # the hunter climbs walls and ceilings faster than a hider
+const TONGUE_PULL_SPEED := 8.5      # m/s: how fast a caught hider is reeled in
+var _reel_left: float = 0.0
+var _reel_id: int = 0
 const RAMPAGE_BITE_SECONDS := 0.25  # per bite in earth during the pursuit dig (loud)
 var _rampage_left: float = 0.0
 var _hush_left: float = 0.0       # a hider keeping still: makes far less noise (shown on the HUD; the host applies the rule)
@@ -412,6 +416,7 @@ func _physics_process(delta: float) -> void:
 	_burst_left = maxf(_burst_left - delta, 0.0)
 	_rampage_left = maxf(_rampage_left - delta, 0.0)
 	_hush_left = maxf(_hush_left - delta, 0.0)
+	_reel_left = maxf(_reel_left - delta, 0.0)
 	if _hush_left > 0.0 and (velocity.length() > 0.5 or _dig_acc > 0.0):
 		_hush_left = 0.0
 	for i in _cds.size():
@@ -456,7 +461,19 @@ func _physics_process(delta: float) -> void:
 	gliding = _glide_wanted(captured) and not is_on_floor() and _lunge_time <= 0.0 and _dash_time <= 0.0
 	var lunging := _lunge_time > 0.0
 	var hv := Vector3(velocity.x, 0.0, velocity.z)
-	if _lunge_time > 0.0:
+	if _reel_left > 0.0:
+		var puller = SensoryBus.entities.get(_reel_id)
+		if puller != null and is_instance_valid(puller):
+			var to_h: Vector3 = puller.global_position - global_position
+			to_h.y = 0.0
+			if to_h.length() > 1.1:
+				hv = to_h.normalized() * TONGUE_PULL_SPEED
+			else:
+				hv = Vector3.ZERO
+				_reel_left = 0.0
+		else:
+			_reel_left = 0.0
+	elif _lunge_time > 0.0:
 		_lunge_time -= delta
 		hv = _lunge_dir * (T.pounce_distance / T.pounce_time)
 	elif _dash_time > 0.0:
@@ -592,7 +609,7 @@ func _cling_step(delta: float, captured: bool, input_dir: Vector2) -> bool:
 	var wish := b * Vector3(input_dir.x, 0.0, input_dir.y)
 	wish -= cling_up * wish.dot(cling_up)
 	var wl := wish.length()
-	wish = wish.normalized() * _mode_speed() * CLING_SPEED * input_dir.length() if wl > 0.01 else Vector3.ZERO
+	wish = wish.normalized() * _mode_speed() * CLING_SPEED * (HUNTER_CLING_MULT if role == "hunter" else 1.0) * input_dir.length() if wl > 0.01 else Vector3.ZERO
 	# find the surface to follow: a wall ahead (inside corner), the ground underfoot, or the face
 	# beyond the edge (outside corner). Nothing in reach means the grip is lost.
 	var center := global_position + cling_up * 0.5
@@ -817,7 +834,7 @@ func throw_stone() -> void:
 ## The round's countermeasures (hider: screech R, false call V, emergency burrow B; hunter: stomp R, roar V, listen B, trail T).
 ## The host validates and applies them; the cooldown here is only for the display and to keep a key from spamming requests.
 func abilities() -> Array:
-	return SensoryBus.ROLE_ABILITIES["hunter" if role == "hunter" else "hider"]
+	return NetSession.loadout_for(entity_id, "hunter" if role == "hunter" else "hider")
 
 func cooldown_of(slot: int) -> float:
 	return ability_cd if slot == 0 else float(_cds[slot])
@@ -841,6 +858,13 @@ func ability_name() -> String:
 
 ## A countermeasure from the host lands on this player ("overload": a screech; "drop" / "stagger": a stomp).
 func apply_effect(kind: String, secs: float) -> void:
+	if kind.begins_with("reel:"):          # the hunter's tongue has you: reeled in, grip lost
+		_reel_id = int(kind.substr(5))
+		_reel_left = secs
+		_cling_on = false
+		if clinging:
+			_cling_release()
+		return
 	match kind:
 		"hit_taken", "hit_caught", "strike_hit", "strike_caught", "strike_miss":
 			hit_fx_kind = kind
@@ -1137,6 +1161,15 @@ func _cave_water_depth() -> float:
 	if cave != null and cave.has_method("water_depth_at"):
 		return cave.water_depth_at(global_position)
 	return 0.0
+
+## Under the surface: the eyes are below the water. A hider is small (eye 0.5 m standing, 0.3 crawling), so a pool deeper than that hides it
+## completely: it makes no sonar, no calls and no voice, sees nothing and forgets the map (see SensoryBus.MUTED_UNDERWATER, the renderer).
+func is_submerged() -> bool:
+	var cave := get_tree().get_first_node_in_group("cave")
+	if cave == null or not cave.has_method("water_depth_at"):
+		return false
+	var eye := T.eye_height_crawl if (crawling or downed) else T.eye_height_stand
+	return cave.water_depth_at(global_position + Vector3.UP * eye) > 0.0
 
 func is_wading() -> bool:
 	return water_depth > T.wade_depth

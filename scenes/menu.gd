@@ -118,6 +118,10 @@ func _build() -> void:
 	_button(_main_box, "How to play", func() -> void:
 		_main_box.visible = false
 		_help_box.visible = true)
+	var loadout := LoadoutPanel.new()
+	loadout.visible = false
+	_button(_main_box, "Choose your abilities (2 per role)", func() -> void: loadout.visible = not loadout.visible)
+	_main_box.add_child(loadout)
 	var audio := preload("res://scripts/audio_panel.gd").new()
 	audio.visible = false
 	_button(_main_box, "Audio settings", func() -> void:

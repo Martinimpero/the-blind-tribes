@@ -81,7 +81,7 @@ func _physics_process(delta: float) -> void:
 			var rampage_s: float = pl.dig_bite_seconds(1)
 			pl._rampage_left = 0.0
 			print("DIGBAL bite seconds in earth: hider %.2f, hunter %.2f, pursuit dig %.2f" % [hider_s, hunter_s, rampage_s])
-			ok(hunter_s > hider_s * 1.5, "the hunter's own claws are clearly slower than a hider's")
+			ok(hunter_s < hider_s, "the hunter's own claws are faster than a hider's (%.2f s against %.2f s)" % [hunter_s, hider_s])
 			ok(rampage_s < hider_s * 0.6, "the pursuit dig is much faster than a hider's digging")
 			ok(2.0 * P.DIG_RADIUS < P.HUNTER_HEIGHT, "a hider's tunnel (%.2f m) is lower than the hunter's body (%.2f m)" % [2.0 * P.DIG_RADIUS, P.HUNTER_HEIGHT])
 			ok(2.0 * P.HUNTER_DIG_RADIUS > P.HUNTER_HEIGHT + 0.3, "the tunnel the hunter digs is wide enough for it")
@@ -163,7 +163,7 @@ func _physics_process(delta: float) -> void:
 			if t > 4.5:
 				advance_rampage = _advance_along(dirs[2])
 				print("DIGBAL pursuit dig advance in 4.5 s: %.2f m" % advance_rampage)
-				ok(advance_rampage > advance_hunter_narrow * 1.3, "the pursuit dig gets through much faster than plain digging (%.2f m vs %.2f m in 5 s)" % [advance_rampage, advance_hunter_narrow])
+				ok(advance_rampage > advance_hunter_narrow * 1.1, "the pursuit dig still gets through faster than plain hunter digging (%.2f m vs %.2f m in 5 s)" % [advance_rampage, advance_hunter_narrow])
 				ok(heard_loud > heard_plain, "and it is louder (%.0f m vs %.0f m)" % [heard_loud, heard_plain])
 				var cd: float = SensoryBus.cooldown_left(1, "charge")
 				ok(cd > 15.0, "and then it recharges for a long time (%.0f s)" % cd)

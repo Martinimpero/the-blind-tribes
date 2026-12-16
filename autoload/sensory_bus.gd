@@ -25,10 +25,11 @@ const STOMP_RANGE := 14.0
 const STAGGER_S := 1.2                # hiders hit by the stomp move at a fraction of their speed and make a noise
 
 ## The other countermeasures (PROVISIONAL): action -> {role, cooldown, label}. Slot order = key order (R, V, B, T).
-const ROLE_ABILITIES := {"hider": ["screech", "decoy", "burst", "hush"], "hunter": ["stomp", "roar", "listen", "trail", "charge"]}
-const ABILITY_KEYS := {"hider": ["2", "3", "4", "5"], "hunter": ["3", "4", "5", "6", "7"]}   # the numbered bar: 1 is the quiet sonar, the hunter's 2 is the strike
-const COOLDOWNS := {"screech": 25.0, "stomp": 14.0, "decoy": 10.0, "burst": 30.0, "roar": 18.0, "listen": 10.0, "trail": 20.0, "charge": 22.0, "hush": 20.0}
-const ABILITY_LABELS := {"screech": "SCREECH", "stomp": "STOMP", "decoy": "FALSE CALL", "burst": "BURROW", "roar": "ROAR", "listen": "LISTEN", "trail": "TRAIL", "charge": "PURSUIT DIG", "hush": "HUSH"}
+const ROLE_ABILITIES := {"hider": ["screech", "decoy", "burst", "hush"], "hunter": ["stomp", "roar", "listen", "trail", "charge", "tongue"]}      # the pool each role picks its two from (the loadout)
+const LOADOUT_SIZE := 2
+const ABILITY_KEYS := {"hider": ["2", "3"], "hunter": ["3", "4"]}   # the numbered bar: 1 is the quiet sonar, the hunter's 2 is the strike
+const COOLDOWNS := {"screech": 25.0, "stomp": 14.0, "decoy": 10.0, "burst": 30.0, "roar": 18.0, "listen": 10.0, "trail": 20.0, "charge": 22.0, "hush": 20.0, "tongue": 13.0}
+const ABILITY_LABELS := {"screech": "SCREECH", "stomp": "STOMP", "decoy": "FALSE CALL", "burst": "BURROW", "roar": "ROAR", "listen": "LISTEN", "trail": "TRAIL", "charge": "PURSUIT DIG", "hush": "HUSH", "tongue": "TONGUE"}
 ## Pursuit dig (PROVISIONAL): the hunter's way through a hider's narrow tunnel. For RAMPAGE_S its claws break through several
 ## times faster than a hider digs and the tunnel it opens is wide enough for its body; it stays rooted while it digs, plants with
 ## a tell when it starts, and every bite is much louder. 22 s before the next.
@@ -72,9 +73,75 @@ var _hist := {}                       # host: entity id -> [{t, pos}] over the l
 var _busy_at := {}                    # host: entity id -> clock of its last dig/burrow sound
 var _hist_t := 0.0
 
+## False call (the decoy): a little scuttling thing the hider flings ahead of itself. For DECOY_LIFE_S it runs along the floor making
+## footsteps and chitters, turning at walls, so the hunter has a moving sound to chase instead of a single point. Host only; it is
+## nothing but sound (no body, nothing to catch), and it ends if the hunter gets close enough to see it is empty.
+const DECOY_LIFE_S := 9.0
+const DECOY_SPEED := 2.3
+var _walkers: Array = []              # host: {pos, dir, owner, t_end, step_in, chit_in}
+
+func _spawn_walker(owner_id: int, at: Vector3, dir: Vector3) -> void:
+	_walkers.append({"pos": at, "dir": dir, "owner": owner_id, "t_end": now() + DECOY_LIFE_S, "step_in": 0.1, "chit_in": 0.3})
+	while _walkers.size() > 6:
+		_walkers.pop_front()
+
+## How far a walker can go along `dir` before something solid (up to 4 m).
+func _walker_free(pos: Vector3, dir: Vector3, ent_space: Node3D) -> float:
+	var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.4, pos + Vector3.UP * 0.4 + dir * 4.0)
+	var hit := ent_space.get_world_3d().direct_space_state.intersect_ray(q)
+	return 4.0 if hit.is_empty() else (hit["position"] as Vector3).distance_to(pos + Vector3.UP * 0.4)
+
+func _tick_walkers(delta: float) -> void:
+	for i in range(_walkers.size() - 1, -1, -1):
+		var w: Dictionary = _walkers[i]
+		var owner_node = entities.get(int(w["owner"]))
+		if now() >= float(w["t_end"]) or owner_node == null or not is_instance_valid(owner_node):
+			_walkers.remove_at(i)
+			continue
+		var pos: Vector3 = w["pos"]
+		var dir: Vector3 = w["dir"]
+		if _walker_free(pos, dir, owner_node) < 0.9:
+			# a wall: head for the most open way round it (the longest clear run), a little at random so it does not look scripted
+			var best_d := dir
+			var best_f := -1.0
+			var off := randf() * 0.4
+			for k in 10:
+				var nd := dir.rotated(Vector3.UP, off + TAU * float(k) / 10.0)
+				var f := _walker_free(pos, nd, owner_node)
+				if f > best_f:
+					best_f = f
+					best_d = nd
+			if best_f < 0.9:
+				_walkers.remove_at(i)                                 # boxed in completely
+				continue
+			dir = best_d
+		pos += dir * DECOY_SPEED * delta
+		var down := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.8, pos + Vector3.DOWN * 1.2)
+		var gh: Dictionary = owner_node.get_world_3d().direct_space_state.intersect_ray(down)
+		if not gh.is_empty():
+			pos.y = (gh["position"] as Vector3).y
+		w["pos"] = pos
+		w["dir"] = dir
+		w["step_in"] = float(w["step_in"]) - delta
+		w["chit_in"] = float(w["chit_in"]) - delta
+		if float(w["step_in"]) <= 0.0:
+			w["step_in"] = 0.42
+			emit_preset("player_walk", pos, int(w["owner"]))
+		if float(w["chit_in"]) <= 0.0:
+			w["chit_in"] = randf_range(1.2, 2.2)
+			_fake_chatter(int(w["owner"]), pos)
+		# the hunter right on top of it finds nothing: it stops
+		for eid in entities:
+			var h = entities[eid]
+			if is_instance_valid(h) and _is_hunter(h) and h.global_position.distance_to(pos) < 1.3:
+				_walkers.remove_at(i)
+				break
+
 func _physics_process(delta: float) -> void:
 	if not multiplayer.is_server():
 		return
+	if not _walkers.is_empty():
+		_tick_walkers(delta)
 	_hist_t += delta
 	if _hist_t < 0.1:
 		return
@@ -116,6 +183,7 @@ func reset() -> void:
 	_ready_at.clear()
 	_trail.clear()
 	_hush.clear()
+	_walkers.clear()
 	uses.clear()
 	_predicted.clear()
 
@@ -252,9 +320,19 @@ func _rpc_action(entity_id: int, action: String) -> void:
 			return         # nobody uses somebody else's ability
 		_host_action(entity_id, action)
 
+## Under water nothing the player does carries: the water swallows every sonar, call, roar and strike noise.
+const MUTED_UNDERWATER := ["click", "call", "tribe_here", "tribe_danger", "pounce", "melee", "decoy", "burst", "roar", "screech", "stomp", "dodge", "land", "tongue"]
+
+func _muted_by_water(ent: Node3D, action: String) -> bool:
+	return action in MUTED_UNDERWATER and ent.has_method("is_submerged") and ent.is_submerged()
+
 func _host_action(entity_id: int, action: String) -> void:
 	var ent: Node3D = entities.get(entity_id)
 	if ent == null or not is_instance_valid(ent):
+		return
+	if _muted_by_water(ent, action):
+		return
+	if not _in_loadout(entity_id, ent, action):
 		return
 	var T := Tuning.get_default() as Tuning
 	var t := now()
@@ -288,6 +366,12 @@ func _host_action(entity_id: int, action: String) -> void:
 		"land":
 			_ready_at[key] = t + 0.4
 			emit_preset("hunter_land" if _is_hunter(ent) else "player_land", ent.global_position, entity_id)
+		"tongue":
+			if not _is_hunter(ent) or ent.get("dead") == true:
+				return
+			_ready_at[key] = t + float(COOLDOWNS["tongue"])
+			_count_use(entity_id, action)
+			_tongue(ent, entity_id)
 		"decoy":
 			if _is_hunter(ent) or ent.get("dead") == true:
 				return
@@ -296,6 +380,17 @@ func _host_action(entity_id: int, action: String) -> void:
 			var decoy_at := _decoy_origin(ent)
 			emit_preset("decoy_call", decoy_at, entity_id)
 			_fake_chatter(entity_id, decoy_at)
+			var heading := -ent.global_transform.basis.z
+			heading.y = 0.0
+			heading = heading.normalized() if heading.length() > 0.05 else Vector3.FORWARD
+			var start_at := decoy_at                                  # never inside a wall: back off from the first thing in the way
+			var wq := PhysicsRayQueryParameters3D.create(ent.global_position + Vector3.UP * 0.4, decoy_at + Vector3.UP * 0.4)
+			wq.exclude = [ent.get_rid()] if ent is CollisionObject3D else []
+			var wh := ent.get_world_3d().direct_space_state.intersect_ray(wq)
+			if not wh.is_empty():
+				start_at = (wh["position"] as Vector3) - heading * 0.7
+				start_at.y = ent.global_position.y
+			_spawn_walker(entity_id, start_at, heading)
 		"burst":
 			if _is_hunter(ent) or ent.get("dead") == true:
 				return
@@ -394,6 +489,52 @@ func _fake_chatter(source_id: int, at: Vector3) -> void:
 	get_tree().create_timer(0.35).timeout.connect(func() -> void:
 		if multiplayer.multiplayer_peer != null and multiplayer.is_server():
 			emit_preset("hider_chitter", at, source_id, 1.0, VoiceDsp.fake_codes(8, rng)))
+
+## Loadout: a player may only use the abilities it brought (two per role). Machines without a recorded loadout (tests, the AI hunter)
+## are not restricted.
+func _in_loadout(eid: int, ent: Node3D, action: String) -> bool:
+	var is_pool := false
+	for role in ROLE_ABILITIES:
+		if action in ROLE_ABILITIES[role]:
+			is_pool = true
+	if not is_pool or not NetSession.loadouts.has(eid):
+		return true
+	return action in NetSession.loadout_for(eid, "hunter" if _is_hunter(ent) else "hider")
+
+## The hunter's tongue (PROVISIONAL): flicked along its view, it sticks to the first hider within TONGUE_RANGE almost straight ahead
+## with nothing solid between, and reels it in for TONGUE_REEL_S (the hider cannot walk away, and drops off any wall). It does no damage:
+## the hunter still has to land the strike. A miss is only a sound.
+const TONGUE_RANGE := 10.0
+const TONGUE_CONE := 0.93
+const TONGUE_REEL_S := 1.1
+
+func _tongue(ent: Node3D, hunter_id: int) -> void:
+	emit_preset("melee", ent.global_position, hunter_id)
+	var fwd := -ent.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.05 else Vector3.FORWARD
+	var from := ent.global_position + Vector3.UP * 0.5
+	var best: Node3D = null
+	var best_d := TONGUE_RANGE + 1.0
+	for eid in entities.keys():
+		var p: Node3D = entities[eid]
+		if not is_instance_valid(p) or not p.is_in_group("players") or _is_hunter(p) or p.get("dead") == true:
+			continue
+		var to := (p.global_position + Vector3.UP * 0.4) - from
+		var d := to.length()
+		if d > TONGUE_RANGE or d < 0.5 or fwd.dot(Vector3(to.x, 0.0, to.z).normalized()) < TONGUE_CONE or d >= best_d:
+			continue
+		var q := PhysicsRayQueryParameters3D.create(from, from + to)
+		q.exclude = [ent.get_rid()] if ent is CollisionObject3D else []
+		var hit := ent.get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty() and hit["collider"] != p:
+			continue
+		best = p
+		best_d = d
+	if best != null:
+		apply_effect_to(best, "reel:%d" % hunter_id, TONGUE_REEL_S)
+		emit_preset("tribe_danger", best.global_position, int(best.get("entity_id")))       # caught: an involuntary cry
+		Telemetry.outcome("tongue_hit")
 
 func _count_use(eid: int, action: String = "") -> void:
 	uses[eid] = int(uses.get(eid, 0)) + 1
@@ -551,7 +692,7 @@ var _predicted: Array = []   # [{click: bool, t: float}]
 
 func _predict_pulse(id: int, click: bool) -> void:
 	var ent: Node3D = entities.get(id)
-	if ent == null or not is_instance_valid(ent) or ent.get("is_local") != true:
+	if ent == null or not is_instance_valid(ent) or ent.get("is_local") != true or _muted_by_water(ent, "click"):
 		return
 	var T := Tuning.get_default() as Tuning
 	var t := now()

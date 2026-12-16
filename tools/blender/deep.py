@@ -22,7 +22,7 @@ tunnels = [(0, 1, 0.8, True), (1, 3, 1.8, True), (2, 3, 1.8, True), (3, 4, 1.8, 
            (1, 2, 1.0, True), (4, 5, 1.0, True)]
 niches = [(15.8, 13.0, 12.5, 13.0), (15.8, 47.0, 12.5, 47.0), (52.2, 13.0, 55.5, 13.0), (52.2, 47.0, 55.5, 47.0),
           (34.0, 24.2, 34.0, 20.8), (34.0, 35.8, 34.0, 39.2), (62.0, 17.8, 62.0, 14.5), (62.0, 42.2, 62.0, 45.5)]
-pools = [(29.5, 6.0, 1.6), (29.5, 54.0, 1.6)]
+pools = [(29.5, 6.0, 2.8), (29.5, 54.0, 2.8), (62.0, 22.0, 3.0), (62.0, 38.0, 3.0)]      # lakes deeper than a hider's eyes in the middle
 
 wall = {1: "soft_rock", 2: "soft_rock", 4: "soft_rock", 5: "soft_rock", 3: "hard_rock", 6: "hard_rock", 7: "hard_rock"}
 for i, (nm, x, z, r, kind) in enumerate(rooms):
@@ -38,7 +38,7 @@ for i, (nm, x, z, r, kind) in enumerate(rooms):
         if i != 3:
             paint(ob, "hard_rock", lambda px, pz, py: py >= 11.5)
 for name, (cx, cz) in (("air_pool_n", (29.5, 6.0)), ("air_pool_s", (29.5, 54.0))):
-    cyl(name, cx, cz, 2.4, FLOOR, 3.6, "Air", "sediment", jitter=0.15, subdiv=1, seed=70)
+    cyl(name, cx, cz, 3.4, FLOOR, 3.8, "Air", "sediment", jitter=0.15, subdiv=1, seed=70)
 
 for ai, bi, r, _ in tunnels:
     ra, rb = rooms[ai], rooms[bi]
@@ -61,7 +61,7 @@ for k, (ri, ang, h, pr) in enumerate(perches):
     a = math.radians(ang)
     px, pz = x + math.cos(a) * (r + 0.5), z + math.sin(a) * (r + 0.5)
     sphere("air_perch_%d" % k, px, FLOOR + h, pz, pr, pr * 0.85, pr, "Air", "soft_rock", jitter=0.12, seed=80 + k)
-    cyl("ledge_%d" % k, x + math.cos(a) * (r - 0.7), z + math.sin(a) * (r - 0.7), 1.1, FLOOR + h - 0.9, FLOOR + h - 0.5, "Solid", "hard_rock", segs=10, jitter=0.02, subdiv=1, seed=90 + k)
+    cyl("ledge_%d" % k, x + math.cos(a) * (r - 0.7), z + math.sin(a) * (r - 0.7), 1.1, FLOOR + h - 0.9, FLOOR + h - 0.5, "Solid", "masonry", segs=10, jitter=0.02, subdiv=1, seed=90 + k)
     pts[k] = (px, pz, FLOOR + h)
 # skyways: high tunnels joining perches of neighbouring shafts (a glide or a long walk along the roof of the world)
 for a_, b_ in ((2, 3), (8, 9)):

@@ -202,6 +202,8 @@ func _may_talk() -> bool:
 	var me := _local()
 	if me == null or not is_instance_valid(me) or me.get("dead") == true:
 		return false
+	if me.has_method("is_submerged") and me.is_submerged():
+		return false          # the water swallows a voice
 	return not (me.is_hunter() and me.get("held") == true)
 
 ## Why voice is not working right now ("" = it works).
@@ -219,6 +221,8 @@ func why_not() -> String:
 		return "You were caught: the live round is closed to you."
 	if me.is_hunter() and me.get("held") == true:
 		return "The hunter cannot speak until the hunt starts."
+	if me.has_method("is_submerged") and me.is_submerged():
+		return "Under water"      # never shown as text: the mic is just cut (the hush is the feedback)
 	return ""
 
 var _gate := VoiceDsp.NoiseGate.new()
@@ -387,7 +391,8 @@ func _play_voice(slot: int, seq: int, voice: PackedByteArray, hushed: bool) -> v
 		g.mix_rate = VoiceDsp.RATE
 		g.buffer_length = 0.6
 		p.stream = g
-		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED    # the volume is set below from the cave itself (distance, rock in the way)
+		p.panning_strength = 1.8                                         # a clear left/right, so you can point at who is talking
 		add_child(p)
 		p.play()
 		rx = {"player": p, "pb": p.get_stream_playback(), "queue": [], "started": false, "idle": 0.0, "seq": -1, "hushed": hushed}
@@ -422,7 +427,10 @@ func _update_receivers(delta: float) -> void:
 		var src = SensoryBus.entities.get(slot)
 		rx["idle"] = float(rx["idle"]) + delta
 		if src != null and is_instance_valid(src):
-			p.global_position = (src as Node3D).global_position + Vector3(0, 1.0, 0)
+			if bool(rx.get("round", false)) and me != null and is_instance_valid(me):
+				p.global_position = me.get_ear_position() + (rx["dir"] as Vector3) * float(rx["dist"])    # round a corner: from the opening
+			else:
+				p.global_position = (src as Node3D).global_position + Vector3(0, 1.0, 0)
 		if recompute and src != null and is_instance_valid(src) and me != null and is_instance_valid(me):
 			var ev = SE.new()
 			ev.origin = p.global_position
@@ -430,8 +438,16 @@ func _update_receivers(delta: float) -> void:
 			var res: Dictionary = Propagation.evaluate(ev, me.get_ear_position(), me.listen_ground_position(), T.k_air_player, 0.0)
 			var s: float = res["s_air"]
 			var dead: bool = me.get("dead") == true
-			p.volume_db = -80.0 if (s <= 0.0 or dead) else linear_to_db(clampf(sqrt(s), 0.05, 1.0)) + AudioPrefs.db_for("voicechat")
-			p.bus = "Occluded" if (res["occluded"] and AudioServer.get_bus_index("Occluded") >= 0) else "Master"
+			# a real falloff: about -12 dB at half the range, -28 dB at 80 % of it, near silence at the edge; rock in the way costs extra
+			# (the path round it is longer, the "Occluded" bus muffles it and 8 dB are taken off)
+			var occ: bool = res["occluded"]
+			p.volume_db = -80.0 if (s <= 0.0 or dead) else linear_to_db(clampf(s, 0.02, 1.0)) * 2.0 - (8.0 if occ else 0.0) + AudioPrefs.db_for("voicechat")
+			p.bus = "Occluded" if (occ and AudioServer.get_bus_index("Occluded") >= 0) else "Master"
+			# heard from where the sound arrives: straight from the speaker, or from the opening it comes round when rock is between
+			var dir: Vector3 = res["dir_air"]
+			rx["round"] = occ and dir.length() > 0.01
+			rx["dir"] = dir.normalized()
+			rx["dist"] = clampf(me.get_ear_position().distance_to((src as Node3D).global_position), 1.0, 8.0)
 		var q: Array = rx["queue"]
 		if not bool(rx["started"]) and q.size() >= 2:
 			rx["started"] = true

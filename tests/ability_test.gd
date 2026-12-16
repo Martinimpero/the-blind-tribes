@@ -154,6 +154,14 @@ func _physics_process(delta: float) -> void:
 			ok(dd >= 1.4 and dd <= SensoryBus.DECOY_RANGE + 0.1, "it lands ahead of the hider, within range (%.1f m)" % dd)
 			SensoryBus.request_action(2, "decoy")
 			ok(decoys == 1, "and has a cooldown")
+			ok(SensoryBus._walkers.size() == 1, "the false call spawns a scuttling decoy")
+			var wp0: Vector3 = SensoryBus._walkers[0]["pos"]
+			var steps0 := v_noise
+			SensoryBus._tick_walkers(0.5)
+			SensoryBus._tick_walkers(0.5)
+			var wp1: Vector3 = SensoryBus._walkers[0]["pos"] if SensoryBus._walkers.size() > 0 else wp0
+			ok(wp1.distance_to(wp0) > 0.8, "the decoy moves along the floor (%.1f m in 1 s)" % wp1.distance_to(wp0))
+			ok(v_noise > steps0, "and makes footsteps as it goes")
 			_next(12)
 		12:
 			# emergency burrow

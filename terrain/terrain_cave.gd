@@ -26,6 +26,7 @@ const STAND_Y := 5                  # sample index just above the floor plane (F
 
 var world_seed: int = 1
 var demo := false                    # the dev demo level: one example of every cave style side by side, joined by corridors
+var extra_water: Array = []          # more water of the same kind as `pools` (same fields): the lobes that make a lake irregular and the segments of streams
 var pools: Array = []                # water: [{pos (world, y 0), r (waterline basin radius), depth, surface (world y)}]
 var ruins: Array = []                # old walls: [{pos (world x, z; y 0), angle}] masonry that cannot be dug, with a creak now and then
 var demo_regions: Array = []         # [{name, start: Vector3 (world), centre: Vector3}] for the demo
@@ -59,6 +60,7 @@ func _build_pools() -> void:
 			_carve_basin(gc, float(p["r"]), T.pool_depth)
 			pools.append({"pos": gc, "r": float(p["r"]), "depth": T.pool_depth, "surface": T.pool_surface})
 		if not pools.is_empty():
+			_shape_water()
 			_build_pool_surfaces()
 		return
 	var want: int = 4 if demo else int(TerrainGenerator.theme_of(world_seed)["pools"])
@@ -85,14 +87,15 @@ func _build_pools() -> void:
 		var tmp = cand[i]
 		cand[i] = cand[j]
 		cand[j] = tmp
-	var g_r := 3.0
+	var g_r := 5.2                       # big grottos: the lakes are wide enough for a hider to vanish into
 	var size := volume.size_m()
 	for room_i in cand:
 		if pools.size() >= want:
 			break
 		var rm: Dictionary = rooms[room_i]
 		var c: Vector3 = rm["pos"]
-		for attempt in 16:
+		for attempt in 36:
+			g_r = [5.2, 4.4, 3.6][mini(attempt / 12, 2)]          # a big grotto if there is room, smaller ones where the cave is tight
 			var ang := rng.randf() * TAU
 			var dirv := Vector3(cos(ang), 0.0, sin(ang))
 			var gc: Vector3 = c + dirv * (float(rm["r"]) + g_r + 1.5)
@@ -118,11 +121,97 @@ func _build_pools() -> void:
 			if not clear:
 				continue
 			_carve_grotto(c, gc, g_r)
-			var rc := g_r * 0.55
+			var rc := g_r * 0.82
 			_carve_basin(gc, rc, T.pool_depth)
 			pools.append({"pos": Vector3(gc.x, 0.0, gc.z), "r": rc, "depth": T.pool_depth, "surface": T.pool_surface})
 			break
+	_shape_water()
 	_build_pool_surfaces()
+
+## Every body of water: the lakes (`pools`) and everything that makes them irregular (`extra_water`).
+func all_water() -> Array:
+	return pools + extra_water
+
+const WATER_MAX := 60                 # the shader holds 64
+
+## Natural shapes: a lake is never a plain circle. Round the main basin of each lake, lobes of different sizes are dug along a random
+## long axis (so lakes are long, bent and uneven), and streams meander from a lake to its nearest neighbour (a river with ponds on it).
+## A lobe that would cut into rock is dropped, and a stream that runs into a wall simply ends there. Seed only: identical on both peers.
+func _shape_water() -> void:
+	extra_water.clear()
+	if pools.is_empty():
+		return
+	var T := Tuning.get_default() as Tuning
+	var rng := RandomNumberGenerator.new()
+	rng.seed = world_seed * 104729 + 7
+	for base in pools.duplicate():
+		# the lake becomes a bent, uneven body: a chain of overlapping lobes along an arc through the main basin, with a few bays
+		var c: Vector3 = base["pos"]
+		var r: float = float(base["r"])
+		var axis := rng.randf() * TAU
+		var bend := rng.randf_range(-0.5, 0.5)
+		var n_side := rng.randi_range(3, 4)
+		for side in [-1.0, 1.0]:
+			var p := c
+			var ang := axis if side > 0.0 else axis + PI
+			for k in n_side:
+				ang += bend * 0.5 * side + rng.randf_range(-0.35, 0.35)
+				p += Vector3(cos(ang), 0.0, sin(ang)) * r * rng.randf_range(0.55, 0.8)
+				var lr := r * rng.randf_range(0.5, 0.95) * (1.0 - 0.1 * float(k))
+				if not _add_lobe(p, lr, float(base["depth"]) * rng.randf_range(0.75, 1.0)):
+					break
+				if rng.randf() < 0.5:                                           # a small bay off the side
+					var ba := ang + (PI * 0.5) * (1.0 if rng.randf() < 0.5 else -1.0)
+					_add_lobe(p + Vector3(cos(ba), 0.0, sin(ba)) * lr * 0.9, lr * rng.randf_range(0.35, 0.55), float(base["depth"]) * 0.7)
+	# rivers: from a lake, the longest open run across its hall, winding, shallower than the lakes; it ends at the wall or a doorway
+	var rivers := 0
+	for base in pools:
+		if rivers >= 4:
+			break
+		var c: Vector3 = base["pos"]
+		var best_dir := Vector3.ZERO
+		var best_len := 0
+		for k in 16:
+			var d := Vector3(cos(TAU * float(k) / 16.0), 0.0, sin(TAU * float(k) / 16.0))
+			var len := 0
+			for st in range(int(float(base["r"]) * 1.4), 26):
+				var q := c + d * float(st)
+				if volume.sample(Vector3(q.x, 2.6, q.z)) < 0.0 and volume.sample(Vector3(q.x + d.z * 1.3, 2.6, q.z - d.x * 1.3)) < 0.0 and volume.sample(Vector3(q.x - d.z * 1.3, 2.6, q.z + d.x * 1.3)) < 0.0:
+					len += 1
+				else:
+					break
+			if len > best_len:
+				best_len = len
+				best_dir = d
+		if best_len < 6:
+			continue
+		rivers += 1
+		var side_v := Vector3(-best_dir.z, 0.0, best_dir.x)
+		var phase := rng.randf() * TAU
+		var wob := rng.randf_range(0.8, 1.6)
+		var rr := rng.randf_range(1.0, 1.3)
+		var start := int(float(base["r"]) * 1.2)
+		for st in range(start, start + best_len):
+			var f := float(st - start) / float(maxi(best_len, 1))
+			var p := c + best_dir * float(st) + side_v * sin(f * TAU * 1.2 + phase) * wob
+			if not _add_lobe(p, rr * (1.0 + 0.25 * sin(float(st) * 0.9)), T.pool_depth * 0.5):
+				break
+
+## Dig one more basin of water if there is room: its centre and ring must be open floor (never cut into a wall).
+func _add_lobe(p: Vector3, r: float, depth: float) -> bool:
+	if extra_water.size() >= WATER_MAX:
+		return false
+	var open := 0
+	for k in 8:
+		var a := TAU * float(k) / 8.0
+		if volume.sample(Vector3(p.x + cos(a) * r * 0.85, 2.6, p.z + sin(a) * r * 0.85)) < 0.0:
+			open += 1
+	if open < 6 or volume.sample(Vector3(p.x, 2.6, p.z)) >= 0.0:
+		return false
+	var T := Tuning.get_default() as Tuning
+	_carve_basin(p, r, depth)
+	extra_water.append({"pos": Vector3(p.x, 0.0, p.z), "r": r, "depth": depth, "surface": T.pool_surface})
+	return true
 
 ## Ruins: a stretch of a room's wall is old masonry (the fifth material: magenta on the map, cannot be dug, a failed strike
 ## when you try). Only the material of cells that are already rock changes, so the cave's shape, its paths and its digging
@@ -243,7 +332,7 @@ func _carve_basin(gc: Vector3, rc: float, depth: float) -> void:
 				volume.density[i] = minf(volume.density[i], ys - py)
 
 func _build_pool_surfaces() -> void:
-	for p in pools:
+	for p in all_water():
 		var mi := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
 		cyl.top_radius = p["r"] + 0.3
@@ -266,14 +355,14 @@ func waterline_radius(pl: Dictionary) -> float:
 
 ## True when the point is over a pool (creatures walk at y = 0, so this goes by the floor plan only).
 func in_pool(p: Vector3) -> bool:
-	for pl in pools:
+	for pl in all_water():
 		if Vector2(p.x - pl["pos"].x, p.z - pl["pos"].z).length() < waterline_radius(pl):
 			return true
 	return false
 
 ## Depth of the water over a point's feet (0 on dry ground).
 func water_depth_at(p: Vector3) -> float:
-	for pl in pools:
+	for pl in all_water():
 		if Vector2(p.x - pl["pos"].x, p.z - pl["pos"].z).length() < float(pl["r"]) + 0.3 and p.y < float(pl["surface"]):
 			return float(pl["surface"]) - p.y
 	return 0.0
@@ -281,7 +370,7 @@ func water_depth_at(p: Vector3) -> float:
 ## Volume-space cylinders where digging is refused (the pools and a margin around them).
 func pool_zones() -> Array:
 	var out: Array = []
-	for p in pools:
+	for p in all_water():
 		out.append({"c": Vector3(p["pos"].x, 0.0, p["pos"].z), "r": float(p["r"]) + 1.2})
 	return out
 
@@ -381,7 +470,7 @@ func _ready() -> void:
 		terrain.work_sum[k] = 0.0       # the initial full build does not count as dig work
 	nav = TerrainNav.new()
 	add_child(nav)
-	for pl in pools:
+	for pl in all_water():
 		nav.water.append({"c": Vector2(pl["pos"].x, pl["pos"].z), "r": waterline_radius(pl), "y": 2.0 + float(pl["surface"])})
 	nav.setup(terrain)
 	acoustics = TerrainAcoustics.new()
@@ -560,7 +649,39 @@ func _exit_tree() -> void:
 
 # ---- markers derived from the generated layout ----------------------------------------------
 
+## Spots where creatures stand or patrol are never in a lake (a hider hides in the water by choice, not by the map's say-so).
+const NOT_IN_WATER := ["feeding_spot", "flee_node", "predator_waypoint", "ambient_drip", "test_exit"]
+
+func _in_lake(p: Vector3, margin: float = 1.3) -> bool:
+	for pl in all_water():
+		if Vector2(p.x - pl["pos"].x, p.z - pl["pos"].z).length() < waterline_radius(pl) + margin:
+			return true
+	return false
+
+## A spot that fell in a lake is moved to the nearest dry, open ground on the lake's shore (a different bearing for each, so spots do not stack).
+func _shore_spot(p: Vector3, group: String, salt: int) -> Variant:
+	for pl in all_water():
+		var c := Vector3(pl["pos"].x, 0.0, pl["pos"].z)
+		var wl := waterline_radius(pl)
+		if Vector2(p.x - c.x, p.z - c.z).length() >= wl + 1.3:
+			continue
+		var base: float = float(salt % 16) / 16.0 * TAU
+		for ring in [1.1, 2.0, 3.0]:
+			for k in 16:
+				var ang := base + TAU * k / 16.0
+				var q: Vector3 = c + Vector3(cos(ang), 0.0, sin(ang)) * (wl + ring)
+				var cell := world_to_cell(q)
+				if (is_open_big(cell.x, cell.y) if group == "predator_waypoint" else is_open(cell.x, cell.y)) and not _in_lake(q, 0.9):
+					return q
+		return null
+	return p
+
 func _mark(group: String, node_name: String, p: Vector3) -> void:
+	if group in NOT_IN_WATER and _in_lake(p):
+		var moved = _shore_spot(p, group, node_name.hash())
+		if moved == null:
+			return
+		p = moved
 	var mk := Marker3D.new()
 	mk.name = node_name
 	mk.position = Vector3(p.x, 0.0, p.z)

@@ -82,3 +82,17 @@ nav weights are the generated-cave ones. Checked by `tests/authored_maps_test` (
 
 Not yet verified by people: that The Deep's vertical routes are fun (perch reach, skyways, ledge spiral) and that the hunter's
 reach into them is fair; the AI hunter only walks the floor of every map.
+
+## Lakes (added)
+
+Each map's `pools = [(x, z, r), ...]` (metres) are carved at load as smooth basins about 1.3 m deep at the middle and filled with water
+(max 8 per map). Cathedral 7, Deep 4, Warren 6, Flooded 8. Creature spots (feeding, flee, predator waypoints) that land in a lake are
+moved to its shore (`TerrainCave._shore_spot`). Structures (columns, arches, ledges, stairs, galleries) are painted `masonry`.
+
+## Update: shapes and the cube
+
+Lakes are no longer circles. `TerrainCave._shape_water` turns each authored/generated lake into a bent chain of overlapping lobes (`extra_water`,
+same fields as `pools`; `all_water()` gives both) and winds up to four shallow rivers out of lakes across their hall. Everything that asks about
+water (depth, wading, nav, the shader's `pool_a[64]`) goes through `all_water()`. Digging stops 3 m from the sides of the volume and 1 m from
+the top and bottom (`TerrainVolume.SHELL`, `SHELL_Y`). The Cathedral source (`tools/blender/cathedral.py`) now builds square rooms and
+square corridors (`corridor()`), columns, beams and ribs.

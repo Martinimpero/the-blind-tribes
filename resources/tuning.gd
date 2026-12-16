@@ -188,8 +188,8 @@ static func get_default() -> Resource:
 @export var burrower_hit_pause: float = 8.0
 @export var burrower_min_start_dist: float = 16.0   # spawns at least this far from the start chamber
 @export_group("Water (M9.3, PROVISIONAL)")
-@export var pool_count: int = 2                  # grotto pools per cave (side chambers off ordinary rooms)
-@export var pool_depth: float = 1.0              # m below the floor at the centre of a pool's basin
+@export var pool_count: int = 3                  # grotto pools per cave (side chambers off ordinary rooms)
+@export var pool_depth: float = 1.3              # m below the floor at the centre of a pool's basin (a hider, 0.7 m tall with eyes at 0.5, is completely hidden in the middle)
 @export var pool_surface: float = -0.15          # world y of the water surface (the floor is 0)
 @export var wade_depth: float = 0.05             # m of water over the feet before it counts
 @export var swim_depth: float = 0.55             # m: deeper than this is deep water (no sprint, no jump)

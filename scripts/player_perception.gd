@@ -203,7 +203,7 @@ func _on_event(ev) -> void:
 		return      # chitter is what the hunter perceives of hiders talking; hiders hear each other directly (voice_chat.gd)
 	if player.overload_left > 0.0:
 		return      # overwhelmed by a screech: nothing else gets through
-	if ev.is_pulse() and player.entity_id in ev.reveal_receivers and renderer != null and not (player.dead and NetSession.is_round()):
+	if ev.is_pulse() and player.entity_id in ev.reveal_receivers and renderer != null and not (player.dead and NetSession.is_round()) and not (player.has_method("is_submerged") and player.is_submerged()):
 		renderer.add_pulse(ev)
 	if ev.is_pulse():
 		_note_pulse(ev)

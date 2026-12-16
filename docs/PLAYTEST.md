@@ -110,3 +110,30 @@ so quietly you are not heard, keeps you unseen. Worth checking: does it make hid
 The textured terrain (each rock material shows its own texture where the sonar reaches) is now on by default, and the thin grid and
 height-contour lines ("wireframe": distance rings on the walls, the remembered-area grid) are gone in that look. Outlines of shapes
 stay. Audio settings (F4) can switch the texture off again (outline-only look).
+
+## Water, lakes and looks (new)
+
+* **Lakes.** Every map has more water and bigger lakes: Cathedral 7, Deep 4, Warren 6, Flooded Caverns 8 (generated caves have 2 to 6, wider
+  than before). They are shallow, but the middle is deeper than a hider's eyes (about 1 m), so a hider can slip under completely.
+* **Under water you are blind, silent and forget.** With your eyes under the surface you see nothing (only sound rings remain), the map you had
+  explored is wiped for good, you cannot use any sonar, call, screech or other ability (none reaches anyone) and your voice is cut (nobody hears
+  you). Come up and your eyes work again, with an empty map. Wading sounds still carry, so splashing in gives you away.
+* **Materials.** Columns, arches, walls, ledges and stairs are masonry on every map (and the pillars of generated caves). Material borders blend
+  (a wandering seam and a soft colour transition) instead of hard squares, colours are muted ground tones and the whole picture is dimmer.
+
+## Second batch (loadouts, tongue, decoy, cube, natural water, Cathedral)
+
+* **Loadout (Witch It style).** Each player brings **2 abilities per role** (button "Choose your abilities" in the menu, and "Your abilities" in
+  the lobby; kept between runs). Hider pool: Screech, False call, Burrow, Hush. Hunter pool: Stomp, Roar, Listen, Trail, Pursuit dig, **Tongue**.
+  The bar shows only the two you brought (hider keys 2 and 3, hunter keys 3 and 4; the hunter's 2 is the strike) and the host refuses any
+  ability you did not bring.
+* **Tongue (hunter).** Fires along the view up to 10 m: sticks to the first hider almost straight ahead with nothing solid between and reels
+  them in for 1.1 s (they cannot walk away and drop off any wall). No damage: you still need the strike. 13 s cooldown; a miss is just a sound.
+* **Hunter digs and climbs faster than hiders** (bite 0.4 s against 0.6 s; wall speed x1.6) on top of running faster.
+* **False call = a moving decoy.** It scuttles away along the floor for 9 s making footsteps and chitters, turning at walls, ends if the hunter
+  walks into it.
+* **Undiggable cube.** Every map is a closed block: 3 m of bedrock on the sides (1 m above and below) that nothing can dig into.
+* **Water has natural shapes.** Lakes are bent chains of lobes (never circles), with bays, and rivers wind out of them across the hall until a
+  wall. No text appears when you are under water.
+* **The Cathedral is built, not dug:** square vestry, crypts with columns, an arcade of pillars with stone beams and ribs across the nave,
+  square corridors. The other maps keep their burrow/cave look.

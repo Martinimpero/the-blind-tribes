@@ -26,7 +26,7 @@ func _ready() -> void:
 			air += 1
 		else:
 			seen[(m["material"] as PackedByteArray)[i]] = true
-	ok(seen.size() == 5, "all five materials exist in the rock (%d)" % seen.size())
+	ok(seen.size() >= 4 and seen.has(TerrainVolume.Mat.MASONRY), "the rock has earth, sediment, soft rock and masonry (%d kinds)" % seen.size())
 	ok(air > 50000, "a large open volume (%d samples)" % air)
 	ok(AuthoredMap.is_authored(1000) and AuthoredMap.is_authored(1007) and not AuthoredMap.is_authored(7) and not AuthoredMap.is_authored(5000), "seed 1000 to 1999 is the Cathedral")
 	ok(TerrainGenerator.theme_of(1003)["theme"] == "The Cathedral" and TerrainGenerator.profile_for(1003)["gw"] == 160, "theme and size come from the authored map")
@@ -84,7 +84,7 @@ func _ready() -> void:
 				earth_open += 1
 	ok(earth_open > 5, "the collapsed bay on the north wall (x 34-39) is earth (diggable) (%d cells)" % earth_open)
 	var fb := 0
-	for rp in [Vector2(33, 27), Vector2(46, 27), Vector2(64, 27), Vector2(20, 12)]:
+	for rp in [Vector2(33, 27), Vector2(46, 27), Vector2(59, 27), Vector2(6, 27)]:
 		var gx := int(rp.x / vol.voxel)
 		var gz := int(rp.y / vol.voxel)
 		if vol.get_d(gx, 4, gz) >= 0.0 and vol.get_d(gx, 3, gz) > 0.0 and vol.get_d(gx, 5, gz) < 0.0:

@@ -14,13 +14,14 @@ var _ready_flash := {}       # key -> seconds left of the "ready again" pulse
 const CONSEQUENCE := {
 	"LOUD SONAR": "Loud sonar: you lit the walls, and everyone nearby heard it",
 	"SCREECH": "Screech: the hunter is deafened, but everyone heard you",
-	"FALSE CALL": "False call: a fake sound ahead of you, and a little noise at your feet",
+	"FALSE CALL": "False call: a decoy scuttles off ahead of you, making noise for 9 s",
 	"BURROW": "Burrow: a fast tunnel, and a very loud one",
 	"HUSH": "Hush: stay still, you are nearly silent until you move",
 	"STOMP": "Stomp: fresh tunnels near you creak and will collapse; everyone heard it",
 	"ROAR": "Roar: hiders nearby are scared into moving, and everyone heard it",
 	"LISTEN": "Listen: you hear the ground, but your own senses are dulled",
 	"TRAIL": "Trail: the paths hiders walked recently glow",
+	"TONGUE": "Tongue: it sticks to the first hider ahead and reels them in",
 	"PURSUIT DIG": "Pursuit dig: you tear through rock, but you are rooted and very loud",
 }
 const NOTE_S := 2.6
@@ -150,6 +151,9 @@ func _icon(kind: String, c: Vector2, r: float, col: Color) -> void:
 		"listen":    # an ear: concentric arcs
 			for k in 3:
 				draw_arc(c, r * (0.35 + 0.3 * k), -1.2, 2.0, 14, col, 2.0)
+		"tongue":    # a tongue lashing out to a hook
+			draw_line(c + Vector2(-r, r * 0.4), c + Vector2(r * 0.4, -r * 0.2), col, 3.0)
+			draw_arc(c + Vector2(r * 0.55, -r * 0.1), r * 0.35, -2.2, 1.6, 10, col, 3.0)
 		"trail":     # footprints along a bending path
 			var pts := [Vector2(-r, r * 0.7), Vector2(-r * 0.3, r * 0.2), Vector2(r * 0.3, -r * 0.1), Vector2(r, -r * 0.7)]
 			for p in pts:

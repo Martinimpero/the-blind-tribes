@@ -99,6 +99,13 @@ func _build() -> void:
 		l.add_theme_font_size_override("font_size", 18)
 		box.add_child(l)
 		_rows.append(l)
+	var loadout_btn := Button.new()
+	loadout_btn.text = "Your abilities (2 per role)"
+	var loadout_panel := LoadoutPanel.new()
+	loadout_panel.visible = false
+	loadout_btn.pressed.connect(func() -> void: loadout_panel.visible = not loadout_panel.visible)
+	box.add_child(loadout_btn)
+	box.add_child(loadout_panel)
 	_role_note = Label.new()
 	_role_note.modulate = Color(0.7, 0.8, 0.9)
 	_role_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -243,7 +250,7 @@ func _refresh() -> void:
 	else:
 		_cave_label.text = "Cave: handcrafted reference cave (developer map)"
 	if _theme_pick != null and NetSession.terrain_seed >= 0:
-		_theme_pick.select(_theme_pick.get_item_index(49 + AuthoredMap.map_id(NetSession.terrain_seed)) if AuthoredMap.is_authored(NetSession.terrain_seed) else posmod(NetSession.terrain_seed - 1, TerrainGenerator.PROFILES.size()))
+		_theme_pick.select(_theme_pick.get_item_index(49 + AuthoredMap.map_id(NetSession.terrain_seed)) if AuthoredMap.is_authored(NetSession.terrain_seed) else _theme_pick.get_item_index(posmod(NetSession.terrain_seed - 1, TerrainGenerator.PROFILES.size())))
 	if _start_btn != null:
 		_start_btn.disabled = not NetSession.can_start()
 		if _seed != null and int(_seed.value) != NetSession.terrain_seed and NetSession.terrain_seed >= 0:

@@ -18,15 +18,15 @@ const PROFILES := ["classic", "warren", "caverns", "galleries", "deep"]
 ## The maps are arenas with a name and a gimmick: "theme" (shown in the lobby), "gimmick" (one line of what is different), and the
 ## number of grotto pools and ruined wall stretches.
 const THEMES := {
-	"classic": {"theme": "Crossroads", "gimmick": "balanced: loops, side rooms and a long escape run", "pools": 2, "ruins": 2},
-	"warren": {"theme": "Burrow warren", "gimmick": "soft earth everywhere: digging shortcuts and escape tunnels are cheap, and so are collapses", "pools": 1, "ruins": 1},
-	"caverns": {"theme": "Flooded caverns", "gimmick": "big open chambers with pillars and four pools: splashes and ripples mislead the ears", "pools": 4, "ruins": 2},
-	"galleries": {"theme": "Ancient ruins", "gimmick": "a ruined Great Hall of masonry pillars and an arch, plus galleries with undiggable walls that creak: the hunter's choke points", "pools": 2, "ruins": 4},
+	"classic": {"theme": "Crossroads", "gimmick": "balanced: loops, side rooms and a long escape run", "pools": 3, "ruins": 2},
+	"warren": {"theme": "Burrow warren", "gimmick": "soft earth everywhere: digging shortcuts and escape tunnels are cheap, and so are collapses", "pools": 2, "ruins": 1},
+	"caverns": {"theme": "Flooded caverns", "gimmick": "big open chambers with pillars and four pools: splashes and ripples mislead the ears", "pools": 6, "ruins": 2},
+	"galleries": {"theme": "Ancient ruins", "gimmick": "a ruined Great Hall of masonry pillars and an arch, plus galleries with undiggable walls that creak: the hunter's choke points", "pools": 3, "ruins": 4},
 	"cathedral": {"theme": "The Cathedral", "gimmick": "an authored ruin: a great nave of masonry pillars with raised galleries, a vaulted apse, crypts, transepts and secret passages; the walls are undiggable masonry except where they have collapsed", "pools": 0, "ruins": 0},
 	"authored_deep": {"theme": "The Deep", "gimmick": "authored: a ring of tall shafts round a great shaft; climb to the perches and ledges or glide the skyways, but every hard landing is heard by everybody", "pools": 0, "ruins": 0},
 	"authored_warren": {"theme": "The Warren", "gimmick": "authored: a tangle of earth burrows, winding tunnels and crawl shortcuts; everything digs easily, a buried old wall does not", "pools": 0, "ruins": 0},
 	"authored_flooded": {"theme": "The Flooded Caverns", "gimmick": "authored: great domed halls with stalagmite columns and four pool alcoves; splashes and ripples mislead the ears", "pools": 0, "ruins": 0},
-	"deep": {"theme": "The Deep", "gimmick": "tall shafts with perches high on the walls: cling and glide to reach them, but every hard landing is heard by everybody", "pools": 2, "ruins": 0},
+	"deep": {"theme": "The Deep", "gimmick": "tall shafts with perches high on the walls: cling and glide to reach them, but every hard landing is heard by everybody", "pools": 3, "ruins": 0},
 }
 static func theme_of(seed: int) -> Dictionary:
 	if AuthoredMap.is_authored(seed):
@@ -363,7 +363,21 @@ func _pillars(vol: TerrainVolume, rng: RandomNumberGenerator, rm: Dictionary, pr
 	for k in n:
 		var ang := base + k * TAU / n
 		var c := Vector2(rm["pos"].x, rm["pos"].z) + Vector2(cos(ang), sin(ang)) * r * 0.55
-		vol.fill_cylinder(c, rng.randf_range(0.6, 0.9), rm["floor"] - 0.5, rm["floor"] + 2.2 * r)
+		var pr := rng.randf_range(0.6, 0.9)
+		vol.fill_cylinder(c, pr, rm["floor"] - 0.5, rm["floor"] + 2.2 * r)
+		_masonry_column(vol, c, pr + 0.2, rm["floor"] - 0.5, rm["floor"] + 2.2 * r)
+
+## A column is a structure, so it is masonry (the material of everything that was built, not grown).
+func _masonry_column(vol: TerrainVolume, c: Vector2, radius: float, y_lo: float, y_hi: float) -> void:
+	var v := vol.voxel
+	for z in range(maxi(floori((c.y - radius) / v), 0), mini(ceili((c.y + radius) / v), vol.nz) + 1):
+		for x in range(maxi(floori((c.x - radius) / v), 0), mini(ceili((c.x + radius) / v), vol.nx) + 1):
+			if Vector2(x * v, z * v).distance_to(c) > radius:
+				continue
+			for y in range(maxi(floori(y_lo / v), 0), mini(ceili(y_hi / v), vol.ny) + 1):
+				var i := vol.idx(x, y, z)
+				if vol.density[i] > 0.0:
+					vol.material[i] = TerrainVolume.Mat.MASONRY
 
 func _carve_tunnel(vol: TerrainVolume, rng: RandomNumberGenerator, t: Dictionary, prof: Dictionary) -> void:
 	var ra: Dictionary = rooms[t["a"]]

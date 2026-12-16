@@ -13,7 +13,8 @@ const HARDNESS := [1, 1, 2, 99, 99]
 ## Player edits keep the outer SHELL samples of the volume solid (`shell` argument of the carve calls,
 ## passed by TerrainWorld): a hole there would open the cave to the void and let a player or creature
 ## leave the map. Generation passes 0 (it never opens the shell, and its output must not change).
-const SHELL := 2
+const SHELL := 6            # sides: 3 m of bedrock all round, so the map is a fixed cube nobody can dig out of or tunnel along the edge of
+const SHELL_Y := 2          # top and bottom: 1 m (the cave floor sits just above, so tunnels dug from it stay open)
 const SOLID := 4.0          # density stored for untouched rock (clamped signed distance)
 
 var nx: int                 # cells per axis; samples per axis = n + 1
@@ -91,11 +92,12 @@ func carve_capsule(a: Vector3, b: Vector3, radius: float, power: int = 2, shell:
 		return p.distance_to(a + ab * t) - radius)
 
 func _carve(lo: Vector3, hi: Vector3, power: int, shell: int, sdf: Callable) -> Dictionary:
+	var sy := mini(shell, SHELL_Y)
 	var x0 := maxi(floori(lo.x / voxel), shell)
-	var y0 := maxi(floori(lo.y / voxel), shell)
+	var y0 := maxi(floori(lo.y / voxel), sy)
 	var z0 := maxi(floori(lo.z / voxel), shell)
 	var x1 := mini(ceili(hi.x / voxel), nx - shell)
-	var y1 := mini(ceili(hi.y / voxel), ny - shell)
+	var y1 := mini(ceili(hi.y / voxel), ny - sy)
 	var z1 := mini(ceili(hi.z / voxel), nz - shell)
 	var changed := 0
 	var mn := Vector3i(1 << 20, 1 << 20, 1 << 20)

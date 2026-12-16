@@ -20,7 +20,7 @@ func _draw() -> void:
 	if VoiceChat.notice != "" and VoiceChat.transmitting:
 		var font := ThemeDB.fallback_font
 		draw_string(font, Vector2(30.0, size.y - 80.0), VoiceChat.notice, HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.6, 16, Color(1.0, 0.55, 0.4))
-	if ptt and key and not talking and not broken and VoiceChat.why_not() != "":
+	if ptt and key and not talking and not broken and VoiceChat.why_not() != "" and VoiceChat.why_not() != "Under water":
 		draw_string(ThemeDB.fallback_font, Vector2(30.0, size.y - 100.0), VoiceChat.why_not(), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.6, 16, Color(0.8, 0.82, 0.9))
 	if not talking and not broken:
 		return

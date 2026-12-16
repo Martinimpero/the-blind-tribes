@@ -54,6 +54,11 @@ var names := {}                        # player slot -> chosen name ("" or missi
 var rounds_played: int = 0            # rounds this machine has played to the end (kept in user://profile.cfg): drives the coach tips
 var my_name: String = ""               # this machine's chosen name, kept in user://profile.cfg
 var scores := {}                       # player slot -> points over the match (PROVISIONAL scoring, see round_manager.gd)
+## Loadout: each player brings two abilities for each role (Witch It style), chosen in the lobby or the menu and kept in profile.cfg.
+## The host keeps everybody's (`loadouts`, slot -> {role: [a, b]}), shares it, and refuses abilities that were not brought.
+const DEFAULT_LOADOUT := {"hider": ["screech", "decoy"], "hunter": ["stomp", "listen"]}
+var my_loadout := DEFAULT_LOADOUT.duplicate(true)
+var loadouts := {}
 var in_game: bool = false              # the world scene is running
 const MAIN_SCENE := "res://scenes/main.tscn"
 const LOBBY_SCENE := "res://scenes/lobby.tscn"
@@ -64,10 +69,13 @@ func _ready() -> void:
 	if cfg.load("user://profile.cfg") == OK:
 		my_name = String(cfg.get_value("player", "name", ""))
 		rounds_played = int(cfg.get_value("player", "rounds", 0))
+		for r in ["hider", "hunter"]:
+			my_loadout[r] = _clean_loadout(r, cfg.get_value("loadout", r, DEFAULT_LOADOUT[r]))
 	multiplayer.connected_to_server.connect(func() -> void:
 		connected = true
 		if my_name != "":
 			_s_name.rpc_id(1, my_name)
+		_s_loadout.rpc_id(1, my_loadout)
 		if peer_slot.size() < 2:
 			peer_slot = {1: 1, multiplayer.get_unique_id(): 2}     # joined without a lobby (scripted runs): the first guest
 		joined.emit())
@@ -197,6 +205,54 @@ func join_game(ip: String, port: int = DEFAULT_PORT) -> Error:
 ## Whether somebody is in the lobby besides the host.
 func has_guest() -> bool:
 	return multiplayer.is_server() and has_remote_peer()
+
+## A usable two-ability pick for a role: only abilities of that role, no repeats, topped up from the defaults.
+func _clean_loadout(role: String, picks) -> Array:
+	var out: Array = []
+	if picks is Array:
+		for a in picks:
+			if String(a) in SensoryBus.ROLE_ABILITIES[role] and not (String(a) in out) and out.size() < SensoryBus.LOADOUT_SIZE:
+				out.append(String(a))
+	for a in DEFAULT_LOADOUT[role]:
+		if out.size() < SensoryBus.LOADOUT_SIZE and not (a in out):
+			out.append(a)
+	return out
+
+## The two abilities a player brings in a role. Unknown players get the defaults (or this machine's own pick when it is the local one).
+func loadout_for(slot: int, role: String) -> Array:
+	if loadouts.has(slot):
+		return _clean_loadout(role, (loadouts[slot] as Dictionary).get(role, []))
+	if slot == my_slot() or slot <= 1 or not has_remote_peer():
+		return _clean_loadout(role, my_loadout[role])
+	return DEFAULT_LOADOUT[role]
+
+func set_my_loadout(role: String, picks: Array) -> void:
+	my_loadout[role] = _clean_loadout(role, picks)
+	var cfg := ConfigFile.new()
+	cfg.load("user://profile.cfg")
+	cfg.set_value("loadout", role, my_loadout[role])
+	cfg.save("user://profile.cfg")
+	_publish_loadout()
+
+func _publish_loadout() -> void:
+	if multiplayer.is_server():
+		loadouts[1] = my_loadout.duplicate(true)
+		if has_remote_peer():
+			_l_loadouts.rpc(loadouts)
+	elif connected:
+		_s_loadout.rpc_id(1, my_loadout)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _s_loadout(l: Dictionary) -> void:
+	if multiplayer.is_server():
+		var slot := slot_of(multiplayer.get_remote_sender_id())
+		if slot > 0:
+			loadouts[slot] = {"hider": _clean_loadout("hider", l.get("hider", [])), "hunter": _clean_loadout("hunter", l.get("hunter", []))}
+			_l_loadouts.rpc(loadouts)
+
+@rpc("authority", "call_remote", "reliable")
+func _l_loadouts(m: Dictionary) -> void:
+	loadouts = m
 
 ## What to call a player: the chosen name, else "Player N".
 func name_of(slot: int) -> String:
@@ -376,6 +432,8 @@ func _l_start(seed_value: int) -> void:
 
 func _enter_game() -> void:
 	in_game = true
+	if multiplayer.is_server():
+		_publish_loadout()
 	get_tree().paused = false
 	get_tree().change_scene_to_file(MAIN_SCENE)
 

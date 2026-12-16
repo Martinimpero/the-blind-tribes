@@ -56,7 +56,7 @@ var _coach_t: float = 0.0
 var _round_counted: int = -1
 var _ability := Label.new()
 var _bar := AbilityBar.new()
-const ICONS := {"screech": "screech", "stomp": "stomp", "decoy": "decoy", "burst": "burst", "roar": "roar", "listen": "listen", "trail": "trail", "charge": "charge", "hush": "hush"}
+const ICONS := {"screech": "screech", "stomp": "stomp", "decoy": "decoy", "burst": "burst", "roar": "roar", "listen": "listen", "trail": "trail", "charge": "charge", "hush": "hush", "tongue": "tongue"}
 var _vignette := ColorRect.new()      # red edges while wounded
 var _was_dead := false
 var _sting: AudioStreamPlayer

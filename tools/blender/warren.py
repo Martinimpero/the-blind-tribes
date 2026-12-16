@@ -66,8 +66,10 @@ box("old_wall_b", 56.0, 57.2, FLOOR - 0.5, FLOOR + 3.0, 31.5, 33.5, "Solid", "ma
 for i, (x, z, r, h) in enumerate([(16.0, 18.5, 1.0, 0.7), (21.0, 43.0, 1.1, 0.7), (41.0, 20.5, 1.0, 0.6), (43.5, 40.0, 1.0, 0.6), (51.0, 8.0, 0.9, 0.6), (31.0, 51.5, 0.9, 0.6)]):
     sphere("mound_%d" % i, x, FLOOR + 0.05, z, r, h, r, "Solid", "earth", jitter=0.2, seed=130 + i)
 
+pools = [(30.0, 10.0, 2.2), (30.0, 50.0, 2.2), (42.0, 18.0, 2.4), (42.0, 42.0, 2.4), (52.0, 9.0, 2.0), (52.0, 51.0, 2.0)]   # seeps: just deep enough in the middle to hide a hider
+
 bake("warren", 120, 120, rooms, tunnels, niches, {
     "gates": [{"a": 8, "b": 9}, {"a": 8, "b": 10}, {"a": 1, "b": 2}, {"a": 6, "b": 7}],
     "rubble_rooms": [1, 2, 3, 4, 5, 6, 7, 9, 10],
     "keep_clear": [0, 8],
-})
+}, pools=pools)

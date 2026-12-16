@@ -30,7 +30,7 @@ uniform float mem_on = 1.0;
 uniform float mem_opacity = 0.3;
 uniform float mem_floor = 0.07;
 uniform float mem_fade = 150.0;
-uniform vec4 pool_a[4]; // x = centre x, y = water surface y, z = centre z, w = radius of the waterline
+uniform vec4 pool_a[64]; // x = centre x, y = water surface y, z = centre z, w = radius of the waterline
 uniform int pool_n = 0;
 uniform vec3 line_color : source_color = vec3(0.75, 0.88, 1.0);
 uniform vec3 ping_color : source_color = vec3(1.0, 1.0, 1.0);
@@ -52,6 +52,8 @@ uniform vec3 water_col : source_color = vec3(0.1, 0.85, 1.0);
 // from its texture: grains (earth), layers (sediment), rough lumps and pits (soft rock), sharp facets (hard rock), blocks with
 // mortar, cracks and chipped corners (masonry). Nothing is permanently visible: the texture exists only where a pulse reached
 // (or memory remembers), it dissolves into patches as it fades, and it shimmers a little (imperfect, temporary, incomplete).
+uniform float brightness = 0.78;  // the whole picture is a notch dimmer: a dark cave, not a lit screen
+uniform float blind = 0.0;        // 1 = under water: no outline, no texture, no memory, no sweep; only what is heard (the sound rings) remains
 uniform float tex_on = 0.0;       // 1 = the textured look (a player setting while it is a prototype); 0 = the outline-only look
 
 float h13(vec3 p) {
@@ -322,18 +324,46 @@ void fragment() {
 
 	vec3 map_col = line_color;
 	int mj = 2;
+	float mat_dom = 1.0;          // how clearly one material owns this spot (1 = deep inside it, 0.5 = on a border)
+	float blend_gain = 1.0;
 	if (mat_on > 0.5) {
-		vec3 vp = (world - n * 0.25 + mat_offset) / mat_voxel;
-		// the 3D texture is width = x, height = z (the rows of each layer), depth = y (one layer per height)
-		vec3 uvw = clamp(vec3((vp.x + 0.5) / mat_dims.x, (vp.z + 0.5) / mat_dims.z, (vp.y + 0.5) / mat_dims.y), vec3(0.0), vec3(1.0));
-		mj = clamp(int(texture(mat_tex, uvw).r * 255.0 + 0.5), 0, 4);
-		map_col = mat_col[mj];
+		// Materials blend: the lookup is bent by a slow noise (so a border wanders like a real seam instead of following the voxel grid)
+		// and the colour and loudness are interpolated between the 8 surrounding voxels (a soft transition, never a hard square).
+		vec3 jit = (vec3(vnoise(world * 1.3), vnoise(world * 1.3 + vec3(13.1, 3.7, 8.9)), vnoise(world * 1.3 + vec3(27.3, 9.1, 1.7))) - 0.5) * 2.2;
+		vec3 vp = (world - n * 0.25 + mat_offset) / mat_voxel + jit;
+		vec3 base = floor(vp);
+		vec3 f = fract(vp);
+		f = f * f * (3.0 - 2.0 * f);
+		ivec3 tdim = ivec3(int(mat_dims.x), int(mat_dims.z), int(mat_dims.y));     // the 3D texture is width = x, height = z, depth = y
+		vec3 csum = vec3(0.0);
+		float gsum = 0.0;
+		float wm[5] = float[5](0.0, 0.0, 0.0, 0.0, 0.0);
+		for (int c = 0; c < 8; c++) {
+			ivec3 o = ivec3(c & 1, (c >> 1) & 1, (c >> 2) & 1);
+			ivec3 q = ivec3(base) + o;
+			ivec3 tc = clamp(ivec3(q.x, q.z, q.y), ivec3(0), tdim - ivec3(1));
+			int m = clamp(int(texelFetch(mat_tex, tc, 0).r * 255.0 + 0.5), 0, 4);
+			float w = (o.x == 1 ? f.x : 1.0 - f.x) * (o.y == 1 ? f.y : 1.0 - f.y) * (o.z == 1 ? f.z : 1.0 - f.z);
+			csum += mat_col[m] * w;
+			gsum += MAT_GAIN[m] * w;
+			wm[m] += w;
+		}
+		float best = -1.0;
+		for (int k = 0; k < 5; k++) {
+			if (wm[k] > best) {
+				best = wm[k];
+				mj = k;
+			}
+		}
+		map_col = csum;
+		blend_gain = gsum;
+		mat_dom = best;
 	}
 	float mat_pat = 1.0;
 	float mat_gain = 1.0;
 	float surf = 0.0;
 	if (mat_on > 0.5) {
-		mat_gain = MAT_GAIN[mj];
+		mat_gain = blend_gain;
 		if (tex_on > 0.5) {
 			if (tex_fill > 0.02) {
 				float aa = max(fwidth(world.x) + fwidth(world.y) + fwidth(world.z), 0.00001);
@@ -342,7 +372,7 @@ void fragment() {
 				// the same spot always dissolves first), so only the sonar front and its fade change over time
 				float gate = (vnoise(world * 2.4) * 0.7 + vnoise(world * 7.0 + vec3(5.2, 1.3, 9.1)) * 0.3) * 0.42;   // subtle: few holes
 				float show = smoothstep(gate, gate + 0.18, clamp(tex_fill, 0.0, 1.0));
-				surf = show * mix(0.3, pat, 0.5);     // a calmer texture: less contrast between its light and dark
+				surf = show * mix(0.3, pat, 0.5) * smoothstep(0.3, 0.7, mat_dom);       // the texture fades where two materials meet     // a calmer texture: less contrast between its light and dark
 			}
 		} else if (mj == 1) {
 			mat_pat = 0.35 + 0.65 * step(0.45, fract(world.x * 2.1 + world.z * 3.3 + world.y * 2.7));    // dotted
@@ -365,7 +395,7 @@ void fragment() {
 	float pool_ring = 0.0;
 	float water_glow = 0.0;
 	bool in_water = false;
-	for (int p = 0; p < 4; p++) {
+	for (int p = 0; p < 64; p++) {
 		if (p >= pool_n) {
 			break;
 		}
@@ -410,6 +440,7 @@ void fragment() {
 		col = vec3(0.0);
 	}
 	col += water_col * pool_ring + water_col * water_glow * 0.85;
-	ALBEDO = col;
+	col = mix(col, ring_col * ring * 0.7, blind);
+	ALBEDO = col * brightness;
 	ALPHA = 1.0;
 }

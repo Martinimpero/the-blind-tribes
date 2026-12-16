@@ -100,3 +100,11 @@ The speech waveform and pitch are not transmitted: the hunter's machine does thi
 **Growl lower and throatier (sixth test):** the carrier now plays at 0.6 speed (was 0.9), about 9 semitones lower, so the animal sounds
 bigger and the grit moves down (spectral centroid about 670 Hz to about 420 Hz), and the band tilt now favours the low mids instead of
 the highs. Knobs: `Creature.RATE_SCALE` (lower = deeper and slower) and the tilt in `Creature.process`.
+
+## Voice in space (seventh test)
+
+Voice is now clearly directional and fades with distance and rock. The volume follows the cave's own sound model: about -12 dB at half the
+range (25 m, 6 m when hushed), -28 dB at 80 % of it, silent at the edge, so a speaker 3 m away is about 7 dB louder than one 10 m away.
+Rock in the way takes a further 8 dB and the "Occluded" muffling bus, and the sound is placed where it arrives from (the opening it comes
+round) instead of through the wall. Panning is strengthened (1.8) so you can point at the speaker. Under water the mic is simply cut (no text).
+Test: `tests/voice_space_test` (louder near than far, comes from the speaker's side, turning round swaps left and right, silent beyond range).

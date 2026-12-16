@@ -20,18 +20,19 @@ W A S D move, Shift run (loud), Ctrl creep (quiet), C crawl. Space jump; Space t
 
 DIGGING
 Right mouse (hold)  dig into the wall in front of you. No cooldown. Loud, and it shakes the ground.
-Hiders dig narrow tunnels the hunter's big body does not fit, and the hunter's own claws are slow. The hunter breaks through with its pursuit dig (key 7), and its stomp makes recently dug tunnels near it creak and then fill with loose rubble that a hider can dig out.
+Hiders dig narrow tunnels the hunter's big body does not fit, and the hunter's own claws are slow. The hunter breaks through with its pursuit dig, and its stomp makes recently dug tunnels near it creak and then fill with loose rubble that a hider can dig out.
 
-HIDER MOVES
-2  screech: a hunter who hears it is blinded and deafened for a few seconds. Loud, and it points to you.
-3  false call: a call that lands ahead of you, to lead the hunter away.
-4  emergency burrow: dig much faster for a few seconds. Very loud.
-5  hush: stay perfectly still and make a fifth of the noise for a few seconds. Moving or digging ends it.
+HIDER MOVES (you bring 2 of these: choose them in the menu or the lobby; keys 2 and 3)
+screech: a hunter who hears it is blinded and deafened for a few seconds. Loud, and it points to you.
+false call: a decoy scuttles off ahead of you making noise for 9 s, to lead the hunter away.
+emergency burrow: dig much faster for a few seconds. Very loud.
+hush: stay perfectly still and make a fifth of the noise for a few seconds. Moving or digging ends it.
 
-HUNTER MOVES
-2  strike (short wind-up; two hits catch a hider).   3  stomp: shakes hiders off walls and ceilings and makes them stumble.
-4  roar: nearby hiders cry out.   5  listen: stand still and feel the ground much better.   6  trail: shows where hiders dug a while ago.
-7  pursuit dig: for a few seconds the claws break through earth and soft rock quickly and open a tunnel wide enough for the hunter. Loud, and the hunter stays put while digging.
+HUNTER MOVES (you bring 2 of these; keys 3 and 4)
+2  strike (short wind-up; two hits catch a hider).   stomp: shakes hiders off walls and ceilings and makes them stumble.
+roar: nearby hiders cry out.   listen: stand still and feel the ground much better.   trail: shows where hiders dug a while ago.
+pursuit dig: for a few seconds the claws break through earth and soft rock quickly and open a tunnel wide enough for the hunter. Loud, and the hunter stays put while digging.
+tongue: flick it ahead: it sticks to the first hider in line (up to 10 m, nothing solid between) and reels them in. No damage: strike them next. The hunter also digs and climbs faster than the hiders.
 
 Esc: menu.   F4: audio sliders."""
 
@@ -43,13 +44,13 @@ const COACH_STEP_S := 22.0
 const COACH := {
 	"hider": [
 		["FIRST ROUND  Leave the starting nest (an amber pulse and a ticking tell you that you are still in it). Move quietly: everything you do is heard.", "Red edges and a heartbeat mean you are wounded: one more hit catches you. A cool blue glow is HUSH: you are nearly silent.", "Left mouse: loud sonar lights the walls, and everyone nearby hears it.", "Right mouse digs a hole to hide in: it is loud while you dig.", "Cling to a wall or ceiling: press Space twice in the air.", "Press 2 if the hunter is close: a SCREECH deafens it for a while."],
-		["Press 3: a FALSE CALL plants a fake sound ahead of you, for the hunter to follow.", "Press 4: BURROW digs a quick escape, but loudly."],
-		["Press 5: HUSH when the hunter is passing. Stand still and you become almost silent."],
+		["If you brought it, FALSE CALL plants a fake sound ahead of you, for the hunter to follow.", "BURROW digs a quick escape, but loudly."],
+		["HUSH when the hunter is passing. Stand still and you become almost silent."],
 	],
 	"hunter": [
 		["FIRST ROUND  You hear the cave. Follow footsteps, digging and calls.", "Left mouse: loud sonar. It shows a lot, and everyone hears it.", "Right mouse digs. Press 2 or click to strike: two hits catch a hider.", "Listen for the rhythm of digging: that is somebody burrowing."],
-		["Press 3: STOMP shakes the ground and collapses fresh hider tunnels nearby.", "Press 4: ROAR scares hiders into moving, and they make noise when they do."],
-		["Press 5: LISTEN to the ground. 6: TRAIL shows where hiders walked. 7: PURSUIT DIG tears through a hider's narrow tunnel."],
+		["If you brought it, STOMP shakes the ground and collapses fresh hider tunnels nearby.", "ROAR scares hiders into moving, and they make noise when they do."],
+		["LISTEN to the ground. TRAIL shows where hiders walked. PURSUIT DIG tears through a hider's narrow tunnel."],
 	],
 }
 
@@ -72,21 +73,22 @@ const PAUSE_COMMON := """[b]EVERYONE[/b]
 [b]G[/b]  throw a stone: it clacks where it lands, a false sound.   [b]Esc[/b] this menu.   [b]F4[/b] audio sliders.
 """
 const PAUSE_HIDER := """[b]YOU ARE A HIDER[/b]: stay free until the hunt ends. Two hits catch you: the first wounds you (slower, louder), the second is final.
-[b]2  SCREECH[/b]  a shriek that overwhelms any hunter who hears it for about 3.5 s: white screen, hears nothing, and any pursuit dig stops. Everyone hears it. 25 s.
-[b]3  FALSE CALL[/b]  plants a fake tribe call up to 14 m ahead of you, for the hunter to follow. 10 s.
-[b]4  BURROW[/b]  dig about 2.4 times faster for 5 s: an emergency escape, very loud. 30 s.
-[b]5  HUSH[/b]  stand perfectly still for up to 7 s and make a fifth of the noise. Moving or digging ends it. 20 s.
+[b]SCREECH[/b]  a shriek that overwhelms any hunter who hears it for about 3.5 s: white screen, hears nothing, and any pursuit dig stops. Everyone hears it. 25 s.
+[b]FALSE CALL[/b]  throws a decoy up to 14 m ahead of you that scuttles away making footsteps and chitters for 9 s. 10 s.
+[b]BURROW[/b]  dig about 2.4 times faster for 5 s: an emergency escape, very loud. 30 s.
+[b]HUSH[/b]  stand perfectly still for up to 7 s and make a fifth of the noise. Moving or digging ends it. 20 s.
 [b]C[/b]  crawl through crevices the hunter is too big for.   [b]Z / X[/b]  tribe call "here" / "danger".
 [b]Hiders dig narrow tunnels[/b] the hunter's body does not fit. Its stomp makes fresh tunnels creak and then fill with soft rubble, so keep moving.
 """
 const PAUSE_HUNTER := """[b]YOU ARE THE HUNTER[/b]: catch every hider before the time is up. Two hits catch a hider.
 [b]Left mouse / 2[/b]  STRIKE: a short wind-up with an audible thud, then a hit on whatever is in front of you; about 1.4 s to recover. The screen tells you HIT, CAUGHT or MISSED. Running + left mouse: a lunge.
-[b]3  STOMP[/b]  a blow into the ground: hiders within 14 m stagger and make noise, wall-clingers fall, and fresh narrow tunnels creak and collapse 1.4 s later. Everyone hears it. 14 s.
-[b]4  ROAR[/b]  hiders within 10 m cry out and stumble. 18 s.
-[b]5  LISTEN[/b]  you cannot move for 4 s but feel footsteps and digging far more. 10 s.
-[b]6  TRAIL[/b]  yellow marks where hiders dug in the last two minutes (a little off). 20 s.
-[b]7  PURSUIT DIG[/b]  for 5 s your claws tear through rock, wide enough for you, very loud, and you stay rooted. A screech stops it. 22 s.
-[b]Your own digging[/b] is slow: hider tunnels are narrow, so use the stomp, listen for the rhythm of digging, or wait at an exit.
+[b]STOMP[/b]  a blow into the ground: hiders within 14 m stagger and make noise, wall-clingers fall, and fresh narrow tunnels creak and collapse 1.4 s later. Everyone hears it. 14 s.
+[b]ROAR[/b]  hiders within 10 m cry out and stumble. 18 s.
+[b]LISTEN[/b]  you cannot move for 4 s but feel footsteps and digging far more. 10 s.
+[b]TRAIL[/b]  yellow marks where hiders dug in the last two minutes (a little off). 20 s.
+[b]PURSUIT DIG[/b]  for 5 s your claws tear through rock, wide enough for you, very loud, and you stay rooted. A screech stops it. 22 s.
+[b]TONGUE[/b]  sticks to the first hider in line within 10 m and reels them in for a second. 13 s.
+[b]Your own digging[/b] is quick, but hider tunnels are narrow, so use the stomp, listen for the rhythm of digging, or wait at an exit.
 """
 
 static func pause_help(role: String) -> String:

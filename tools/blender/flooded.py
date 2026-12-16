@@ -24,7 +24,7 @@ def _niche(ri, ang, length=3.2):
     return (x + math.cos(d) * (r - 0.6), z + math.sin(d) * (r - 0.6), x + math.cos(d) * (r + length), z + math.sin(d) * (r + length))
 niches = [_niche(1, 200), _niche(2, 160), _niche(4, -20), _niche(5, 20), _niche(3, 90), _niche(3, 270), _niche(6, 180), _niche(7, 180)]
 alcoves = [(15.5, 10.5), (15.5, 53.5), (56.5, 10.5), (56.5, 53.5)]
-pools = [(a[0], a[1], 1.7) for a in alcoves]
+pools = [(a[0], a[1], 2.8) for a in alcoves] + [(21.0, 17.5, 3.6), (21.0, 46.5, 3.6), (51.0, 17.5, 3.6), (51.0, 46.5, 3.6)]   # four alcove pools and four hall lakes
 
 for i, (nm, x, z, r, kind) in enumerate(rooms):
     if i == 0:
@@ -38,7 +38,7 @@ for i, (nm, x, z, r, kind) in enumerate(rooms):
     else:
         cyl("air_" + nm, x, z, r, FLOOR, 5.0, "Air", "sediment", jitter=0.2, subdiv=2, seed=10 + i)
 for k, (cx, cz) in enumerate(alcoves):
-    cyl("air_alcove_%d" % k, cx, cz, 2.4, FLOOR, 3.6, "Air", "sediment", jitter=0.15, subdiv=1, seed=60 + k)
+    cyl("air_alcove_%d" % k, cx, cz, 3.5, FLOOR, 3.8, "Air", "sediment", jitter=0.15, subdiv=1, seed=60 + k)
 for ai, bi, r, _ in tunnels:
     ra, rb = rooms[ai], rooms[bi]
     hcyl("air_tunnel_%d_%d" % (ai, bi), (ra[1], ra[2]), (rb[1], rb[2]), r, "Air", "sediment" if r > 1.0 else "soft_rock", jitter=0.12, seed=20 + ai * 3 + bi)
@@ -56,7 +56,7 @@ for i, (nm, x, z, r, kind) in enumerate(rooms):
         continue
     for k, ang in enumerate((70.0, 220.0, 300.0) if i != 3 else (60.0, 120.0, 200.0, 250.0, 300.0)):
         a = math.radians(ang)
-        cyl("column_%d_%d" % (i, k), x + math.cos(a) * r * 0.68, z + math.sin(a) * r * 0.68, 0.8, FLOOR - 0.5, 8.5 if i == 3 else 7.0, "Solid", "hard_rock" if k == 0 else "soft_rock", segs=12, jitter=0.12, subdiv=3, seed=80 + i * 5 + k)
+        cyl("column_%d_%d" % (i, k), x + math.cos(a) * r * 0.68, z + math.sin(a) * r * 0.68, 0.8, FLOOR - 0.5, 8.5 if i == 3 else 7.0, "Solid", "masonry", segs=12, jitter=0.05, subdiv=3, seed=80 + i * 5 + k)
 for i, (x, z, r, h) in enumerate([(16.0, 20.0, 1.2, 0.7), (45.0, 40.0, 1.3, 0.8), (58.0, 44.0, 1.1, 0.6), (30.0, 12.0, 1.0, 0.6)]):
     sphere("rock_%d" % i, x, FLOOR + 0.05, z, r, h, r, "Solid", "hard_rock", jitter=0.2, seed=140 + i)
 

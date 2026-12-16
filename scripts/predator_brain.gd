@@ -56,6 +56,7 @@ var _stomp_pause_left: float = 0.0    # standing still for the stomp wind-up
 var _listen_left: float = 0.0         # ground listening: standing still, the ground sense is much sharper
 var _listen_ready_at: float = 0.0
 var _roar_ready_at: float = 0.0
+var _tongue_ready_at: float = 0.0
 var _trail_ready_at: float = 0.0
 var _charge_ready_at: float = 0.0
 var _rampage_left: float = 0.0        # pursuit dig in progress (the AI uses the same move, rules and cooldown as a human hunter)
@@ -309,6 +310,10 @@ func _hunt(delta: float) -> void:
 	if _t >= _roar_ready_at and has_target and global_position.distance_to(target) < 7.0 and NetSession.is_round():
 		_roar_ready_at = _t + SensoryBus.COOLDOWNS["roar"]
 		SensoryBus.request_action(entity_id, "roar")
+	# a hider within tongue range and about in front: flick the tongue to reel it in
+	if _t >= _tongue_ready_at and has_target and NetSession.is_round() and global_position.distance_to(target) < 8.0 and global_position.distance_to(target) > 2.2:
+		_tongue_ready_at = _t + SensoryBus.COOLDOWNS["tongue"]
+		SensoryBus.request_action(entity_id, "tongue")
 	if NetSession.is_round() and has_target and _tunnel_tactics(delta):
 		return
 	_step_sound("predator_run", delta)

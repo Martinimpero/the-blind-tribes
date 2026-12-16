@@ -71,10 +71,10 @@ func setup(p_camera: Camera3D, p_cave: Node3D, p_player: Node3D) -> void:
 	_mat.set_shader_parameter("near_radius", T.nearfield_radius)
 	_mat.set_shader_parameter("reveal_all", 1.0 if NetSession.demo_level else 0.0)
 	var pool_arr: Array = []
-	for _i in 4:
+	for _i in 64:
 		pool_arr.append(Vector4.ZERO)
-	var pools: Array = cave.get("pools") if cave.get("pools") != null else []
-	var np := mini(pools.size(), 4)
+	var pools: Array = cave.all_water() if cave.has_method("all_water") else (cave.get("pools") if cave.get("pools") != null else [])
+	var np := mini(pools.size(), 64)
 	for i in np:
 		var pl: Dictionary = pools[i]
 		# the floor of the basin crosses the water surface where its depth profile reaches the waterline
@@ -245,7 +245,7 @@ func _write_visibility(slot: int, origin: Vector3, radius: float, remember: bool
 				continue
 			if Propagation.has_los(origin, center):
 				seen[Vector2i(i, j)] = true
-	var pools = cave.get("pools")
+	var pools = cave.all_water() if cave.has_method("all_water") else cave.get("pools")
 	if pools != null:
 		# a pool is seen when the waterline is: its centre cell counts as visible if a point just above the water is in sight
 		for pl in pools:
@@ -379,8 +379,34 @@ func memory_at(cell: Vector2i) -> float:
 		return 0.0
 	return _mem_image.get_pixel(cell.x, cell.y).r
 
+var _under := false
+
+## Under water the player is blind: every contour, texture, silhouette and the remembered map are gone (the map is forgotten for good),
+## and no pulse reaches the eyes. The sound rings (hearing) stay.
+func _update_underwater() -> bool:
+	var under: bool = player != null and player.has_method("is_submerged") and player.is_submerged() and not (player.get("dead") == true)
+	if under != _under:
+		_under = under
+		_mat.set_shader_parameter("blind", 1.0 if under else 0.0)
+		if under:
+			clear_marks()
+			clear_memory()
+			for id in _contacts.keys():
+				(_contacts[id] as Node).queue_free()
+			_contacts.clear()
+			for id in _close.keys():
+				(_close[id] as Node).queue_free()
+			_close.clear()
+	return under
+
+func is_blind() -> bool:
+	return _under
+
 func _process(_delta: float) -> void:
 	var now := _clock()
+	if _update_underwater():
+		_mat.set_shader_parameter("now", now)
+		return
 	_mat.set_shader_parameter("now", now)
 	_mat.set_shader_parameter("mem_on", 1.0 if AudioPrefs.get_flag("memory", true) else 0.0)
 	var dirty := false

@@ -33,8 +33,8 @@ func _ready() -> void:
 			var cell: Vector2i = cave.world_to_cell(pos)
 			ok(not cave.is_open(cell.x, cell.y), "  the basin is closed to path-finding (creatures stay out)")
 			var rim_ok := false
-			for a in 8:
-				var q := pos + Vector3(cos(a * TAU / 8.0), 0.0, sin(a * TAU / 8.0)) * (r + 0.7)
+			for a in 24:      # the lake has irregular lobes round it now: look for a shore at a few distances
+				var q := pos + Vector3(cos(a * TAU / 24.0), 0.0, sin(a * TAU / 24.0)) * (r + 0.7 + float(a % 3) * 1.8)
 				var c2: Vector2i = cave.world_to_cell(q)
 				if cave.is_open(c2.x, c2.y):
 					var path: Array = cave.path_points(start, q, false)
