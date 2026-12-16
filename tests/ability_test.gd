@@ -27,6 +27,7 @@ func ok(cond: bool, what: String) -> void:
 	print("ABILITYTEST %s: %s" % ["ok  " if cond else "FAIL", what])
 
 func _ready() -> void:
+	NetSession.my_loadout = NetSession.DEFAULT_LOADOUT.duplicate(true)      # not the picks saved in the player's own profile
 	NetSession.round_flag = true
 	NetSession.terrain_seed = 1
 	world = load("res://scenes/main.tscn").instantiate()

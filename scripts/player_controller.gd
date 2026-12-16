@@ -237,8 +237,6 @@ func _ready() -> void:
 	# which toggles is_on_floor() and makes the camera bob. Snap further and stay glued.
 	floor_snap_length = 0.4
 	floor_constant_speed = true
-	safe_margin = 0.004                       # a wider contact margin: pressed into a wall on a bumpy floor the body no longer flips between floor and air
-	wall_min_slide_angle = deg_to_rad(20.0)
 	_capsule.radius = stand_dims().x
 	_capsule.height = stand_dims().y
 	_col.shape = _capsule
