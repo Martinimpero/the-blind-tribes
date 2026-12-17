@@ -369,13 +369,13 @@ static func pick_hider_spots(spots: Array, from: Vector3, n: int, cave: Node = n
 			break
 	return chosen
 
-@rpc("authority", "call_remote", "reliable")
 ## A start place snapped to the real ground (see TerrainCave.grounded).
 func _grounded(p: Vector3) -> Vector3:
 	if cave != null and cave.has_method("grounded"):
 		return cave.grounded(p)
 	return p
 
+@rpc("authority", "call_remote", "reliable")
 func _rm_place(pos: Vector3) -> void:
 	var p := NetSync._local_player()
 	if p != null:
