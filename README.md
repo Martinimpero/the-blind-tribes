@@ -39,3 +39,13 @@ plus procedural caves from any other seed. Details: `docs/MAPS.md`.
 `maps/`, `art/maps/`, `tools/blender/` map sources - `assets/` audio (CC0, credited), models, UI - `tests/` - `docs/` design notes and reports.
 
 Sound recordings are CC0 (credits in `assets/audio/real/CREDITS.txt` and `assets/audio/voice/CREDITS.txt`). No licence has been chosen for the code yet.
+
+## Presentation phase (branch `presentation-phase`)
+
+Work done after the alpha, against the production brief of 17 December 2026. No mechanics were added.
+
+- **UI/UX:** round-start role card, remappable controls, video settings (fullscreen, vsync, interface size), an interactive tutorial (menu: Play > Tutorial), clearer disconnect messages.
+- **Creatures:** hider and hunter share a rigged skeleton and 11 animations (`tools/blender/make_rigged_moles.py`); the models are still blockout art.
+- **Audio:** real creature voices for breath, roar and distress; menu/lobby/match music with its own slider; result stings; per-map bed and reverb. All CC0, credited in `assets/audio/*/CREDITS.txt`.
+- **Report:** [docs/The Blind Tribes - Presentation Phase Report.pdf](docs/The%20Blind%20Tribes%20-%20Presentation%20Phase%20Report.pdf). Nobody has yet played this build or listened to the new audio; see [docs/VALIDATION_1V3.md](docs/VALIDATION_1V3.md) for the one human check still open.
+
