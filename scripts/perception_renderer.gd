@@ -99,11 +99,12 @@ func setup(p_camera: Camera3D, p_cave: Node3D, p_player: Node3D) -> void:
 
 ## Colour of an outline by what the surface is made of. Sound rings stay white, so they cannot be mistaken for the map.
 const MAT_COLOURS := [
-	Color(0.66, 0.46, 0.30),  # earth: soil brown
-	Color(0.80, 0.67, 0.45),  # sediment: sand
-	Color(0.68, 0.64, 0.56),  # soft rock: limestone grey-beige
-	Color(0.46, 0.55, 0.66),  # hard rock: slate blue-grey
-	Color(0.60, 0.55, 0.62),  # masonry: weathered grey-lilac stone
+	Color(0.56, 0.37, 0.22),  # earth: dark soil brown (luminance 0.40)
+	Color(0.86, 0.72, 0.44),  # sediment: bright sand (0.73)
+	Color(0.50, 0.60, 0.46),  # soft rock: mossy green-grey (0.57)
+	Color(0.55, 0.66, 0.80),  # hard rock: pale slate blue (0.65)
+	Color(0.50, 0.42, 0.58),  # masonry: dusky lilac (0.45)
+# The five differ in brightness as well as hue, so they stay apart for players who cannot tell the hues; the patterns do the rest.
 ]
 # Water is cyan (see perception.gdshader). Every material is also told apart by its PATTERN, not only its colour.
 

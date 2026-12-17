@@ -59,6 +59,15 @@ func _panel(row: HBoxContainer, senses: bool, caption: String) -> void:
 	l.add_theme_color_override("font_color", UiTheme.ACCENT)
 	holder.add_child(l)
 
+## The creatures are rigged: show them mid-animation (the sheet in docs/phase2 shows all eleven).
+func _play(n: Node, anim: String, at: float = 0.0) -> void:
+	var ap := n.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if ap != null and ap.has_animation(anim):
+		ap.play(anim)
+		ap.seek(at * ap.get_animation(anim).length, true)
+		if at > 0.0:
+			ap.pause()
+
 func _model(name: String, pos: Vector3, scale: float, yaw: float) -> Node3D:
 	var n: Node3D = (load(MODELS + name + ".glb") as PackedScene).instantiate()
 	n.position = pos
@@ -95,6 +104,8 @@ func _world(vp: SubViewport, senses: bool) -> void:
 	var r2 := _model("rock_a", Vector3(4.6, 0, -2.6), 1.5, 2.2)
 	var tribe := _model("tribe_mole", Vector3(-1.6, 0, 2.2), 1.15, 0.5)
 	var hunter := _model("hunter_mole", Vector3(1.9, 0, -0.2), 1.45, -0.6)
+	_play(tribe, "walk")
+	_play(hunter, "strike", 0.45)
 	for n in [arch, r1, r2, tribe, hunter]:
 		root.add_child(n)
 	for p in pieces:
