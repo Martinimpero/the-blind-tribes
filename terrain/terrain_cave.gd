@@ -221,6 +221,112 @@ func _add_lobe(p: Vector3, r: float, depth: float) -> bool:
 static func safe_depth(r: float, depth: float) -> float:
 	return minf(depth, 0.34 * r)
 
+## The tunnels of every map (the baked ones above all) pinch in places to a gap one sample (0.5 m) wide, or a diagonal squeeze between two rocks: open
+## for the walking graph but too tight for any body (the nest exit of the Deep could not be left at all). Along the shortest ground
+## route of every tunnel the passage is opened to a body's width (0.84 m, still under the hunter's 1 m, so what the hunter cannot enter
+## stays shut to it). A tunnel that is sealed has no route and stays sealed.
+func _widen_squeezes() -> void:
+	var v := volume.voxel
+	var sy := STAND_Y
+	for t in generator.tunnels:
+		var pa: Vector3 = generator.rooms[int(t["a"])]["pos"]
+		var pb: Vector3 = generator.rooms[int(t["b"])]["pos"]
+		var start := Vector2i(roundi(pa.x / v), roundi(pa.z / v))
+		var goal := Vector2i(roundi(pb.x / v), roundi(pb.z / v))
+		var prev := {start: start}
+		var queue: Array = [start]
+		var qi := 0
+		var found := false
+		while qi < queue.size() and not found:
+			var c: Vector2i = queue[qi]
+			qi += 1
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var n: Vector2i = c + d
+				if prev.has(n) or n.x < 1 or n.y < 1 or n.x >= volume.nx or n.y >= volume.nz:
+					continue
+				if volume.get_d(n.x, sy, n.y) >= 0.0 or volume.get_d(n.x, sy - 1, n.y) < 0.0:
+					continue
+				prev[n] = c
+				queue.append(n)
+				if n == goal:
+					found = true
+					break
+		if not found:
+			continue
+		var path: Array[Vector2i] = []
+		var c2: Vector2i = goal
+		while c2 != start:
+			path.append(c2)
+			c2 = prev[c2]
+		path.append(start)
+		for k in range(1, path.size()):
+			var a := Vector3(path[k - 1].x * v, FLOOR + 0.45, path[k - 1].y * v)
+			var b := Vector3(path[k].x * v, FLOOR + 0.45, path[k].y * v)
+			volume.carve_capsule(a, b, 0.42, 99)
+
+## Rubble mounds and ledges of the baked and generated floors can be steeper than a body climbs (40 degrees; a ledge up to a metre high
+## is a wall to a walker). Where the floor of two neighbouring samples differs by more than a gentle slope but less than a metre (a mound,
+## a step: not a wall or a pillar), the lower sample is raised until the slope is gentle, so every such place becomes a walkable ramp.
+func _ease_steep_floors() -> void:
+	var v := volume.voxel
+	var nx := volume.nx
+	var nz := volume.nz
+	var h := PackedFloat32Array()
+	h.resize((nx + 1) * (nz + 1))
+	h.fill(NAN)
+	for z in range(1, nz):
+		for x in range(1, nx):
+			for k in range(3, volume.ny - 4):
+				if volume.get_d(x, k - 1, z) >= 0.0 and volume.get_d(x, k, z) < 0.0:
+					if volume.get_d(x, k + 1, z) < 0.0 and volume.get_d(x, k + 2, z) < 0.0:
+						var d0 := volume.get_d(x, k - 1, z)
+						var d1 := volume.get_d(x, k, z)
+						h[z * (nx + 1) + x] = (float(k - 1) + d0 / maxf(d0 - d1, 0.0001)) * v
+					break
+	var h0 := h.duplicate()
+	var rise := 0.36 * v / 0.5          # about 36 degrees per sample
+	var raised := 0
+	for pass_i in 8:
+		var changed := false
+		for z in range(1, nz):
+			for x in range(1, nx):
+				var i := z * (nx + 1) + x
+				if is_nan(h[i]):
+					continue
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var j: int = (z + d.y) * (nx + 1) + x + d.x
+					if is_nan(h[j]):
+						continue
+					var diff: float = h[j] - h[i]
+					if diff > rise + 0.01 and diff < 1.05:
+						h[i] = minf(h[j] - rise, h0[i] + 0.5)      # never piles more than half a metre onto one sample
+						changed = true
+		if not changed:
+			break
+	for z in range(1, nz):
+		for x in range(1, nx):
+			var i := z * (nx + 1) + x
+			if is_nan(h[i]):
+				continue
+			var at_centre := false
+			for rm in generator.rooms:
+				if Vector2(float(x) * v - (rm["pos"] as Vector3).x, float(z) * v - (rm["pos"] as Vector3).z).length() < 2.0:
+					at_centre = true        # the middle of a room is where creatures start and patrol: never built up
+					break
+			if at_centre:
+				continue
+			# write the raised floor into the density: solid up to height h[i]
+			for k in range(2, volume.ny - 2):
+				var want: float = h[i] - float(k) * v
+				if want < -v:
+					break
+				var idx := volume.idx(x, k, z)
+				if want > volume.density[idx] and want > 0.0 and volume.density[idx] < 0.0:
+					volume.density[idx] = minf(want, TerrainVolume.SOLID)
+					raised += 1
+	if OS.get_environment("BT_EASE_LOG") != "":
+		print("EASE raised %d samples" % raised)
+
 ## Ruins: a stretch of a room's wall is old masonry (the fifth material: magenta on the map, cannot be dug, a failed strike
 ## when you try). Only the material of cells that are already rock changes, so the cave's shape, its paths and its digging
 ## limits elsewhere stay exactly as they were. Built from the seed alone, after the generator, identically on both peers.
@@ -361,6 +467,26 @@ func waterline_radius(pl: Dictionary) -> float:
 	var frac := clampf(2.0 * (-float(pl["surface"])) / float(pl["depth"]) - 1.0, -1.0, 1.0)
 	return float(pl["r"]) * acos(frac) / PI
 
+## The real ground under a start place. Markers sit at y = 0 but the floor can be up to a metre higher or lower there; a body put
+## inside the rock has no collision to stand on and falls out of the map, so every start is snapped to the surface first.
+func grounded(p: Vector3) -> Vector3:
+	if not is_inside_tree():
+		return p
+	var space := get_world_3d().direct_space_state
+	# the spot itself, or the nearest bit of open ground with head room if the marker sits in the rock
+	for off in [Vector2.ZERO, Vector2(0.5, 0), Vector2(-0.5, 0), Vector2(0, 0.5), Vector2(0, -0.5), Vector2(0.9, 0.9), Vector2(-0.9, 0.9), Vector2(0.9, -0.9), Vector2(-0.9, -0.9), Vector2(1.4, 0), Vector2(-1.4, 0), Vector2(0, 1.4), Vector2(0, -1.4)]:
+		var q := p + Vector3(off.x, 0.0, off.y)
+		var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(q + Vector3.UP * 1.2, q + Vector3.DOWN * 3.0, 1))
+		if h.is_empty():
+			continue
+		var g: Vector3 = h["position"]
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(g + Vector3.UP * 0.05, g + Vector3.UP * 1.45, 1)).is_empty():
+			continue
+		if (h["normal"] as Vector3).y < 0.7:
+			continue
+		return g
+	return p
+
 ## True when the point is over a pool (creatures walk at y = 0, so this goes by the floor plan only).
 func in_pool(p: Vector3) -> bool:
 	for pl in all_water():
@@ -464,6 +590,11 @@ func _ready() -> void:
 		else:
 			generator.generate(volume, world_seed, int(prof["rooms"]), true)
 	_build_pools()
+	if not demo:
+		if OS.get_environment("BT_NO_WIDEN") == "":
+			_widen_squeezes()
+		if OS.get_environment("BT_NO_EASE") == "":
+			_ease_steep_floors()
 	if not AuthoredMap.is_authored(world_seed):
 		_build_ruins()
 	_material.albedo_color = Color(0.12, 0.12, 0.12)

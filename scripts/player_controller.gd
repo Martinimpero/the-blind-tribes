@@ -103,6 +103,8 @@ var net_clinging: bool = false   # a puppet's state, set by NetSync
 var net_up: Vector3 = Vector3.UP
 var net_fwd: Vector3 = Vector3.FORWARD
 var _cling_on: bool = false      # the toggle
+var _safe_pos: Vector3 = Vector3.INF   # the last ground this body stood on (the way back from falling out of the map)
+var _safe_t: float = 0.0
 var _cling_target: Vector3 = Vector3.UP
 var _last_yaw: float = 0.0
 var _cam_basis := Basis.IDENTITY
@@ -435,6 +437,16 @@ func _physics_process(delta: float) -> void:
 		return
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or test_drive or test_capture
 	water_depth = _cave_water_depth()
+	# Safety net: whatever put a body outside the map (a bad start place, a collision gap), it comes back to the last ground it stood on.
+	if is_on_floor() and global_position.y > -2.5:
+		_safe_t += delta
+		if _safe_t > 0.3:
+			_safe_t = 0.0
+			_safe_pos = global_position
+	elif global_position.y < -4.0 and _safe_pos != Vector3.INF:
+		global_position = _safe_pos + Vector3.UP * 0.1
+		velocity = Vector3.ZERO
+		return
 	var input_dir := Vector2.ZERO
 	if not incapacitated and captured:
 		input_dir = test_dir if test_drive else Input.get_vector("move_left", "move_right", "move_forward", "move_back")

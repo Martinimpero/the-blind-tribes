@@ -274,7 +274,7 @@ func _audio_room_step(players: Array, delta: float) -> void:
 			sorted.sort_custom(func(a: Node, b: Node) -> bool: return a.entity_id < b.entity_id)
 			for i in sorted.size():
 				var p: Node = sorted[i]
-				var pos: Vector3 = (chosen[i % chosen.size()] as Vector3) + Vector3.UP * 0.05
+				var pos: Vector3 = _grounded(chosen[i % chosen.size()] as Vector3) + Vector3.UP * 0.05
 				p.global_position = pos
 				p.velocity = Vector3.ZERO
 				var peer := NetSession.peer_of_slot(p.entity_id)
@@ -315,7 +315,7 @@ func _begin(players: Array) -> void:
 	if hp != null:
 		var wps: Array = cave.marker_positions("predator_waypoint") if cave != null and cave.has_method("marker_positions") else []
 		if not wps.is_empty():
-			hp.global_position = (wps[0] as Vector3) + Vector3.UP * 0.05
+			hp.global_position = _grounded(wps[0] as Vector3) + Vector3.UP * 0.05
 			var hpeer := NetSession.peer_of_slot(hp.entity_id)
 			if hp.entity_id > 1 and hpeer > 1:
 				_rm_place.rpc_id(hpeer, hp.global_position)
@@ -333,7 +333,7 @@ func _begin(players: Array) -> void:
 	var chosen: Array = pick_hider_spots(spots, hunter_pos, hiders.size(), cave)
 	hiders.sort_custom(func(a: Node, b: Node) -> bool: return a.entity_id < b.entity_id)
 	for i in hiders.size():
-		var pos: Vector3 = chosen[i % chosen.size()]
+		var pos: Vector3 = _grounded(chosen[i % chosen.size()] as Vector3)
 		var p: Node = hiders[i]
 		p.global_position = pos + Vector3.UP * 0.05
 		p.velocity = Vector3.ZERO
@@ -370,6 +370,12 @@ static func pick_hider_spots(spots: Array, from: Vector3, n: int, cave: Node = n
 	return chosen
 
 @rpc("authority", "call_remote", "reliable")
+## A start place snapped to the real ground (see TerrainCave.grounded).
+func _grounded(p: Vector3) -> Vector3:
+	if cave != null and cave.has_method("grounded"):
+		return cave.grounded(p)
+	return p
+
 func _rm_place(pos: Vector3) -> void:
 	var p := NetSync._local_player()
 	if p != null:
