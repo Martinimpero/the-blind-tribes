@@ -45,7 +45,7 @@ func _autoplay() -> void:
 			return
 
 func _on_host_lost() -> void:
-	NetSession.leave_to_menu("The host left the lobby.")
+	NetSession.leave_to_menu("The host closed the lobby. Ask them to host again and join with the same address.")
 
 func _on_peer_left(_id: int) -> void:
 	_refresh()

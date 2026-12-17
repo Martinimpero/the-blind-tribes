@@ -26,6 +26,7 @@ var sim_mode: bool = false   # bots play a whole session (scripts/sim_bot.gd)
 ## Lobby option (host decides, off by default): a hider who stays still for 30 s calls out by itself.
 var still_call: bool = false
 var material_lab: bool = false   # --material-lab: open the textured-terrain prototype instead of the menu
+var tutorial: bool = false       # the guided solo run (menu: Tutorial): the audio-room round (no hunter, no clock) plus the TutorialGuide card
 var audio_room: bool = false     # dev: --audio-room: a round with no hunter, everybody a hider, no timer (to test voices with yourself)
 var voice_lab: bool = false      # --voice-lab: open the voice lab instead of the menu
 var round_flag: bool = false   # the hide-and-seek round: set by the menu and by --round

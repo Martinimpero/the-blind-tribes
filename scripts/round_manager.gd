@@ -729,7 +729,9 @@ func _process(_delta: float) -> void:
 			_top.text = "HUNT  %d:%02d      caught %d / %d" % [secs / 60, secs % 60, caught, total]
 		S.ENDED:
 			_top.text = result_title
-	if NetSession.audio_room:
+	if NetSession.tutorial:
+		_top.text = ""
+	elif NetSession.audio_room:
 		_top.text = "AUDIO TEST ROOM: everybody is a hider.   just talk (open mic)   F8: your voice as the hunter's growl (%s)   chitter = what a hunter would hear" % ("ON" if VoiceChat.room_growl else "off")
 	_warn.text = ""
 	var me := NetSync._local_player()

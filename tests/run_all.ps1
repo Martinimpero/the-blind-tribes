@@ -35,6 +35,8 @@ Run-Scene "join address parsing (menu)" "res://tests/address_test.tscn" "ADDRTES
 Run-Scene "random hunter each round (cycle, no repeat, leaver)" "res://tests/hunter_pick_test.tscn" "HUNTPICK DONE failed=0"
 Run-Scene "sonar clash shows two players to each other" "res://tests/sonar_clash_test.tscn" "CLASHTEST DONE failed=0"
 Run-Scene "sensory map: ring merging, material and water response" "res://tests/ring_merge_test.tscn" "RINGTEST DONE failed=0"
+Run-Scene "presentation: remappable controls, video settings, round-start card" "res://tests/presentation_test.tscn" "PRESTEST DONE failed=0"
+Run-Scene "tutorial: guided steps, no hunter, no clock" "res://tests/tutorial_test.tscn" "TUTTEST DONE failed=0"
 Run-Scene "menu help page, theme, wounded vignette, summary moves" "res://tests/menu_ui_test.tscn" "UITEST DONE failed=0"
 Run-Scene "silent click, loud call, map memory, numbered keys" "res://tests/map_memory_test.tscn" "MEMTEST DONE failed=0"
 Run-Scene "geology: coherent rock regions and layers" "res://tests/geology_test.tscn" "GEOTEST DONE failed=0"

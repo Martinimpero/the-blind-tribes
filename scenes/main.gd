@@ -128,6 +128,8 @@ func _ready() -> void:
 	ui.chamber = chamber
 	add_child(ui)
 
+	if NetSession.tutorial:
+		add_child(TutorialGuide.new())
 	if NetSession.sim_mode:
 		var bot := Node.new()
 		bot.set_script(load("res://scripts/sim_bot.gd"))

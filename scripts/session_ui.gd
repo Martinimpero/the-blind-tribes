@@ -192,8 +192,8 @@ func _build_lost() -> void:
 	var box := _modal(self)
 	_lost_root = box.get_meta("root")
 	var t := _title(box)
-	t.text = "Connection to the host was lost"
-	_button(box, "Return to the menu", func() -> void: NetSession.leave_to_menu("The host left or the connection dropped."))
+	t.text = "Connection to the host was lost\nThe match cannot continue without the host."
+	_button(box, "Return to the menu", func() -> void: NetSession.leave_to_menu("The connection to the host was lost: the host closed the game or the network dropped. You can join again if they are still hosting."))
 
 # ---- pause -------------------------------------------------------------------------------------
 
@@ -306,10 +306,11 @@ func _notify(text: String, secs: float = 5.0) -> void:
 func _on_peer_left(id: int) -> void:
 	if NetSession.test_mode or NetSession.sim_mode:
 		return  # scripted runs keep the leaver's puppet so their timelines continue
+	var who := NetSession.name_of(NetSession.slot_of(id))
 	var world := get_tree().get_first_node_in_group("world")
 	if world != null and world.has_method("remove_player_slot"):
 		world.remove_player_slot(NetSession.slot_of(id))
-	_notify("A player left the session")
+	_notify("%s left the session. The round goes on without them." % (who if who != "" else "A player"))
 
 func _on_host_lost() -> void:
 	if _automated:

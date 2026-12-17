@@ -195,6 +195,7 @@ func _build() -> void:
 	_button(_main_box, "Join a game", func() -> void: _show_join(true), true)
 	_note(_main_box, "Your friend gives you their address.")
 	_button(_main_box, "Play solo against the AI hunter", func() -> void: _go("solo"), true)
+	_button(_main_box, "Tutorial: learn the game (solo, no hunter)", func() -> void: _go("tutorial"), true)
 	var loadout := LoadoutPanel.new()
 	loadout.visible = false
 	var audio := preload("res://scripts/audio_panel.gd").new()
@@ -350,10 +351,15 @@ func _go(kind: String) -> void:
 	if _connecting:
 		return
 	NetSession.demo_level = kind == "demo"
+	NetSession.tutorial = kind == "tutorial"
+	if kind != "host":
+		NetSession.audio_room = kind == "tutorial"      # (the developer audio room sets it, then hosts)
 	NetSession.terrain_seed = int(_seed.value) if _terrain.button_pressed else -1
 	NetSession.simulated_latency_ms = int(_latency.value)
 	NetSession.from_menu = true
 	NetSession.round_flag = true
+	if kind == "tutorial":
+		NetSession.terrain_seed = 1000                  # the Cathedral
 	_status.text = ""
 	var err := OK
 	match kind:
