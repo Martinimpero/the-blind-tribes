@@ -142,9 +142,18 @@ func measure_openness() -> float:
 	n += 1
 	return clampf(total / float(n) / SPACE_MAX_M, 0.0, 1.0)
 
-func reverb_for(openness: float) -> Dictionary:
+## Each map has its own acoustic character on top of how open the place is: the Cathedral large and hollow with long reflections,
+## the Deep high and echoing, the Warren close and muffled, the Flooded Caverns wetter.
+const MAP_REVERB := {
+	"The Cathedral": {"room": 0.10, "wet": 0.05, "damp": -0.05},
+	"The Deep": {"room": 0.05, "wet": 0.03, "damp": -0.12},
+	"The Warren": {"room": -0.10, "wet": -0.03, "damp": 0.15},
+	"The Flooded Caverns": {"room": 0.0, "wet": 0.05, "damp": 0.0},
+}
+func reverb_for(openness: float, theme: String = "") -> Dictionary:
 	var o := clampf(openness, 0.0, 1.0)
-	return {"room_size": lerpf(0.2, 0.9, o), "wet": lerpf(0.06, 0.28, o), "damping": lerpf(0.65, 0.4, o)}
+	var b: Dictionary = MAP_REVERB.get(theme, {"room": 0.0, "wet": 0.0, "damp": 0.0})
+	return {"room_size": clampf(lerpf(0.2, 0.9, o) + float(b["room"]), 0.05, 1.0), "wet": clampf(lerpf(0.06, 0.28, o) + float(b["wet"]), 0.0, 0.5), "damping": clampf(lerpf(0.65, 0.4, o) + float(b["damp"]), 0.05, 1.0)}
 
 func _update_space(delta: float) -> void:
 	if _space_idx < 0 or not player.is_local:
@@ -155,7 +164,7 @@ func _update_space(delta: float) -> void:
 		_space_openness = lerpf(_space_openness, measure_openness(), 0.45)
 		var fx := AudioServer.get_bus_effect(0, _space_idx) as AudioEffectReverb
 		if fx != null:
-			var r := reverb_for(_space_openness)
+			var r := reverb_for(_space_openness, String(TerrainGenerator.theme_of(NetSession.terrain_seed)["theme"]) if NetSession.terrain_seed >= 0 else "")
 			fx.room_size = r["room_size"]
 			fx.wet = r["wet"]
 			fx.damping = r["damping"]

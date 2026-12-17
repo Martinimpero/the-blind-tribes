@@ -26,3 +26,10 @@ cave_in.ogg
 creaky_door_hinge.wav
   "creaky door hinge spooky", OpenGameArt, CC0
   https://opengameart.org/content/creaky-door-hinge-spooky
+
+Added 2026-12-17 (all CC0; licence checked on each OpenGameArt page before use):
+cr_breath, cr_hurt_01, cr_hurt_03, cr_cute_03, cr_cute_07, cr_grunt_01, cr_grunt_03, cr_roar_02, cr_roar_04 .. : from
+  "80 CC0 creature SFX" by rubberduck, OpenGameArt, CC0  https://opengameart.org/content/80-cc0-creature-sfx
+cr_breath_02, cr_grunt_06, cr_roar_05: from
+  "80 CC0 creature SFX #2" by rubberduck, OpenGameArt, CC0  https://opengameart.org/content/80-cc0-creture-sfx-2
+  (files renamed with a cr_ prefix; pitched and layered at run time, see scripts/sound_bank.gd REAL_VOICES)

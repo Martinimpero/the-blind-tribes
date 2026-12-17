@@ -128,6 +128,7 @@ func _ready() -> void:
 	ui.chamber = chamber
 	add_child(ui)
 
+	MusicPlayer.ensure(get_tree()).set_mode("off" if NetSession.audio_room and not NetSession.tutorial else "match")
 	if NetSession.tutorial:
 		add_child(TutorialGuide.new())
 	if NetSession.sim_mode:

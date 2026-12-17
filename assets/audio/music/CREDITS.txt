@@ -1,0 +1,8 @@
+Music and long ambient beds (all CC0, licence checked on the OpenGameArt page, downloaded 2026-12-17):
+
+deep_humidity.ogg: "Deep Humidity" by TinyWorlds, OpenGameArt, CC0
+  https://opengameart.org/content/deep-humidity
+  Used for the menu and the lobby, and very quietly during the results.
+dungeon_ambience_2.ogg: "Dungeon Ambience" by yd, OpenGameArt, CC0
+  https://opengameart.org/content/dungeon-ambience
+  Used as the restrained music layer during a match (far below the footsteps and calls).

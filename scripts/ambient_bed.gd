@@ -11,7 +11,8 @@ func _ready() -> void:
 	# the warren is the cavern recording a little higher and tighter
 	var theme := String(TerrainGenerator.theme_of(NetSession.terrain_seed)["theme"])
 	var file := "dungeon_ambient_1.ogg" if theme == "The Deep" or theme == "Ancient ruins" or theme == "The Cathedral" else "dark_cavern_ambient_001.ogg"
-	var pitch := 0.72 if theme == "The Deep" else (1.12 if theme == "Burrow warren" or theme == "The Warren" else 1.0)
+	# four acoustic characters: the Cathedral hollow and wide, the Deep low and vertical, the Warren close and higher, the Flooded Caverns damp (the cavern bed a little slower)
+	var pitch := 0.72 if theme == "The Deep" else (1.12 if theme == "Burrow warren" or theme == "The Warren" else (0.9 if theme == "The Flooded Caverns" else 1.0))
 	var s: AudioStream = SoundBank.real(file)
 	if s == null:
 		s = SoundBank.real("dark_cavern_ambient_001.ogg")

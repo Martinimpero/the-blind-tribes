@@ -13,6 +13,7 @@ const CATEGORIES := {
 	"ambience": ["Ambience (drips, stream, crickets)", 0.7],
 	"bed": ["Cave atmosphere (constant background)", 0.3],
 	"rumble": ["Ground rumble", 0.5],
+	"music": ["Music", 0.4],
 	"voicechat": ["Voice chat (hiders, and the hunter's growl)", 0.8],
 }
 

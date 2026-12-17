@@ -19,6 +19,7 @@ var _am_ready := false
 var _role_note: Label
 
 func _ready() -> void:
+	MusicPlayer.ensure(get_tree()).set_mode("menu")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().paused = false
 	NetSession.in_game = false

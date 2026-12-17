@@ -45,7 +45,7 @@ static func stream_for(ev) -> AudioStreamWAV:
 		SE.Type.BURROW: key = "burrow_surge" if ev.variant == 1 else "burrow"
 		SE.Type.SCREECH: key = "screech"
 		SE.Type.STOMP: key = "stomp"
-		SE.Type.TONGUE: key = ["tongue_launch", "tongue_hit", "tongue_pull"][clampi(ev.variant, 0, 2)]
+		SE.Type.TONGUE: key = ["tongue_launch", "tongue_hit", "tongue_pull", "sting_win", "sting_lose"][clampi(ev.variant, 0, 2)]
 		SE.Type.LAND: key = "land"
 		SE.Type.SLIP: key = "slip"
 		SE.Type.CHITTER: return VoiceDsp.to_stream(VoiceDsp.chitter(ev.mode, ev.id))     # the hunter hears a creature chittering, never the words
@@ -67,6 +67,31 @@ static func real(file: String) -> AudioStream:
 	if ResourceLoader.exists(REAL + file):
 		return load(REAL + file)
 	return null
+
+## Real creature recordings (CC0, rubberduck's creature packs) for the vocal events that have no tuned voice of their own:
+## breathing, the hunter's roar and a hider's cry of distress. The hunter is pitched far down, a hider stays near natural.
+## The chitter, the growl carrier, the screech and the stomp keep their designed sounds: those are tells the other side must always recognise.
+const REAL_VOICES := {
+	"breath": {"hunter": ["cr_breath.ogg"], "tribe": ["cr_breath_02.ogg"]},
+	"roar": {"hunter": ["cr_roar_02.ogg", "cr_roar_04.ogg", "cr_roar_05.ogg"], "tribe": ["cr_roar_04.ogg"]},
+	"distress": {"hunter": ["cr_grunt_01.ogg", "cr_grunt_03.ogg", "cr_grunt_06.ogg"], "tribe": ["cr_hurt_01.ogg", "cr_hurt_03.ogg"]},
+}
+static func _real_voice(pb: Dictionary, ev) -> bool:
+	var kind := "breath" if ev.type == SE.Type.BREATH else ("roar" if ev.type == SE.Type.GROWL else "distress")
+	var side := "hunter" if ev.faction == SE.Faction.PREDATOR else "tribe"
+	var files: Array = REAL_VOICES[kind][side]
+	var r: AudioStream = real(files[_prng.randi() % files.size()])
+	if r == null:
+		return false
+	pb["real"] = r
+	if kind == "breath":
+		pb["pitch"] = _prng.randf_range(0.60, 0.70) if side == "hunter" else _prng.randf_range(0.95, 1.1)
+		pb["length"] = minf(r.get_length(), 2.2)
+	elif kind == "roar":
+		pb["pitch"] = _prng.randf_range(0.62, 0.74) if side == "hunter" else _prng.randf_range(0.95, 1.05)
+	else:
+		pb["pitch"] = _prng.randf_range(0.7, 0.8) if side == "hunter" else _prng.randf_range(1.0, 1.12)
+	return true
 
 ## How to play an event: {stream, pitch, from, length (0 = to the end)}. Footsteps and crickets use real recordings
 ## (pitched and picked at random so no two steps are identical); everything else is the synthesised stream.
@@ -98,6 +123,12 @@ static func playback_for(ev) -> Dictionary:
 		if r != null:
 			pb["length"] = minf(r.get_length(), 1.2)
 			pb["pitch"] = _prng.randf_range(0.8, 1.15)
+	elif ev.type == SE.Type.BREATH and ev.faction != SE.Faction.PREY and _real_voice(pb, ev):
+		r = pb["real"]
+	elif ev.type == SE.Type.GROWL and ev.variant == 1 and _real_voice(pb, ev):
+		r = pb["real"]
+	elif ev.type == SE.Type.DISTRESS and ev.faction != SE.Faction.PREY and _real_voice(pb, ev):
+		r = pb["real"]
 	elif ev.type == SE.Type.GROWL or ev.type == SE.Type.SCREECH or ev.type == SE.Type.CALL:
 		# creature voices: a little different every time (an animal never repeats itself exactly); the hunter's voice is lower
 		pb["pitch"] = _prng.randf_range(0.93, 1.07) * (0.92 if ev.faction == SE.Faction.PREDATOR else 1.0)
@@ -127,7 +158,8 @@ const ALL_KEYS := ["tribe_step", "prey_step", "predator_step", "drag", "breath",
 const REAL_FILES := ["stone01.ogg", "mud02.ogg", "leaves01.ogg", "leaves02.ogg", "gravel.ogg", "crickets_1.mp3",
 	"bfh1_rock_falling_04.ogg", "bfh1_rock_falling_05.ogg", "bfh1_rock_falling_06.ogg", "bfh1_rock_falling_07.ogg",
 	"bfh1_rock_falling_08.ogg", "bfh1_rock_hit_01.ogg", "bfh1_rock_breaking_01.ogg", "bfh1_rock_breaking_03.ogg",
-	"cave_in.ogg", "creaky_door_hinge.wav"]
+	"cave_in.ogg", "creaky_door_hinge.wav", "cr_breath.ogg", "cr_breath_02.ogg", "cr_roar_02.ogg", "cr_roar_04.ogg", "cr_roar_05.ogg",
+	"cr_hurt_01.ogg", "cr_hurt_03.ogg", "cr_cute_03.ogg", "cr_cute_07.ogg", "cr_grunt_01.ogg", "cr_grunt_03.ogg", "cr_grunt_06.ogg"]
 ## Small stones landing: real rock recordings, picked and pitched at random (a thrown stone's clack).
 const STONE_LANDS := ["bfh1_rock_falling_04.ogg", "bfh1_rock_falling_05.ogg", "bfh1_rock_falling_06.ogg", "bfh1_rock_falling_07.ogg",
 	"bfh1_rock_falling_08.ogg", "bfh1_rock_hit_01.ogg"]
@@ -497,6 +529,24 @@ static func _build(key: String) -> AudioStreamWAV:
 				return sin(ph[0]) * exp(-t * 2.6) * minf(t / 0.01, 1.0)), 0.5, 0.03)
 			_add(a, _burst(0.15, 200.0, 2400.0, 20.0, 0.001), 0.6, 0.0)
 			return _out(a, 0.95, 2600.0)
+		"sting_win":
+			# a short rising figure on a minor chord, warm, then it rings out: the round is yours
+			var a := PackedFloat32Array()
+			a.resize(int(RATE * 2.4))
+			var notes := [196.0, 233.1, 293.7, 392.0]
+			for i in notes.size():
+				_add(a, _arr(2.0, func(t): return (sin(TAU * notes[i] * t) + 0.35 * sin(TAU * notes[i] * 2.0 * t)) * exp(-t * 1.9) * minf(t / 0.02, 1.0)), 0.5, i * 0.16)
+			return _out(a, 0.5, 4200.0)
+		"sting_lose":
+			# two low falling tones that hang: the round is lost
+			var a := PackedFloat32Array()
+			a.resize(int(RATE * 2.8))
+			var ph := [0.0]
+			_add(a, _arr(2.4, func(t):
+				ph[0] += TAU * lerpf(220.0, 138.0, minf(t / 1.8, 1.0)) / RATE
+				return (sin(ph[0]) + 0.4 * sin(ph[0] * 1.5)) * exp(-t * 1.5) * minf(t / 0.03, 1.0)), 0.55, 0.0)
+			_add(a, _thump(0.6, 70.0, 38.0, 5.0), 0.5, 0.0)
+			return _out(a, 0.5, 2600.0)
 		"capture":
 			# being caught: a heavy blow and a falling tone that hangs for a moment
 			var ph := [0.0]

@@ -248,6 +248,11 @@ func _process(delta: float) -> void:
 
 func _show_end() -> void:
 	_ended = true
+	var mp := MusicPlayer.ensure(get_tree())
+	mp.set_mode("results")
+	var me0 := NetSync._local_player()
+	if chamber.get("is_round") == true and me0 != null:
+		mp.sting((chamber.hunter_won) == (me0.role == "hunter"))
 	_pause_root.visible = false
 	get_tree().paused = false
 	if chamber.get("is_round") == true:

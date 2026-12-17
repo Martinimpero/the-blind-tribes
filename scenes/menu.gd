@@ -31,6 +31,7 @@ func _ready() -> void:
 				_start.call_deferred()
 				return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	MusicPlayer.ensure(get_tree()).set_mode("menu")
 	_build()
 	_status.text = NetSession.last_message
 	NetSession.last_message = ""
