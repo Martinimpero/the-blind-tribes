@@ -50,6 +50,13 @@ func _ready() -> void:
 	if mode != "off":
 		set_mode(mode)
 
+func _exit_tree() -> void:
+	if _tween != null:
+		_tween.kill()
+	if _p != null:
+		_p.stop()
+		_p.stream = null            # let go of the recording so the engine can free it at exit
+
 func set_mode(m: String) -> void:
 	var changed := m != mode
 	mode = m
