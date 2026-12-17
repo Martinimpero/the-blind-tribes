@@ -41,6 +41,8 @@ func _ready() -> void:
 		if OS.get_environment("PEERS") != "":
 			NetSession.peer_slot = {1: 1, 555: 2, 556: 3}
 			NetSession.ready_flags = {1: true, 2: false, 3: true}
+		if OS.get_environment("WIN") != "":
+			get_window().size = Vector2i(int(OS.get_environment("WIN").split("x")[0]), int(OS.get_environment("WIN").split("x")[1]))
 		var lobby: Node = load("res://scenes/lobby.tscn").instantiate()
 		add_child(lobby)
 		await frames(20)
@@ -437,7 +439,7 @@ func _ready() -> void:
 		return
 	if OS.get_environment("MODE") == "hunter":
 		NetSession.round_flag = true
-		NetSession.terrain_seed = 1
+		NetSession.terrain_seed = int(OS.get_environment("SEED")) if OS.get_environment("SEED") != "" else 1
 		world = load("res://scenes/main.tscn").instantiate()
 		add_child(world)
 		await frames(30)
