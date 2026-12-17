@@ -17,8 +17,10 @@ var _join_box: VBoxContainer
 var _advanced_box: VBoxContainer
 var _join_btn: Button
 var _connecting := false
+var _controls_panel: ControlsPanel
 
 func _ready() -> void:
+	VideoPrefs.apply(VideoPrefs.load_cfg(), get_tree().root)
 	if NetSession.autoplay != "" and not NetSession.from_menu:
 		_build()
 		_autoplay.call_deferred()
@@ -225,6 +227,9 @@ func _build() -> void:
 	_settings_box.add_child(UiTheme.heading("Settings", 28))
 	audio.visible = true
 	_settings_box.add_child(audio)
+	_settings_box.add_child(UiTheme.heading("Controls and video", 22))
+	_controls_panel = ControlsPanel.new()
+	_settings_box.add_child(_controls_panel)
 	_button(_settings_box, "Back", func() -> void: _nav_to("main"))
 	var adv_toggle := CheckButton.new()
 	adv_toggle.text = "Advanced options"

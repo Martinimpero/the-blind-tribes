@@ -231,6 +231,7 @@ static func ensure_input_actions() -> void:
 		var m := InputEventMouseButton.new()
 		m.button_index = mouse[action]
 		InputMap.action_add_event(action, m)
+	ControlPrefs.apply_saved()
 
 func _ready() -> void:
 	ensure_input_actions()

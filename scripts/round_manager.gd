@@ -51,6 +51,8 @@ var _sync_acc := 0.0
 var _top := Label.new()
 var _intro := Label.new()               # who brought what: shown while the hiders hide (loadouts are fixed once the round starts)
 var _intro_t := 0.0
+var _reveal := RoleReveal.new()          # the round-start card (role, map, brought abilities)
+var _reveal_shown := false
 var _role := Label.new()
 var _warn := Label.new()
 var _coach := Label.new()             # first-rounds coaching: one short tip at a time, only until the abilities are known
@@ -109,6 +111,7 @@ func _ready() -> void:
 	_intro.offset_top = 64
 	_intro.visible = false
 	add_child(_intro)
+	add_child(_reveal)
 	for l in [_top, _role, _warn, _ability]:
 		l.add_theme_color_override("font_color", UiTheme.TEXT)
 		l.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -291,6 +294,7 @@ func _audio_room_step(players: Array, delta: float) -> void:
 
 func _begin(players: Array) -> void:
 	_started = true
+	_reveal_shown = false
 	state = S.HIDING
 	t_left = hide_s
 	_human_round = players.size() >= 2
@@ -768,6 +772,12 @@ func _process(_delta: float) -> void:
 			var cd: float = me.cooldown_of(i)
 			lines.append("%s   %s   %s" % [keys[i], SensoryBus.ABILITY_LABELS[list[i]], "ready" if cd <= 0.0 else "%d s" % int(ceil(cd))])
 		_ability.text = ""
+	if state != S.HIDING:
+		_reveal_shown = false
+	if me != null and not _reveal_shown and state == S.HIDING and not NetSession.audio_room:
+		_reveal_shown = true
+		var mname: String = TerrainGenerator.theme_of(NetSession.terrain_seed)["theme"] if NetSession.terrain_seed >= 0 else "The cave"
+		_reveal.show_for(me.role, mname, me.abilities())
 	if me != null:
 		_role.text = "You are the HUNTER" if me.role == "hunter" else "You are a HIDER"       # everything else is shown or heard; controls are on the pause page
 		if me.role == "hunter" and state == S.HIDING:
