@@ -29,6 +29,7 @@ var _curr_prev_pos := Vector3.ZERO
 var is_moving: bool = false
 var still_time: float = 0.0
 var crawling: bool = false
+var digging_now: bool = false    # true while a bite is in progress (the creature model plays its dig animation)
 var carrying: bool = false
 var injured: bool = false
 var downed: bool = false
@@ -468,6 +469,7 @@ func _physics_process(delta: float) -> void:
 
 	_update_slope_limit()
 	var digging := _update_dig(delta, captured)
+	digging_now = digging                              # read by the creature model's animation
 	if digging:
 		wish = Vector3.ZERO     # clawing: you stay put
 	if _cling_step(delta, captured, input_dir):

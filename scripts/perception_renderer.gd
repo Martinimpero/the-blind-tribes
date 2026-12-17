@@ -282,6 +282,37 @@ func _marker_color(faction: int, tint) -> Color:
 func _face(mi: MeshInstance3D, e: Node3D) -> void:
 	if float(mi.get_meta("lift")) == 0.0:
 		mi.rotation.y = e.global_rotation.y
+	_animate(mi, e)
+
+## Which of the rig's animations fits what the creature is doing right now (the models are a rigged skeleton; the capsule fallback has none).
+static func anim_for(e: Node) -> String:
+	if float(e.get("hit_fx_left") if e.get("hit_fx_left") != null else 0.0) > 0.0:
+		return "hit"
+	if float(e.get("_lunge_time") if e.get("_lunge_time") != null else 0.0) > 0.0:
+		return "strike"
+	if e.get("clinging") == true:
+		return "cling"
+	if e.get("gliding") == true:
+		return "glide"
+	if e.get("digging_now") == true:
+		return "dig"
+	var v: Vector3 = e.get("velocity") if e.get("velocity") is Vector3 else Vector3.ZERO
+	if e is CharacterBody3D and not (e as CharacterBody3D).is_on_floor() and v.y < -3.0:
+		return "fall"
+	var h := Vector2(v.x, v.z).length()
+	if e.get("crawling") == true:
+		return "crawl" if h > 0.3 else "idle"
+	if h > 5.0:
+		return "run"
+	return "walk" if h > 0.5 else "idle"
+
+func _animate(mi: MeshInstance3D, e: Node) -> void:
+	if not mi.has_meta("ap") or e == null:
+		return
+	var ap: AnimationPlayer = mi.get_meta("ap")
+	var want := anim_for(e)
+	if ap.current_animation != want:
+		ap.play(want, 0.12)
 
 func _retint(mi: MeshInstance3D) -> void:
 	(mi.material_override as ShaderMaterial).set_shader_parameter("tint",
@@ -316,6 +347,31 @@ static func _creature_mesh(size_class: int, faction: int) -> Mesh:
 		_mesh_cache[key] = found
 	return _mesh_cache[key]
 
+static var _scene_cache: Dictionary = {}
+## A fresh copy of the rigged creature (skeleton, skinned mesh, animation player) or null when the model has no rig.
+static func _rig_instance(faction: int) -> Node3D:
+	var key := "hunter_mole" if faction == SE.Faction.PREDATOR else "tribe_mole"
+	if not _scene_cache.has(key):
+		_scene_cache[key] = load("res://assets/models/%s.glb" % key)
+	var ps := _scene_cache[key] as PackedScene
+	if ps == null:
+		return null
+	var root := ps.instantiate() as Node3D
+	var found: MeshInstance3D = null
+	var stack: Array = [root]
+	while not stack.is_empty() and found == null:
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D and (n as MeshInstance3D).skin != null:
+			found = n
+		stack.append_array(n.get_children())
+	var ap := root.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if found == null or ap == null:
+		root.free()
+		return null
+	root.set_meta("mi", found)
+	root.set_meta("ap", ap)
+	return root
+
 ## Creature marker: glowing outline, tinted by faction (prey green, hostile red).
 func _make_silhouette(size_class: int, alpha: float, faction: int, tint = null) -> MeshInstance3D:
 	var col: Color = _marker_color(faction, tint)
@@ -332,8 +388,13 @@ func _make_silhouette(size_class: int, alpha: float, faction: int, tint = null) 
 	m.shader = load("res://shaders/outline.gdshader")
 	m.set_shader_parameter("tint", col)
 	m.set_shader_parameter("alpha", alpha)
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
+	var rig: Node3D = _rig_instance(faction) if (lift == 0.0 and size_class > 0) else null
+	var mi: MeshInstance3D = rig.get_meta("mi") if rig != null else MeshInstance3D.new()
+	if rig != null:
+		mi.set_meta("ap", rig.get_meta("ap"))
+		(rig.get_meta("ap") as AnimationPlayer).play("idle")
+	else:
+		mi.mesh = mesh
 	mi.material_override = m
 	mi.set_meta("faction", faction)
 	mi.set_meta("tint", tint)
@@ -350,7 +411,11 @@ func _make_silhouette(size_class: int, alpha: float, faction: int, tint = null) 
 		tag.scale = Vector3.ONE / mi.scale.x           # the model is scaled; the label is not
 		tag.position.y = (scale_by * 2.2 + 0.3) / mi.scale.x
 	mi.add_child(tag)
-	add_child(mi)
+	if rig != null:
+		add_child(rig)
+		mi.tree_exited.connect(rig.queue_free)         # freeing the marker frees its skeleton and animation player with it
+	else:
+		add_child(mi)
 	return mi
 
 func _spawn_silhouette(entry: Dictionary, start: float, fade: float, origin: Vector3, radius: float, ghost_s: float = -1.0) -> void:
